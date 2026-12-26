@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "6d864ba3e4190c41da470659e30ad79de6017f0abfe4b6ad1ad81f0bb0da6195",
+      "sha256": "1ab9744948db89356f5680fe318b1e5289d121121f5a3314cf3b86f972898e6c",
       "executable": false
     },
     "AGENTS.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "8087cfd4d3215d6fa7198181745fae21c9eacfa23757cf9f0721896198aab91d",
+      "sha256": "f4e8307ffc4e7279a9474bb9c3edfad3c24f0ae7d7a98ae543599e910a82b312",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "2d383e57247da31674814694bad8b42ef9e6ba8309b549d5fb4f77296797775f",
+      "sha256": "a7ef902bca530bc83ae375be6e2308581744b4a3e0b8a53b0252f222f6648564",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -5209,7 +5209,7 @@
       "executable": false
     },
     "src/edition/agent-door/outside-desk-reads.ts": {
-      "sha256": "4daaa914170191f94bd6d6788035ab72be1cc451a494cb6a7b39548980d921a4",
+      "sha256": "4cc7847bc9fbee5c250562b7ce8946bbc29eefea378bf32da1d3ae8349bca15a",
       "executable": false
     },
     "src/edition/agent-door/outside-desk-shared.ts": {
@@ -11557,7 +11557,7 @@
       "executable": false
     },
     "src/modules/outside-desk/contract.ts": {
-      "sha256": "29ceb937a11e7d00895df1d14203bbea46e0bbdb1769cc3092c84c0e73c8ae32",
+      "sha256": "6cd20e374404d06c50ef8fc8cd231baa0235ba9a4ffd7e15f8518749a609ebc0",
       "executable": false
     },
     "src/modules/outside-desk/desk-fetch.ts": {
@@ -11569,7 +11569,7 @@
       "executable": false
     },
     "src/modules/outside-desk/freshdesk.ts": {
-      "sha256": "609aff953d306e2faf8b64f797d5c2a97253d927fec48e9307007d69695930ff",
+      "sha256": "39323bd6e38bd0d723e2d050aa236fbfe52a27a81d972845c8b2ef555bbfbab3",
       "executable": false
     },
     "src/modules/outside-desk/hook.ts": {
@@ -11581,7 +11581,7 @@
       "executable": false
     },
     "src/modules/outside-desk/look.ts": {
-      "sha256": "708c596d787409f9f355a1b8fb2fa0eeaafcf2fb17d1ae34dc82d5d091056dc2",
+      "sha256": "0fac91872edc3f5fe46a61836b46bca50525ba397f2f250dc1ce3183d7ec3787",
       "executable": false
     },
     "src/modules/outside-desk/outcome.ts": {
@@ -11593,7 +11593,7 @@
       "executable": false
     },
     "src/modules/outside-desk/report.ts": {
-      "sha256": "9875259b9333cc9307c4b722df121c590152ea1bdc25966d140ba2741c838c9e",
+      "sha256": "f537568892e285db58542bfd011421331bc782b819fada52409b8d4dc3af33c7",
       "executable": false
     },
     "src/modules/outside-desk/revision.ts": {
@@ -11633,7 +11633,7 @@
       "executable": false
     },
     "src/modules/outside-desk/zendesk.ts": {
-      "sha256": "d15524f5bb0b5f7a924d58d097e8a822ff8dd532b46835abef89791105941a6c",
+      "sha256": "833c5525a3b4471e2ae87e011b9d36ccca249f7f387341b78e9d9d9bf331dc33",
       "executable": false
     },
     "src/modules/owner-claim/business-open.d.mts": {
@@ -16133,7 +16133,7 @@
       "executable": false
     },
     "src/ui/native/pages/OutsideDeskReport.jsx": {
-      "sha256": "570d7e594ba47cb1ddeb5fc201dd69829c27d30a73254eb02f31b9c1f0411fd3",
+      "sha256": "baa8a829a8e048d7064865822809a5e2328fec60dcf9f27675c1d06cdd7288b2",
       "executable": false
     },
     "src/ui/native/pages/OutsideDeskRules.jsx": {
@@ -21701,7 +21701,7 @@
       "executable": false
     },
     "tests/outside-desk/journey.mjs": {
-      "sha256": "c1e46c30b88f87eb40f261576fb45f3d42252910ea3d672a27a082775feaa18f",
+      "sha256": "119766b348804d0a3a0c7cf0ed02a11955350419cf36b50b796f4572baaab959",
       "executable": false
     },
     "tests/outside-desk/kept-desk.mjs": {

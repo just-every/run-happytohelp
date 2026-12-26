@@ -15,10 +15,10 @@ export const DESK_JOB='outside-desk'
 const minute=60000,often=5*minute,day=86400000
 /** The time of a look that every minute tick finds due, however late the one before began. */
 const soon=30000
-/** A look lists what changed since the last one and ten minutes before it, so that a desk that lists a change late loses nothing. All
- * open tickets are searched four times an hour: for their number, and for those that vanished from the list. */
+/** A look lists what changed since the last one and ten minutes before it, so that a desk that lists a change late loses nothing. The
+ * open-ticket search runs four times an hour: for their number, and for those that vanished from the list. */
 const overlap=10*minute,quarter=(at:number)=>Math.floor(at/(15*minute))
-/** A look that could not read everything counts as one of the quarter before, so the next one searches all open tickets again. */
+/** A look that could not read everything counts as one of the quarter before, so the next one runs the open-ticket search again. */
 const unfinished=(now:number)=>quarter(now)*15*minute-1
 /** One look keeps to what one run may do on Cloudflare's free plan: 50 requests to other services. One renews the key, up to
  * `readUntil` ask for lost writes, the lists and the threads, one asks for the waiting times and eight go to the Business. A lost
@@ -82,7 +82,7 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
   const last=row.looked_at??now,changes=await desk.changed(last-overlap)
   recent=changes.tickets;whole=row.looked_at===null||quarter(now)!==quarter(last)||changes.since>last
  }
- const all=whole?await desk.waiting():null,named=(JSON.parse(row.named_json) as string[]).slice(0,only?namedEach:desk.many)
+ const all=whole?await desk.waiting(readUntil-desk.dear):null,named=(JSON.parse(row.named_json) as string[]).slice(0,only?namedEach:desk.many)
  if(all)listed=all.tickets
  const {results}=await env.DB.prepare(`SELECT t.*,EXISTS(SELECT 1 FROM outside_writes w WHERE w.project_id=t.project_id AND w.ticket_id=t.id AND w.kind='note' AND w.state='done' AND w.outcome IS NULL AND w.content IS NOT NULL AND coalesce(json_extract(w.rests_on,'$.question'),'stands')='stands') drafted,
    t.id IN (SELECT json_extract(saved,'$.args.id') FROM agent_door_approvals WHERE state='pending' AND json_extract(saved,'$.tool')='${ANSWER_TOOL}') held
@@ -94,9 +94,10 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
  const left=[...new Set([...named,...gone.map(ticket=>ticket.number)])].slice(0,desk.many),{tickets:became,hidden}=await desk.now(left)
  // The search can still show a ticket as it was before it was last read here.
  const fresh=new Map([...recent.map(ticket=>[ticket.number,ticket] as const),...became]),every=new Map([...listed.filter(({number,stamp})=>(known.get(number)?.stamp??'')<=stamp).map(ticket=>[ticket.number,ticket] as const),...fresh])
- // What just changed goes before what has waited since the desk was connected.
+ // Revisit changed tickets we follow and named tickets first. For new candidates the earliest possible wait is opening.
+ const revisit=({number,stamp}:DeskTicket)=>fresh.has(number)&&(known.has(number)||became.has(number)||Date.parse(stamp)>=row.connected_at)
  const changed=[...every.values()].filter(({number,stamp,status})=>{const before=known.get(number);return before?.stamp!==stamp&&before?.state!=='erased'&&(status==='open'||followed(before))})
-  .sort((a,b)=>Number(fresh.has(b.number))-Number(fresh.has(a.number))||a.opened_at-b.opened_at)
+  .sort((a,b)=>Number(revisit(b))-Number(revisit(a))||a.opened_at-b.opened_at)
  const read:{ticket:DeskTicket;thread:DeskThread|null|undefined}[]=[]
  while(read.length<Math.min(changed.length,readEach)){
   const most=desk.left()>half?readEach-read.length:desk.left()>=scarce&&!read.length?1:0,room=Math.min(most,Math.floor((readUntil-desk.spent())/desk.dear))
@@ -114,8 +115,13 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
   for(const number of left)if(known.has(number)&&!became.has(number))statements.push(...hidden.has(number)?[outOfSight(env,known.get(number)!,now)]:await ticketStatements(env,row,null,null,known.get(number),drafts,own,now))
  }
  if(left.length)statements.push(env.DB.prepare(`UPDATE outside_tickets SET seen_at=? WHERE project_id=? AND number IN (SELECT value FROM json_each(?)) AND EXISTS(SELECT 1 FROM outside_desks WHERE ${same.sql})`).bind(now,row.project_id,JSON.stringify(left),...same.params))
- if(all)statements.push(env.DB.prepare(`UPDATE outside_desks SET open_total=? WHERE ${same.sql}`).bind(all.total,...same.params))
  if(!only)statements.push(...await measured(env,row,desk,now))
+ if(all){
+  // Keep aggregate coverage beside the first measurement, never the search results. Both are saved with the ticket changes.
+  const search={listed:listed.length,pending:changed.length-read.length,unreadable:hidden.size+read.filter(({thread})=>!thread||thread.cut).length}
+  statements.push(env.DB.prepare(`UPDATE outside_desks SET open_total=?,before_json=json_set(before_json,'$.search',json(?)) WHERE ${same.sql}`)
+   .bind(all.total,JSON.stringify(search),...same.params))
+ }
  if(statements.length)await env.DB.batch(statements)
  await tellBusiness(env,row,tell)
  const waits=new Set(changed.slice(read.length).map(ticket=>ticket.number))

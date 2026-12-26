@@ -13,7 +13,8 @@ const waited=measured=>typeof measured?.median_minutes==='number'?`${span(measur
 /** Who waits is what brings the owner here, so it stands first. Before the first look nothing is known. */
 export function WaitingNow({desk}){
  const {waiting_now:now}=desk.report;
- return desk.looked_at?<><p>Waiting for you now: <b>{tickets(now.tickets)}</b>{now.oldest_since?`, the oldest ${now.beyond>0?'of these ':''}since ${when(now.oldest_since)}`:''}</p>{now.beyond>0&&<p className="settings-note">HappyToHelp looks at {now.looks_at} open tickets{desk.vendor==='zendesk'?', the ones that changed last':''}. {now.beyond} more {now.beyond===1?'is':'are'} open in {desk.desk}. Somebody can wait there longer without being counted here, so check the oldest open tickets in {desk.desk}.</p>}</>:null;
+ return desk.looked_at?<><p>Waiting for you now: <b>{tickets(now.tickets)}</b>{now.oldest_since?`, the oldest known wait since ${when(now.oldest_since)}`:''}</p>
+  <p className="settings-note">{now.coverage}</p></>:null;
 }
 
 /** Only what the server counted. */
@@ -21,7 +22,7 @@ export default function OutsideDeskReport({desk}){
  const {report}=desk,{first_answer:first}=report;
  return <Section title="What it did">
   <ul>
-   {typeof report.open_there==='number'&&<li>Open in {desk.desk} at the last look: {tickets(report.open_there)}</li>}
+   {typeof report.open_there==='number'&&<li>Open in {desk.desk} at the last successful search: {tickets(report.open_there)}</li>}
    <li>Answers sent by your agent: {report.answers_sent}</li>
    <li>Drafts written: {report.drafts.written}{report.drafts.written>0&&<ul>{drafts.map(([key,label])=><li key={key}>{report.drafts[key]} {label}</li>)}</ul>}</li>
    {report.questions.asked>0&&<li>Questions to your team: {report.questions.asked}, {report.questions.stands===0?'none of them open':`${report.questions.stands} still open`}</li>}

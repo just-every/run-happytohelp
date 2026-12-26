@@ -77,8 +77,20 @@ export interface DeskWrite {
 }
 /** `changed`: the desk refused because the ticket moved. `refused`: it will never take this. `lost`: nobody knows. */
 export type DeskWritten={state:'done';id:string}|{state:'changed'}|{state:'refused';status:number}|{state:'lost'}
-/** One look lists this many open tickets. A desk can have more. */
-export const LISTED=100
+/** Both searches stop at ten pages. Keep only ticket summaries, once per number. A moving search can repeat a row
+ * or end early, so count distinct results actually listed. A failed page leaves the previous look intact. */
+export async function openPages(size:number,page:(n:number)=>Promise<any>,ticket:(row:any)=>DeskTicket,room:()=>boolean){
+ const listed=new Map<string,DeskTicket>()
+ let total=0
+ for(let n=1;n<=10;n++){
+  const found=await page(n),count=found?.total??found?.count,rows=found?.results
+  if(!Number.isSafeInteger(count)||count<0||!Array.isArray(rows)||rows.length>size||rows.some(row=>!Number.isSafeInteger(row?.id)||row.id<=0))throw new DeskError('desk_unreachable')
+  total=Math.max(total,count)
+  for(const row of rows)listed.set(String(row.id),ticket(row))
+  if(n*size>=total||rows.length<size||!room())break
+ }
+ return {tickets:[...listed.values()],total}
+}
 export interface DeskPerson {id:string;name:string}
 /** `hidden`: tickets that the desk refuses to this account, such as one that went to a group its person is not in. What becomes of them
  * nobody here can know. One that is gone is in neither. */
@@ -86,8 +98,8 @@ export interface DeskNow {tickets:Map<string,DeskTicket>;hidden:Set<string>}
 export interface OutsideDesk {
  /** True when a write repeated with the same stamp cannot land twice. Only then is a lost one sent again. */
  readonly conditional:boolean
- /** Open tickets, the last changed first, at most `LISTED`, and how many there are in all. */
- waiting():Promise<{tickets:DeskTicket[];total:number}>
+ /** Open tickets the connected account can find, and the search total. Leave room for a thread and for named tickets. */
+ waiting(until:number):Promise<{tickets:DeskTicket[];total:number}>
  /** The tickets of any status that changed since, the last one first, from the desk's own list and not from its search, which learns
   * of a change some minutes late. `since` in the answer: everything from then on is in it, later than asked when more changed than it holds. */
  changed(since:number):Promise<{tickets:DeskTicket[];since:number}>

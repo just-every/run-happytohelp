@@ -1,4 +1,4 @@
-import {DeskError,LISTED,peopleOf,readable,searchUntil,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,openPages,peopleOf,readable,searchUntil,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
 import {earlierAnswers,type Other} from './earlier'
 
@@ -32,9 +32,9 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
   dear:5,
   spent:api.spent,
   left:api.left,
-  async waiting(){
-   const page=await search('status<pending',LISTED,{sort_by:'updated_at',sort_order:'desc'})
-   return {tickets:(page.results as any[]).map(ticket),total:Number(page.count)||0}
+  waiting(until){
+   // No wait starts before the ticket was opened. Later changes, including private notes, do not move it to another page.
+   return openPages(100,n=>read('search.json',{query:'type:ticket status<pending',per_page:'100',sort_by:'created_at',sort_order:'asc',page:String(n)}),ticket,()=>api.spent()+1<until&&api.left()>.5)
   },
   async changed(from){
    // Fifty at a time until one is older. A desk where more than 150 tickets change between two looks is searched instead.

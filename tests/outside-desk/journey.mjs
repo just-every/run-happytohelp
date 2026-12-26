@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {connectZendesk,holding,keptDesk,stored} from './kept-desk.mjs'
+import {playedFreshdesk} from './played-freshdesk.mjs'
 import {playedZendesk} from './played-zendesk.mjs'
 import {autonomousPolicy} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
@@ -70,6 +71,7 @@ export async function oneKindThereJourney(){
 
 /** The company keeps its Zendesk: its agent finds who waits, drafts there, answers after a yes, and never twice or too late. */
 export async function keptDeskJourney(options={}){
+ for(const play of [playedFreshdesk,playedZendesk])await waitingOrder(play)
  let elsewhere;const played=options.played??playedZendesk({customers:40,closed:300,open:12}),f=await keptDesk({...options,played,outbound:request=>elsewhere&&new URL(request.url).host===new URL(elsewhere.origin).host?elsewhere.answers(request):options.outbound?.(request)}),{tool,reads}=f,write=async(name,number,content,more={},key=randomUUID())=>{
   const {id,last_message_id,revision}=await reads(number);return tool(name,{id,last_message_id,revision,content,rests_on:nothing,...(name==='answer'?{money:'none'}:{}),...more},key)}
  try{
@@ -200,5 +202,72 @@ export async function keptDeskJourney(options={}){
   store=await stored(f)
   for(const words of ['here is how it works','Too late','something else broke','call back','exchange',played.ticket(plain).customer.name,played.ticket(plain).customer.email])assert.deepEqual(holding(store,words),[],words)
   assert.deepEqual(played.unexpected,[])
+ }finally{await f.app.close()}
+}
+
+/** The oldest opening was answered. The longest wait is off the newest hundred, even after a private update. */
+export async function waitingOrder(play){
+ const hour=3600000,start=Math.floor(Date.now()/1000)*1000,ago=hours=>start-hours*hour
+ let clock=start
+ const played=play({open:0,closed:0,pending:0,now:()=>clock}),fresh=play===playedFreshdesk
+ const open=hours=>{clock=ago(hours);return played.customerOpens('Parcel','Where is it?')}
+ const reset=open(240),old=open(216),other=open(192),answered=open(168),again=open(144),changed=open(120)
+ clock=ago(100);for(const id of [reset,answered,again])played.staffAnswers(id,'First reply')
+ clock=ago(96);played.customerWrites(again,'Still waiting')
+ clock=ago(48);played.customerWrites(old,'Another question');played.staffAnswers(old,'Private update',{public:false})
+ clock=ago(12);played.customerWrites(reset,'More help')
+ for(let i=130;i>=1;i--)open(1+i/30)
+ clock=ago(1);played.staffAnswers(changed,'Private update',{public:false})
+ clock=start
+ const f=await keptDesk({played}),{tool}=f,edge=played.answers
+ try{
+  if(fresh)await f.page('/freshdesk/connect',{body:{account:played.account,key:played.key}})
+  else await connectZendesk(f,played)
+  let fail=false,deny=true
+  played.answers=request=>{
+   const {pathname,searchParams}=new URL(request.url)
+   if(fail&&pathname.includes('/search')&&searchParams.get('page')==='2')played.fail(503)
+   if(deny&&pathname==='/api/v2/tickets/'+other+(fresh?'':'.json'))played.fail(403)
+   return edge(request)
+  }
+  const look=async(first=false)=>{
+   played.reset();const before=f.app.requests.length
+   if(first)await f.settle();else await f.look()
+   const calls=played.asked.length,list=await tool('list'),report=await tool('report')
+   assert.equal(f.app.requests.length-before,calls,'only the look asks the desk')
+   assert.ok(calls<=41&&played.asked.every(row=>row.method==='GET'));assert.deepEqual(played.unexpected,[])
+   assert.equal(report.waiting_now.coverage,list.coverage)
+   return {list,report,pages:played.asked.filter(row=>row.path.includes('/search')).length}
+  }
+  const first=await look(true)
+  assert.equal(first.list.waiting[0].number,String(old));assert.equal(first.list.waiting.some(t=>t.number===String(other)),false)
+  assert.equal(first.pages,fresh?5:2);assert.match(first.list.coverage,/1 could not be read/);assert.match(first.list.coverage,/still to read/)
+  fail=true;const failed=await look()
+  assert.equal(failed.list.look_error,'desk_unreachable');assert.deepEqual(failed.list.waiting,first.list.waiting)
+  assert.match(failed.report.waiting_now.coverage,/failed/)
+  assert.equal((await f.page()).report.waiting_now.coverage,failed.list.coverage)
+  fail=deny=false
+  // Extra open tickets in the desk, first with very little allowance, then beyond the last permitted page.
+  const cap=fresh?300:1000,extra=Array.from({length:cap+7-136},()=>open(.75))
+  clock=start;played.allow(100,25)
+  const slow=await look()
+  assert.deepEqual([slow.pages,slow.list.looks_at,slow.list.beyond,played.readTickets().size],[1,cap/10,cap+7-cap/10,0])
+  played.allow(null)
+  const limited=await look()
+  assert.deepEqual([limited.pages,limited.list.looks_at,limited.list.beyond,limited.report.waiting_now.beyond],[10,cap,7,7])
+  assert.match(limited.list.coverage,/longer wait may be missing/)
+  clock=ago(.5);for(const id of extra)played.solve(id)
+  clock=start
+  let result
+  for(let i=0;i<14;i++){result=await look();if(result.report.waiting_now.tickets===135)break}
+  const {list,report}=result
+  assert.deepEqual([list.open_there,list.looks_at,list.beyond,list.look_error,list.waiting.length,report.waiting_now.tickets,report.waiting_now.oldest_since],[136,136,0,null,100,135,ago(216)])
+  assert.deepEqual(list.waiting.slice(0,5).map(t=>[Number(t.number),t.waiting_since]),[[old,ago(216)],[other,ago(192)],[changed,ago(120)],[again,ago(96)],[reset,ago(12)]])
+  assert.doesNotMatch(list.coverage,/still to read|failed|could not be read/)
+  assert.deepEqual(Object.keys(report.first_answer.before).sort(),['median_minutes','tickets'])
+  assert.equal(list.waiting[0].last_words,'Another question');assert.ok(!list.waiting.some(t=>t.number===String(answered)))
+  assert.deepEqual((await f.call('conversations.list',{needs_reply:true,oldest_first:true})).conversations,[])
+  assert.deepEqual(await f.heard(),[])
+  assert.equal((await f.call('outside_desk.list',{},undefined,{scope:'happytohelp.conversations.list'})).refused.code,'insufficient_scope')
  }finally{await f.app.close()}
 }

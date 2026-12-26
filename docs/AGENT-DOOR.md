@@ -1503,7 +1503,7 @@ at which HappyToHelp learnt of a message that still waits in the kept desk, by t
 events below, or `0`. It has no ticket, name, number or word, and says nothing of how many wait. `0` is
 no proof that nobody waits there: HappyToHelp may not have looked yet, and whoever waited when the desk
 was connected does not count. Keep the time you saw on your first read and start your agent when a later
-one is higher. Your agent then reads the whole waiting list with `happytohelp.outside_desk.list`,
+one is higher. Your agent then reads up to 100 known waits with `happytohelp.outside_desk.list`,
 which needs its own scope. Without the field, this read tells you nothing about the desk.
 
 **The desk the company keeps.** When it [keeps its Zendesk or Freshdesk](keep-your-desk.md), the
@@ -1866,8 +1866,11 @@ usual, with the address of HappyToHelp as its `page` and **Settings → Your hel
 button then opens that page, signed in as him. Leave it out where it is not listed. It is a name, not an
 address. It connects nothing and allows nothing: he signs in at Zendesk himself.
 
-1. `happytohelp.outside_desk.list` gives who waits, `beyond` (how many more tickets are open there
-   than a look lists: ask somebody to check the oldest), the owner's `rules`, `corrections` (what a
+1. `happytohelp.outside_desk.list` gives the 100 longest known waits, starting at the first unanswered
+   public customer message. Read `coverage` before reporting the oldest. `looks_at` counts distinct tickets
+   listed by the last successful open search and `beyond` counts further search results. Even at zero,
+   access can be limited or threads still unread. Mention gaps or a failed look and ask somebody to check
+   the desk. The list also gives the owner's `rules`, `corrections` (what a
    person sent instead of your draft, with `how`: `changed`, or `own_words` for an answer of their own, which may
    correct you or only fit that customer) and `owner_answers`. `connected` is false when there is no desk.
 2. `happytohelp.outside_desk.read` reads one ticket from the desk now, private notes included, and

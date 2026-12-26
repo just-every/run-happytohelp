@@ -7827,7 +7827,13 @@
               "integer",
               "null"
             ],
-            "description": "A look lists the open tickets that changed last, at most looks_at of them. beyond is how many more are open there: on those a customer can wait, also longer than oldest_since, without being counted here. When it is above 0, say so with the number and ask that somebody checks the oldest open tickets in that desk."
+            "description": "Read coverage before reporting the oldest known wait. looks_at counts distinct tickets listed by the last open search. beyond counts additional search results. Some open tickets already have answers. Zendesk searches up to 1,000 by oldest opening and Freshdesk up to 300 with status Open in no guaranteed order. Some threads take further looks. Mention gaps and failures and ask someone to check the desk."
+          },
+          "coverage": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "answers_as": {
             "type": [
@@ -8028,6 +8034,7 @@
           "open_there",
           "looks_at",
           "beyond",
+          "coverage",
           "answers_as",
           "waiting",
           "rules",
@@ -8338,7 +8345,10 @@
                 "description": "oldest_since as an ISO time in UTC. Absent when oldest_since is null."
               },
               "looks_at": {
-                "type": "integer"
+                "type": [
+                  "integer",
+                  "null"
+                ]
               },
               "looks_at_iso": {
                 "type": "string",
@@ -8350,13 +8360,17 @@
                   "integer",
                   "null"
                 ]
+              },
+              "coverage": {
+                "type": "string"
               }
             },
             "required": [
               "tickets",
               "oldest_since",
               "looks_at",
-              "beyond"
+              "beyond",
+              "coverage"
             ],
             "additionalProperties": false
           },

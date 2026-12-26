@@ -24,7 +24,7 @@ If you want to leave your old help desk instead, [move in](moving-in.md).
 
 ## What you get
 
-- Your agent sees which customers wait, the longest first.
+- Your agent sees up to 100 known waits, longest first, and how much of the desk was checked.
 - For each one it reads the ticket and looks up how you answered the same question before.
 - It leaves its answer on the ticket as a private note. You or a teammate send it, change
   it or throw it away, in your own desk.
@@ -341,7 +341,7 @@ HappyToHelp looks for new messages every minute. **Look now** does it at once.
 It asks your desk which tickets changed last, and not its search. Both desks say that their search
 learns of a change some minutes late. They say no such thing of this list, but we could not try it on a
 real desk. If the list is late too, HappyToHelp still finds the message: each look goes back ten minutes
-further than the one before. Four times an hour it also searches all open tickets.
+further than the one before. Four times an hour it also searches for open tickets. When it has more threads to read, it searches again on the next look.
 
 **Wake at once (optional).** Under this heading, choose **Make the address** and give the
 address to your desk as a webhook. The page shows the steps for your desk. Your desk then tells
@@ -417,7 +417,7 @@ It has eight tools:
 
 | Tool | What it does |
 | --- | --- |
-| `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, what people sent instead of its notes, what became of answers that waited for your yes, and the record of each kind of answer |
+| `happytohelp.outside_desk.list` | Lists up to 100 known waits, longest first, with the search coverage, your rules, what people sent instead of its notes, what became of answers that waited for your yes, and the record of each kind of answer |
 | `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules, also one you name by its number |
 | `happytohelp.outside_desk.earlier` | Finds up to eight tickets by words on which your team answered, finished or not, the best match first, also the last ones of the same customer, with every answer your team gave on each and, apart from them, your team's private notes there. It says how far it looked, and which other tickets were answered lately |
 | `happytohelp.outside_desk.draft` | Leaves one private note on the ticket: a reply that you can send, with a question to your team above it when something is missing |
@@ -647,8 +647,8 @@ its own record, and that is yours to erase there.
 
 | On the page | What is counted |
 | --- | --- |
-| Waiting for you now | Tickets on which the customer wrote last and nobody has answered, among those HappyToHelp looks at. With more than 100 open tickets, the page says beside it how many are left out |
-| Open in your desk | What your desk itself counted at the last look |
+| Waiting for you now | All known waits, including those beyond the 100 shown to your agent. The page says how far the last search reached |
+| Open in your desk | What your desk reported to the connected account at the last successful open-ticket search |
 | Answers sent by your agent | Public answers your agent sent itself |
 | Drafts written | Private notes with a reply that your agent left |
 | … sent as written | The next public answer had the same words |
@@ -698,14 +698,17 @@ asks you to connect again because the key ended, do that without disconnecting: 
 - **For the others, it is not instant.** With the webhook, allow about ten seconds. Without it, allow a minute.
   When much is written at once, or your other apps use up your desk's allowance, it takes longer.
   With a helper that hears your desk, your agent [starts a few minutes after that](#how-soon-it-sees-a-new-message).
-- **How many tickets.** One look covers up to 100 open tickets, in Zendesk the ones that changed last.
-  If more are open, a customer can wait on an older one without being counted, and the oldest time is
-  only the oldest that HappyToHelp found. The page and your agent's `list` and `report` then say how
-  many are left out. Check the oldest open tickets in your desk yourself. Once somebody writes on such
-  a ticket, it is among those that changed last.
-  In Freshdesk only the status **Open** is searched. A ticket with a status you added is found once something
-  changes on it. One look reads up to 19 changed tickets in Zendesk and 17 in Freshdesk, fewer when they are
-  long or your desk's allowance is half used, and the rest from a minute later.
+- **Which waits come first.** A wait starts with the first public customer message after the last public
+  answer, or the first message if nobody has answered. Private notes and customer follow-ups leave that
+  time alone. The list shows the 100 longest waits HappyToHelp has found.
+- **How many tickets.** Each search takes up to ten pages visible to the connected account. Zendesk
+  returns up to 1,000 new or open tickets, oldest opening first. Freshdesk returns up to 300 with status
+  **Open**, in no guaranteed order. Changes can also bring in tickets outside those pages, including
+  Freshdesk tickets with a status you added.
+  Reading the threads takes several looks on a busy desk. The page and your agent's `list` and `report`
+  say how many results the search listed and flag unfinished reads. A failed page leaves the previous
+  counts in place. Check the desk for longer waits if access is limited, a look failed or tickets remain
+  unchecked. In Zendesk only the newest 100 comments are checked, so a wait can have started earlier.
 - **Long tickets.** Your agent sees the newest 50 messages of a ticket, and up to 10,000 characters of
   each. A Freshdesk ticket with 300 messages or more is left to people, because Freshdesk shows the
   oldest messages first.

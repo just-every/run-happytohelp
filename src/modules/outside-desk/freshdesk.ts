@@ -1,8 +1,9 @@
-import {DeskError,isDenied,LISTED,peopleOf,readable,searchUntil,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,isDenied,openPages,peopleOf,readable,searchUntil,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
 import {earlierAnswers,type Other} from './earlier'
 import {plainText,sameWords} from './words'
 
+const many=10
 const statuses:Record<number,DeskTicket['status']>={2:'open',3:'paused',4:'finished',5:'finished'}
 const html=(text:string)=>text.replace(/[&<>]/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[character]!).split(/\n/).join('<br>')
 
@@ -43,15 +44,13 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
 
  return {
   conditional:false,
-  many:10,
+  many,
   dear:11,
   spent:api.spent,
   left:api.left,
-  async waiting(){
-   // Thirty on a page, in no order that Freshdesk promises.
-   const page=(number:number)=>read(`search/tickets?query=${encodeURIComponent('"status:2"')}&page=${number}`),first=await page(1),total=Number(first?.total)||0
-   const rest=await Promise.all([2,3,4].filter(number=>total>(number-1)*30).map(page))
-   return {tickets:[first,...rest].flatMap(found=>(found?.results??[]) as any[]).map(ticket).sort((a,b)=>b.stamp.localeCompare(a.stamp)).slice(0,LISTED),total}
+  waiting(until){
+   // Freshdesk promises no order. A check on a missing or named ticket costs one request per number.
+   return openPages(30,n=>read(`search/tickets?query=${encodeURIComponent('"status:2"')}&page=${n}`),ticket,()=>api.spent()+many<until&&api.left()>.5)
   },
   async changed(from){const {rows,since}=await recent(from);return {tickets:rows.map(ticket),since}},
   async now(numbers){

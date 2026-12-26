@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
+import {checkCredit} from './switch-on-credit.mjs'
 import {checkChronology} from './switch-on-chronology.mjs'
 import {message} from '../email/app.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
@@ -10,8 +11,8 @@ const page='happytohelp.switch_on.read',propose='happytohelp.switch_on.propose',
 
 function tools(f){
  const {app}=f
- const call=async(name,args,token)=>{
-  const response=await app.call('/mcp',{token:token??await f.bearer([read,draft]),headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
+ const call=async(name,args,token,headers)=>{
+  const response=await app.call('/mcp',{token:token??await f.bearer([read,draft]),headers:{...headers,'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}}}})
   const result=response.data?.result
   if(result&&!result.isError&&name===page&&args.message_id){
@@ -20,8 +21,16 @@ function tools(f){
   }
   return result&&!result.isError?result.structuredContent:{refused:result?._meta?.['com.runeditrun/error']?.code??result?.structuredContent?.code??response.data?.error?.data?.code??response.status}
  }
- const record=(name,args,token)=>call(name,{...args,idempotency_key:randomUUID()},token)
+ const record=(name,args,token,headers)=>call(name,{...args,idempotency_key:randomUUID()},token,headers)
  return {call,record}
+}
+
+export async function switchOnCredit(start){
+ const f=await sponsorBindingFixture({start,withTicket:false,fresh:true})
+ try{
+  await f.connect();await f.adopt()
+  await checkCredit(f,tools(f))
+ }finally{await f.app.close()}
 }
 
 async function switchOnChronology(start){
@@ -350,11 +359,13 @@ export async function switchOnJourney(){
   const replacement=await saved()
   assert.deepEqual([replacement.manager.rewritten,replacement.compared],[true,null])
  }finally{await app.close()}
+ await switchOnCredit()
  await switchOnChronology()
 }
 
 // Run this file directly after pnpm build to replay the same imports on the emitted Worker.
 if(import.meta.main){
  const {startBuiltApp}=await import('../support-week/built-app.mjs')
+ await switchOnCredit(startBuiltApp)
  await switchOnChronology(startBuiltApp)
 }

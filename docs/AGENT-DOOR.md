@@ -1999,6 +1999,30 @@ conversation read and draft scopes, and work with sending off.
    HappyToHelp marks by itself an answer that speaks of money in a
    way the real one does not, whatever your verdict is.
 
+### When to compare again
+
+A comparison belongs to the proposal and what happened. Changing or clearing
+the outside record withdraws both judgments, the reason and the comparison's
+money flag. This includes correcting the words, time or who recorded it.
+The proposal stays as written. An agent cannot replace a person's record.
+Repeating the same observation leaves the judgment alone.
+
+New comparisons also identify which reply HappyToHelp showed, if any. If a
+reply arrives here later or a different reply takes its place, the old comparison
+no longer counts against that pair. If the pair changes during the save,
+`compare` can return `not_recorded`. Read the turn again and judge the current
+pair with a new idempotency key. Only give a word verdict when the answer text
+is available. You can still judge the service alone, including `unknown`, for
+a hold or a message without an answer.
+
+Older comparisons did not identify the actual answer. The page and dry run
+exclude an entire comparison if it has a word verdict or a money flag but
+no actual words remain. They cannot tell whether one answer replaced another
+when words are available, or whether a service-only judgment with no money
+flag predates a change. Those judgments can still count. No history is
+reconstructed and reading changes no records. Recheck affected messages against
+the original evidence and compare them again.
+
 ### Judge which service served better
 
 An owner decides on the whole service, not on your words. `better` is about what each service did for

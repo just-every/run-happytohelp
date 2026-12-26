@@ -4,7 +4,7 @@ import {agentMessageMailSql,recordedMessageMail} from '../integrations/message-m
 import {messagesData} from '../management/dashboard-messages'
 import {knownThen} from './known'
 import {moneyOnlyIn} from './money'
-import {oneTurnSql,orderOf,person,readableTurnSql,turnsSql,views,type View} from './turns-sql'
+import {onePairSql,orderOf,person,readableTurnSql,turnsSql,views,type View} from './turns-sql'
 
 export const pageSize=20
 const day=86400000
@@ -23,7 +23,7 @@ const totalsSql=`count(*) turns,${[
  count('reply_here',"would='reply' AND reply_id IS NOT NULL"),count('reply_outside',views.outside),
  count('reply_unknown',"would='reply' AND reply_id IS NULL AND outside IS NULL"),"count(DISTINCT nullif(needs,'')) needs",
  ...(['well','different','wrong','to_compare','money','better_old','better_new','better_same','nobody_can_tell','not_judged'] as const).map(view=>count(view,views[view])),count('money_wrong',"money=1 AND verdict='wrong'"),
- count('no_answer',"would IN ('reply','act','none') AND verdict IS NULL AND reply_id IS NULL AND outside_text=''"),count('rewritten','would IS NOT NULL AND rewritten=1'),count('left_out',views.left_out),
+ count('no_answer',"would IN ('reply','act','none') AND verdict IS NULL AND NOT has_answer"),count('rewritten','would IS NOT NULL AND rewritten=1'),count('left_out',views.left_out),
 ].join(',')}`
 
 // The customer's whole turn: every message since the last one that was not theirs or was answered somewhere else,
@@ -74,14 +74,15 @@ async function readReplies(env:Env,projectId:string,ids:string[]){
  return new Map(results.map((reply,index)=>[reply.id,{...reply,email_status:shown[index].email_status,channel_status:shown[index].channel_status}]))
 }
 
+type PairRow=Pick<Row,'would'|'proposed_at'|'reply'|'action'|'outside'|'outside_text'|'outside_at'|'outside_by'|'reply_id'> & {real:string}
+
 /** The recorded answer to one message beside the real one: what a verdict is about. */
 export async function readPair(env:Env,projectId:string,userId:string,messageId:string){
- const row=await env.DB.prepare(`WITH ${oneTurnSql} SELECT * FROM turns`).bind(projectId,userId,messageId).first<Row>()
+ const row=await env.DB.prepare(`WITH ${onePairSql} SELECT * FROM pair`).bind(projectId,userId,messageId).first<PairRow>()
  if(!row)return null
- const reply=row.reply_id?(await readReplies(env,projectId,[row.reply_id])).get(row.reply_id):undefined
- const real=reply&&!reply.erased_at?reply.content:row.outside_text
+ const {real,outside,outside_text,outside_at,outside_by,reply_id}=row
  // An answer that waits for the owner promises nothing by itself.
- return {would:row.would,of:row.proposed_at,real,money:!!real&&(row.would==='reply'||row.would==='act')&&moneyOnlyIn(row.reply+'\n'+(row.would==='act'?row.action:''),real)}
+ return {would:row.would,of:row.proposed_at,real,outside,outside_text,outside_at,outside_by,reply_id,money:!!real&&(row.would==='reply'||row.would==='act')&&moneyOnlyIn(row.reply+'\n'+(row.would==='act'?row.action:''),real)}
 }
 
 /** The conversation as it stood when the customer wrote, with what the company knew by

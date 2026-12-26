@@ -1,10 +1,12 @@
 import type {Env} from '../../platform/env'
 import type {SqlGuard} from '../../platform/integration-authority'
-import {readableTurnSql} from './turns-sql'
+import type {readPair} from './read'
+import {onePairSql,readableTurnSql} from './turns-sql'
 
 export interface Proposal {/** left_out: the writer is not a customer today, which action explains. */would:'reply'|'act'|'hold'|'none'|'left_out';reply?:string;action?:string;needs?:string}
 export interface Outside {state:'answered'|'not_answered';text?:string;at?:number|null}
-export interface Verdict {/** The two answers. */verdict:'well'|'different'|'wrong'|null;/** The two services as a whole. unknown: nobody can tell. */better:'old'|'new'|'same'|'unknown'|null;why:string;money:boolean;/** The recording it is about. */of:number}
+export interface Verdict {/** The two answers. */verdict:'well'|'different'|'wrong'|null;/** The two services as a whole. unknown: nobody can tell. */better:'old'|'new'|'same'|'unknown'|null;why:string}
+type Pair=NonNullable<Awaited<ReturnType<typeof readPair>>>
 interface Turn {projectId:string;userId:string;messageId:string;conversationId?:string}
 const allowed:SqlGuard={sql:'SELECT 1',params:[]}
 // The message, the member's ticket access and the caller's own authority are checked by the write itself.
@@ -21,18 +23,33 @@ export async function recordProposal(env:Env,turn:Turn,{would,reply='',action=''
  return saved.meta.changes>0
 }
 
-/** Keep how the recorded answer compares with the real one, and which service served better. It holds only for the answer it was judged with. */
-export async function recordVerdict(env:Env,turn:Turn,{verdict,better,why,money,of}:Verdict,guard=allowed){
- const saved=await env.DB.prepare(`UPDATE switch_on_turns SET verdict=?,verdict_why=?,money=?,verdict_of=? WHERE message_id=? AND proposed_at=? AND EXISTS(SELECT 1 ${target(guard)})`)
-  .bind(verdict,better?JSON.stringify({better,why:why.trim()}):why.trim(),money?1:0,of,turn.messageId,of,...bound(turn,guard)).run()
+/** Compare only the pair we read, including the words used to calculate money. Check access,
+ * the proposal and both sources of the actual answer in the same statement as the write. */
+export async function recordVerdict(env:Env,turn:Required<Turn>,pair:Pair,{verdict,better,why}:Verdict,guard=allowed){
+ const saved=await env.DB.prepare(`WITH ${onePairSql}
+  UPDATE switch_on_turns SET verdict=?,verdict_why=?,money=?,verdict_of=proposed_at
+  WHERE message_id=?3 AND proposed_at=? AND EXISTS(SELECT 1 FROM pair WHERE conversation_id=?
+   AND outside IS ? AND outside_text=? AND outside_at IS ? AND outside_by IS ? AND reply_id IS ? AND real=?)
+   AND EXISTS(${guard.sql})`)
+  .bind(turn.projectId,turn.userId,turn.messageId,verdict,JSON.stringify({better,why:why.trim(),reply_id:pair.reply_id}),pair.money?1:0,
+   pair.of,turn.conversationId,pair.outside,pair.outside_text,pair.outside_at,pair.outside_by,pair.reply_id,pair.real,...guard.params).run()
  return saved.meta.changes>0
 }
+
+// Repeating an unchanged observation keeps its judgement. A change takes back all of it,
+// including any judgement of the service alone. Never advance the proposal's timestamp here.
+const invalidate=(changed:string)=>`verdict=CASE WHEN ${changed} THEN NULL ELSE verdict END,
+ verdict_of=CASE WHEN ${changed} THEN NULL ELSE verdict_of END,
+ verdict_why=CASE WHEN ${changed} THEN '' ELSE verdict_why END,
+ money=CASE WHEN ${changed} THEN 0 ELSE money END`
+const outsideChanged=['outside','outside_text','outside_at','outside_by'].map(name=>`${name} IS NOT excluded.${name}`).join(' OR ')
 
 /** Keep what happened outside HappyToHelp. An agent never replaces what a person recorded. */
 export async function recordOutside(env:Env,turn:Turn,{state,text='',at=null}:Outside,by:'person'|'agent',guard=allowed){
  const saved=await env.DB.prepare(`INSERT INTO switch_on_turns(message_id,project_id,conversation_id,outside,outside_text,outside_at,outside_by)
   SELECT m.id,c.project_id,c.id,?,?,?,? ${target(guard)}
-  ON CONFLICT(message_id) DO UPDATE SET outside=excluded.outside,outside_text=excluded.outside_text,outside_at=excluded.outside_at,outside_by=excluded.outside_by
+  ON CONFLICT(message_id) DO UPDATE SET outside=excluded.outside,outside_text=excluded.outside_text,outside_at=excluded.outside_at,outside_by=excluded.outside_by,
+   ${invalidate(outsideChanged)}
   WHERE excluded.outside_by='person' OR switch_on_turns.outside_by IS NOT 'person'`)
   .bind(state,text.trim(),at,by,...bound(turn,guard)).run()
  return saved.meta.changes>0
@@ -43,7 +60,8 @@ export async function clearOutside(env:Env,{projectId,userId,messageId}:Turn){
  const readable=`message_id=?1 AND EXISTS(SELECT 1 FROM conversations c JOIN messages m ON m.id=?1 WHERE ${readableTurnSql('?2','?3')})`
  const [removed,cleared]=await env.DB.batch([
   env.DB.prepare(`DELETE FROM switch_on_turns WHERE would IS NULL AND ${readable}`).bind(messageId,projectId,userId),
-  env.DB.prepare(`UPDATE switch_on_turns SET outside=NULL,outside_text='',outside_at=NULL,outside_by=NULL WHERE ${readable}`).bind(messageId,projectId,userId),
+  env.DB.prepare(`UPDATE switch_on_turns SET outside=NULL,outside_text='',outside_at=NULL,outside_by=NULL,
+   ${invalidate('outside IS NOT NULL')} WHERE ${readable}`).bind(messageId,projectId,userId),
  ])
  return removed.meta.changes+cleared.meta.changes>0
 }

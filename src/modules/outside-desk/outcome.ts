@@ -8,12 +8,16 @@ export type Outcome='sent_as_written'|'sent_changed'|'thrown_away'|'overtaken'|'
  * `sent_changed`: at least half of the words are shared. `thrown_away` with `sent`: a person answered in words of their own. Both are
  * what the agent can learn from.
  * `own`: the public answers HappyToHelp sent itself. One in other words replaced the draft, and nobody corrected anything. */
-export function draftOutcome(thread:DeskThread|null,draft:Pick<WriteRow,'base_id'|'content'>,own:ReadonlySet<string|null>):{outcome:Outcome;sent:string|null}|null{
+export function draftOutcome(thread:DeskThread|null,draft:Pick<WriteRow,'base_id'|'remote_id'|'content'>,own:ReadonlySet<string|null>):{outcome:Outcome;sent:string|null}|null{
  const ended={outcome:'thrown_away' as const,sent:null}
  if(!thread)return ended
  const next=saidAfter(thread,draft.base_id)?.[0]
  if(!next)return thread.ticket.status==='finished'?ended:null
  if(next.from==='customer')return {outcome:'overtaken',sent:null}
+ // A teammate who answered before the private note landed could neither use it nor correct it.
+ // The desk can give both the same second. Compare their places in the thread.
+ const note=thread.messages.findIndex(message=>message.id===draft.remote_id)
+ if(note>thread.messages.indexOf(next))return ended
  const words=draft.content??''
  if(sameWords(next.text,words))return {outcome:'sent_as_written',sent:null}
  if(own.has(next.id))return {outcome:'replaced',sent:null}

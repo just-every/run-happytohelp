@@ -113,7 +113,7 @@ export function requireRules(rules:readonly RuleRow[],revision:unknown){
 export const connectedDesk=(env:Env,row:DeskRow)=>asking(()=>openDesk(env,row))
 
 /** What a finished or unfinished write means for the agent. A write the desk did not take is a refusal. */
-export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'rests_on'|'content'|'created_at'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){
+export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'base_id'|'rests_on'|'content'|'created_at'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){
  const desk=vendorName[vendor],noun=row.kind==='note'?'The private note':'The answer'
  if(row.state==='changed')throw moved('any')
  if(row.state==='refused')throw new ToolRefusal('desk_refused',undefined,{reason:failures.desk_refused+(row.kind==='answer'?' If answers go out in the name of somebody else than who connected, the owner can also change that name on the page Your help desk.':'')})
@@ -121,7 +121,7 @@ export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'rests_on'|'conten
  const done=row.state==='done'
  return {id:ticket.id,number:ticket.number,url:ticket.url,state:done?'written':'unconfirmed',
   next:done?row.kind==='note'?isQuestion(row)?`Your question is on the ticket as a private note of its own. It stands until a teammate writes there or you take it back with takes_back. ${READ} shows what became of it. If the customer still waits and no draft of yours is there, now leave one reply that is true and useful if it is sent before anybody answers you.`
-   :`It is on the ticket as a private note. A person sends it, changes it or throws it away there. HappyToHelp sees which.${askedIn(row)?` Its question stands until a teammate writes there or you take it back with takes_back. ${READ} shows what became of it.`:''}`:`${desk} has it as the public answer.`
+   :`The draft is on the ticket as a private note for message ${row.base_id}. Someone may have written while it was being saved. Check ${READ} before using it. If last_message_id has changed, set this draft aside.${askedIn(row)?` Its question stands until a teammate writes there or you take it back with takes_back. ${READ} shows what became of it.`:''}`:`${desk} has it as the public answer.`
    :`${noun} was sent to ${desk}, but its answer was lost. Do not send it again. HappyToHelp asks ${desk} within minutes whether it is there, and the next call for this ticket asks first.`}
 }
 export const writtenOutput=object({id:targetId,number:{type:'string'},url:{type:'string'},state:{enum:['written','unconfirmed']},next:{type:'string'}})

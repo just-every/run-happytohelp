@@ -76,6 +76,25 @@ export async function freshdeskJourney(){
   for(const [number,reason] of [[told,/is finished/],[third,/was erased/],[99999,/has no ticket/]]){const {refused}=await tool('read',{number:String(number)});assert.equal(refused.code,'not_found');assert.match(refused.reason,reason)}
   assert.equal((await tool('read',{id:called.id,number:String(named)})).refused.code,'invalid_arguments');assert.deepEqual(holding(await stored(f),customer.name).filter(table=>table.startsWith('outside_')),[])
   played.customerOpens('One more thing','It can wait.');await f.look();assert.equal((await f.heard()).length,1)
+  // A teammate answers between validation and delivery. Even identical words cannot come from a note that arrived later.
+  const earlier=(await tool('report')).drafts,late=[]
+  for(const reply of ['We can collect it tomorrow.','You can keep it.']){
+   const number=played.customerOpens('Returns','Can you collect this?'),{ticket:{id,last_message_id,revision}}=await tool('read',{number:String(number)})
+   played.answers=request=>{
+    if(request.method==='POST'&&new URL(request.url).pathname.endsWith('/notes')){played.answers=reach;played.staffAnswers(number,reply)}
+    return reach(request)
+   }
+   const {draft:note}=await tool('draft',{id,last_message_id,revision,content:'We can collect it tomorrow.',rests_on})
+   assert.equal(note.state,'written');assert.ok(note.next.includes('message '+last_message_id));assert.match(note.next,/outside_desk\.read/)
+   const {ticket:now}=await tool('read',{id})
+   assert.equal(now.state,'answered');assert.notEqual(now.last_message_id,last_message_id);late.push(id)
+   assert.deepEqual(ticket(number).comments.map(row=>row.public),[true,true,false])
+   assert.equal(ticket(number).comments[1].text,reply)
+  }
+  await f.look()
+  const {waiting,corrections}=await tool('list'),later=(await tool('report')).drafts
+  assert.deepEqual([...waiting,...corrections].filter(row=>late.includes(row.id)),[])
+  assert.deepEqual([later.written-earlier.written,later.thrown_away-earlier.thrown_away,later.sent_as_written-earlier.sent_as_written],[2,2,0])
   // The Business that asked for the connection hears of each one once, whoever was there before, and of nothing else about it.
   const connects=async()=>{await f.app.ok(f.desks+'/freshdesk/connect',{token:f.owner.token,body:{account:played.account,key:played.key}});await f.settle();await f.look()}
   // A desk counts whole seconds, and a message from the very second of the connection is news. The one above is older.

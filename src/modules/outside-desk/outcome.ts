@@ -4,7 +4,7 @@ import {saidAfter} from './thread'
 import {likeness,sameWords} from './words'
 
 export type Outcome='sent_as_written'|'sent_changed'|'thrown_away'|'overtaken'|'replaced'
-/** What became of a draft, read from what was said in public after the message it answers. Null while nobody has done anything.
+/** What became of a draft, read from what was said in public after the message it answers. Null while a later read can settle it.
  * `sent_changed`: at least half of the words are shared. `thrown_away` with `sent`: a person answered in words of their own. Both are
  * what the agent can learn from.
  * `own`: the public answers HappyToHelp sent itself. One in other words replaced the draft, and nobody corrected anything. */
@@ -14,9 +14,11 @@ export function draftOutcome(thread:DeskThread|null,draft:Pick<WriteRow,'base_id
  const next=saidAfter(thread,draft.base_id)?.[0]
  if(!next)return thread.ticket.status==='finished'?ended:null
  if(next.from==='customer')return {outcome:'overtaken',sent:null}
- // A teammate who answered before the private note landed could neither use it nor correct it.
+ // A look can read the answer before the note lands and settle after the write succeeds.
+ // Even a finished ticket can have a missing note. Leave the outcome open for a fuller read.
+ const note=thread.messages.findIndex(message=>!message.public&&message.id===draft.remote_id)
+ if(note<0)return null
  // The desk can give both the same second. Compare their places in the thread.
- const note=thread.messages.findIndex(message=>message.id===draft.remote_id)
  if(note>thread.messages.indexOf(next))return ended
  const words=draft.content??''
  if(sameWords(next.text,words))return {outcome:'sent_as_written',sent:null}

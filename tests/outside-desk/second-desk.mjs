@@ -77,7 +77,7 @@ export async function freshdeskJourney(){
   assert.equal((await tool('read',{id:called.id,number:String(named)})).refused.code,'invalid_arguments');assert.deepEqual(holding(await stored(f),customer.name).filter(table=>table.startsWith('outside_')),[])
   played.customerOpens('One more thing','It can wait.');await f.look();assert.equal((await f.heard()).length,1)
   // A teammate answers between validation and delivery. Even identical words cannot come from a note that arrived later.
-  const earlier=(await tool('report')).drafts,late=[]
+  const earlier=(await tool('report')).drafts,late=[],numbers=[]
   for(const reply of ['We can collect it tomorrow.','You can keep it.']){
    const number=played.customerOpens('Returns','Can you collect this?'),{ticket:{id,last_message_id,revision}}=await tool('read',{number:String(number)})
    played.answers=request=>{
@@ -87,10 +87,22 @@ export async function freshdeskJourney(){
    const {draft:note}=await tool('draft',{id,last_message_id,revision,content:'We can collect it tomorrow.',rests_on})
    assert.equal(note.state,'written');assert.ok(note.next.includes('message '+last_message_id));assert.match(note.next,/outside_desk\.read/)
    const {ticket:now}=await tool('read',{id})
-   assert.equal(now.state,'answered');assert.notEqual(now.last_message_id,last_message_id);late.push(id)
+   assert.equal(now.state,'answered');assert.notEqual(now.last_message_id,last_message_id);late.push(id);numbers.push(number)
    assert.deepEqual(ticket(number).comments.map(row=>row.public),[true,true,false])
    assert.equal(ticket(number).comments[1].text,reply)
   }
+  // A look can read the conversation after the answer but before the note, then settle after the write succeeds.
+  played.answers=async request=>{
+   const response=await reach(request)
+   return numbers.some(number=>new URL(request.url).pathname.endsWith('/tickets/'+number+'/conversations'))
+    ?Response.json((await response.json()).slice(0,-1)):response
+  }
+  await f.look();played.answers=reach
+  const partial=(await tool('report')).drafts
+  assert.equal(partial.waiting-earlier.waiting,2)
+  assert.ok(!(await tool('list')).corrections.some(row=>late.includes(row.id)))
+  // A later look sees both in order and can now settle the drafts.
+  for(const number of numbers)played.sets(number,'pending')
   await f.look()
   const {waiting,corrections}=await tool('list'),later=(await tool('report')).drafts
   assert.deepEqual([...waiting,...corrections].filter(row=>late.includes(row.id)),[])

@@ -15,6 +15,7 @@ export async function switchOnJourney(){
   const response=await app.call('/mcp',{token:token??await f.bearer([read,draft]),headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}}}})
   const result=response.data?.result
+  if(result&&!result.isError&&name===page&&args.message_id)assert.deepEqual(JSON.parse(result.content[0].text),result.structuredContent)
   return result&&!result.isError?result.structuredContent:{refused:result?._meta?.['com.runeditrun/error']?.code??result?.structuredContent?.code??response.data?.error?.data?.code??response.status}
  }
  const record=(name,args,token)=>call(name,{...args,idempotency_key:randomUUID()},token)
@@ -48,6 +49,7 @@ export async function switchOnJourney(){
   assert.ok(waiting.turns.every(turn=>Object.keys(turn).sort().join()==='conversation_id,created_at,created_at_iso,message_id'),'the queue gives away no later words')
   const reads=await f.bearer([read,draft,'happytohelp.articles.read'])
   const then=await call(page,{message_id:answered.message_id},reads)
+  assert.equal(then.turn.subject,'Where is my parcel?','an unedited ticket keeps its opening title')
   assert.deepEqual(then.turn.messages.map(message=>message.content),['Where is my parcel?'],'the answer that followed stays out')
   // What the company knew by then: its answers to others and its articles, as they were before this message.
   assert.deepEqual([then.turn.known.earlier_answers,then.turn.known.articles.map(article=>article.title)],[[],['Synthetic delivery']])
@@ -184,7 +186,9 @@ export async function switchOnJourney(){
   assert.deepEqual(['old-colour-1','old-parcel-1','old-parcel-3'].map(id=>mine(id).mail.map(mail=>mail.kind)),[['received','answer'],['answer'],[]],'the answer about the colour does not say that the parcel is solved')
   assert.ok(mine('old-parcel-1').notes.some(note=>note.includes('the ticket stays open')))
   assert.deepEqual(mine('old-parcel-3').told.map(told=>told.why),['held'])
-  assert.deepEqual((await call(page,{message_id:'old-parcel-3'})).turn.messages.map(message=>message.another_person),[undefined,undefined,true],'whoever answers sees that somebody else wrote')
+  const imported=(await call(page,{message_id:'old-parcel-3'})).turn
+  assert.ok(!('subject' in imported)&&!('channel' in imported),'the import has no ticket snapshot for this message')
+  assert.deepEqual(imported.messages.map(message=>message.another_person),[undefined,undefined,true],'whoever answers sees that somebody else wrote')
   assert.equal(itself.turns.find(row=>row.conversation_id===quiet.id).happytohelp,null,'a message that came in here has its own ticket to show')
   assert.deepEqual([itself.happytohelp.totals.messages,itself.happytohelp.totals.together,itself.happytohelp.totals.held,itself.happytohelp.totals.solved_early],[6,2,1,1])
   assert.deepEqual(['old-size-1','old-size-3','old-hours-1'].map(id=>mine(id).notes.some(note=>note.includes('before your team was done with this one'))),[true,false,false],'a question back to the customer does not finish a matter')
@@ -267,5 +271,49 @@ export async function switchOnJourney(){
   const {contact_id}=await app.first('SELECT contact_id FROM conversations WHERE id=?',burst.id)
   await app.ok(`/api/management/projects/${owner.projectId}/contacts/${contact_id}/erase`,{headers:{Origin:app.origin,Cookie:`h2h_session=${owner.token}`},body:{}})
   assert.deepEqual((await app.sql('SELECT message_id FROM switch_on_turns')).map(row=>row.message_id).sort(),[answered.message_id,quiet.message_id,late.message_id,'old-parcel-1','old-parcel-3'].sort())
+
+  // A title can change without advancing the message revision. Only the snapshot at this message counts.
+  const refund=await customer('Refund eligibility?')
+  await native(`/api/conversations/${refund.id}/messages`,{body:{localId:randomUUID(),content:'Review the return terms.',expectedRevision:refund.revision}})
+  for(const [title,content] of [['Refund handbook','Refund eligibility terms.'],['Orchid guide','Orchid opening hours.']])
+   await native(`/api/knowledge/${owner.projectId}/articles`,{body:{title,content,status:'published'}})
+  const opening=await customer('Hello'),ticket=`/api/dashboard/projects/${owner.projectId}/conversations/${opening.id}/ticket`,messages=`/api/conversations/${opening.id}/messages`
+  const rename=async subject=>native(ticket,{method:'PATCH',body:{subject,expected_version:(await native(ticket)).data.ticket_version}})
+  const original='Orchid Intake ZXQ',outcome='Refund APPROVED CobaltVictory',question='Can you check my parcel?'
+  await rename(original)
+  await app.ok(messages,{token:opening.token,body:{localId:randomUUID(),content:question,expectedRevision:opening.revision}})
+  const message_id=(await native(messages)).messages.at(-1).id,target={id:opening.id,message_id}
+  const grant=await f.bearer([read,'happytohelp.articles.read']),blind=async()=>(await call(page,{message_id},grant)).turn
+  const initial=await blind(),titles=turn=>turn.known.articles.map(article=>article.title)
+  assert.deepEqual([initial.subject,initial.channel,initial.messages.map(m=>m.content)],[original,'widget',['Hello',question]])
+  assert.ok(titles(initial).includes('Orchid guide')&&titles(initial).includes('Synthetic delivery'))
+  assert.ok(!titles(initial).includes('Refund handbook')&&!initial.known.earlier_answers.some(item=>item.customer==='Refund eligibility?'))
+  await rename(outcome)
+  assert.equal((await native(ticket)).data.subject,outcome)
+  assert.deepEqual(await blind(),initial,'a title edit cannot change the blind read or either ranking')
+  await app.configure({})
+  assert.deepEqual(await blind(),initial,'the same evidence survives a Worker restart')
+  assert.equal((await call(page,{message_id:opening.message_id})).turn.subject,'Hello')
+  await native(messages,{body:{localId:randomUUID(),content:'Tracking shows it arrived.',expectedRevision:2}})
+  assert.deepEqual((await record(propose,{...target,would:'reply',reply:'I will check tracking.'})).recorded,target)
+  const pair=(await call(page,{view:'to_compare'})).turns.find(row=>row.message_id===message_id)
+  assert.deepEqual([pair.subject,pair.manager.reply,pair.actual.reply.text],[outcome,'I will check tracking.','Tracking shows it arrived.'])
+  assert.deepEqual((await record(compare,{...target,better:'same',verdict:'different',why:'The team already had tracking.'})).recorded,target)
+  assert.equal((await call(page,{view:'better_same'})).turns.find(row=>row.message_id===message_id).compared.verdict,'different')
+  assert.deepEqual(await blind(),initial,'neither the answer nor the judgment enters the blind view')
+
+  // Even the right message id and revision are insufficient if the event time disagrees.
+  await app.sql("UPDATE workflow_events SET at=at+1 WHERE event_key='message:'||?",message_id)
+  const missing=await blind()
+  assert.ok(!('subject' in missing)&&!('channel' in missing))
+  assert.deepEqual(missing.messages,initial.messages)
+  assert.deepEqual(titles(missing),['Synthetic delivery'],'only the actual question can match')
+  assert.deepEqual(missing.known.earlier_answers,initial.known.earlier_answers)
+  // Reading again leaves the saved judgment alone. Replacing the proposal calls for a fresh judgment.
+  const saved=async()=>(await call(page,{})).turns.find(row=>row.message_id===message_id)
+  assert.equal((await saved()).compared.better,'same')
+  assert.deepEqual((await record(propose,{...target,would:'reply',reply:'Let me look up your parcel.'})).recorded,target)
+  const replacement=await saved()
+  assert.deepEqual([replacement.manager.rewritten,replacement.compared],[true,null])
  }finally{await app.close()}
 }

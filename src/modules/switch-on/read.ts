@@ -87,13 +87,29 @@ export async function readPair(env:Env,projectId:string,userId:string,messageId:
 /** The conversation as it stood when the customer wrote, with what the company knew by
  * then, so a proposal need not see the answer that followed. */
 export async function readTurnAsItStood(env:Env,projectId:string,userId:string,messageId:string,seesArticles=false){
- const turn=await env.DB.prepare(`SELECT m.id message_id,m.conversation_id,m.revision,m.created_at,c.subject,c.channel FROM conversations c JOIN messages m ON m.id=?3 WHERE ${readableTurnSql('?1','?2')}`)
-  .bind(projectId,userId,messageId).first<{message_id:string;conversation_id:string;revision:number;created_at:number;subject:string;channel:string}>()
+ // A ticket edit can keep both the last message and its revision. Only the event that admitted
+ // this message records its title and channel then. Older or imported messages may have no event.
+ const turn=await env.DB.prepare(`SELECT m.id message_id,m.conversation_id,m.revision,m.created_at,
+  CASE WHEN json_type(e.after_json,'$.subject')='text' THEN json_extract(e.after_json,'$.subject') END subject,
+  CASE WHEN json_type(e.after_json,'$.channel')='text' THEN json_extract(e.after_json,'$.channel') END channel
+  FROM conversations c JOIN messages m ON m.id=?3
+  LEFT JOIN workflow_events e ON e.event_key=CASE WHEN m.revision=1 THEN 'created:'||c.id ELSE 'message:'||m.id END
+   AND e.kind=CASE WHEN m.revision=1 THEN 'created' ELSE 'customer_reply' END
+   AND e.project_id=m.project_id AND e.conversation_id=m.conversation_id AND e.last_message_id=m.id
+   AND e.revision=m.revision AND e.at=m.created_at
+   AND CASE WHEN json_valid(e.after_json) THEN json_extract(e.after_json,'$.last_message_id')=m.id
+    AND json_extract(e.after_json,'$.revision')=m.revision AND json_extract(e.after_json,'$.actor_role')='contact' END
+  WHERE ${readableTurnSql('?1','?2')}`)
+  .bind(projectId,userId,messageId).first<{message_id:string;conversation_id:string;revision:number;created_at:number;subject:string|null;channel:string|null}>()
  if(!turn)return null
  const {results}=await env.DB.prepare(`SELECT id,CASE actor_role WHEN 'contact' THEN 'customer' WHEN 'ai' THEN 'assistant' WHEN 'system' THEN 'system' ELSE 'staff' END "from",content,created_at,
   (SELECT count(*) FROM media f WHERE f.message_id=messages.id) attachments,
   actor_role='contact' AND EXISTS(SELECT 1 FROM contacts writer JOIN conversations c ON c.id=messages.conversation_id WHERE writer.id=messages.actor_id AND writer.id NOT IN (c.contact_id,coalesce(c.requester_id,c.contact_id))) another_person
   FROM messages WHERE conversation_id=? AND erased_at IS NULL AND revision<=? AND created_at<=? ORDER BY revision DESC LIMIT 50`).bind(turn.conversation_id,turn.revision,turn.created_at).all<{from:string;content:string;another_person:number}>()
- const {revision:_revision,...head}=turn,messages=results.reverse().map(({another_person,...message})=>({...message,...another_person?{another_person:true}:{}})),asked=[turn.subject,...messages.filter(message=>message.from==='customer').slice(-3).map(message=>message.content)].join('\n')
- return {...head,messages,known:await knownThen(env,projectId,userId,turn,asked,seesArticles)}
+ const {revision:_revision,subject,channel,...head}=turn
+ const messages=results.reverse().map(({another_person,...message})=>({...message,...another_person?{another_person:true}:{}}))
+ const questions=messages.filter(message=>message.from==='customer').slice(-3).map(message=>message.content)
+ if(subject)questions.unshift(subject)
+ const known=await knownThen(env,projectId,userId,turn,questions.join('\n'),seesArticles)
+ return {...head,...subject!==null&&{subject},...channel!==null&&{channel},messages,known}
 }

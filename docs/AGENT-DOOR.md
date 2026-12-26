@@ -1938,12 +1938,22 @@ conversation read and draft scopes, and work with sending off.
    Several messages in a row count once, under the last one. A message leaves the
    list once recorded, so read page 1 again until it is empty.
 2. `happytohelp.switch_on.read` with only a `message_id` returns that
-   conversation as it stood when the customer wrote, up to its last 50
-   messages, each with its `id`. `another_person` marks a customer message that somebody
-   else wrote than the one who opened the ticket. `known` holds what your company knew by then:
-   `earlier_answers`, your team's answers to the most similar messages of other
-   customers, and `articles`, help articles as they were published then. Nothing
-   in it is later than the message. `articles_written_since` counts articles whose
+   conversation through the selected customer message, up to 50 messages with
+   their ids. `another_person` marks a customer message written by someone other
+   than the person who opened the ticket.
+
+   The blind read shows `turn.subject` and `turn.channel` only when the workflow
+   journal recorded them as that message arrived. The opening or customer reply
+   event must match the workspace, ticket, message, revision and time. An edit
+   can share the last message and revision. It cannot supply the title. Older
+   tickets and imports may lack this record. In that case the read omits the
+   missing fields, even if the ticket appears unchanged.
+
+   The last three customer messages in this window and any proven title rank
+   both `known.earlier_answers` (earlier replies on other tickets) and
+   `known.articles` (articles as published then). With no proven title, only
+   message text counts. Current permissions and article visibility still apply.
+   `articles_written_since` counts articles whose
    text of that time is not held here, for example because they were imported in a
    newer version. `attachments` counts the files held here: an imported message can
    have had one that was not brought over. `articles` needs the scope `happytohelp.articles.read` in the same call.
@@ -1952,6 +1962,14 @@ conversation read and draft scopes, and work with sending off.
    from the owner. Use the same words for the same need, because the page
    groups them. Recording a message again replaces your earlier answer, and the
    page says that it was written again.
+
+   Only the single-message read hides later edits. Live tickets and the
+   comparison report can show the current title and later answers. Older
+   proposals may have used a later title or matches based on it. Existing
+   proposals and judgments stay on file. For a fresh assessment,
+   have a reviewer who has not seen the outcome read the message alone, record
+   a replacement proposal and then judge it again. The old judgment no longer
+   applies to the replacement.
 4. `happytohelp.switch_on.outside` records an answer you know was sent another
    way, or that nobody answered. If the customer wrote again after that answer,
    use the `id` of the message it answered. If you do not know, record nothing:

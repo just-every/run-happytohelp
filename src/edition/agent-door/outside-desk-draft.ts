@@ -13,7 +13,7 @@ import {markKind} from './answer-kinds'
 import {targetId} from './input'
 import {ANSWER_TOOL,DRAFT,LEARN,LIST,READ,REPORT} from './outside-desk-names'
 import {invalidArgument} from './refusals'
-import {asking,baseInput,clauses,connectedDesk,namedGrounds,object,openTicket,outsideId,requireRules,restsOnInput,revisionInput,threadNow,wordsInput,written,writtenOutput,type Opened} from './outside-desk-shared'
+import {asking,baseInput,clauses,connectedDesk,namedGrounds,object,openTicket,outsideId,requireRules,restsOnInput,revisionInput,ruleRemoved,threadNow,wordsInput,written,writtenOutput,type Opened} from './outside-desk-shared'
 import {writeAuthority} from './write-guard'
 
 type Fence={sql:string;values:(string|number|null)[]}
@@ -103,10 +103,14 @@ const learnTool=(env:Env)=>internal(env,LEARN,'Keep a rule from the owner’s co
   const {actor,ticket}=await openTicket(env,ctx,args.id),authority=await writeAuthority(env,actor,ctx,LEARN,'conversations.reply',fence),guard=authority[nativeAgentAuthority]
   const [added]=(await env.DB.batch([...authorityAssertions(env,authority),
    env.DB.prepare(`INSERT INTO outside_rules(id,project_id,content,source,number,created_at) SELECT ?,?,?,'correction',?,? WHERE EXISTS(${guard.sql})
-    AND EXISTS(SELECT 1 FROM outside_writes WHERE project_id=? AND ticket_id=? AND ${corrected}) AND NOT EXISTS(SELECT 1 FROM outside_rules WHERE project_id=? AND number=?) AND (SELECT count(*) FROM outside_rules WHERE project_id=?)<100`)
+    AND EXISTS(SELECT 1 FROM outside_writes WHERE project_id=? AND ticket_id=? AND ${corrected} AND NOT ${ruleRemoved}) AND NOT EXISTS(SELECT 1 FROM outside_rules WHERE project_id=? AND number=?) AND (SELECT count(*) FROM outside_rules WHERE project_id=?)<100`)
     .bind(ctx.operationId,actor.projectId,args.rule.trim(),ticket.number,Date.now(),...guard.params,actor.projectId,ticket.id,actor.projectId,ticket.number,actor.projectId),
    agentOperation(env,authority,'outside_ticket',ticket.id,{sql:'EXISTS(SELECT 1 FROM outside_rules WHERE id=?)',params:[ctx.operationId]},{})])).slice(-2)
-  if(!added!.meta.changes)throw new ToolRefusal('no_correction_here',undefined,{reason:`No person sent other words instead of a draft of yours on this ticket, or a rule was kept from it already. ${LIST} shows the corrections. A rule of the owner’s own is his to write on the page Your help desk.`})
+  if(!added!.meta.changes){
+   const latest=await env.DB.prepare(`SELECT ${ruleRemoved} removed FROM outside_writes WHERE project_id=? AND ticket_id=? AND ${corrected} ORDER BY outcome_at DESC LIMIT 1`).bind(actor.projectId,ticket.id).first<{removed:number}>()
+   if(latest?.removed)throw new ToolRefusal('no_correction_here',undefined,{reason:'A rule learned from this ticket was removed on Your help desk. Wait for a new correction before learning another rule here.'})
+   throw new ToolRefusal('no_correction_here',undefined,{reason:`No person sent other words instead of a draft of yours on this ticket, or a rule was kept from it already. ${LIST} shows the corrections. A rule of the owner’s own is his to write on the page Your help desk.`})
+  }
   return {rule:{id:ctx.operationId,ticket:ticket.id,rule:args.rule.trim()}}
  },async(args,ctx)=>{
   const {actor,ticket}=await openTicket(env,ctx,args.id),rule=await env.DB.prepare('SELECT id,content FROM outside_rules WHERE project_id=? AND id=?').bind(actor.projectId,ctx.operationId).first<{id:string;content:string}>()

@@ -13,7 +13,7 @@ import {kindsSchema,kindsShown,kindsStatement} from './answer-kinds'
 import {targetId} from './input'
 import {ANSWER_TOOL,DRAFT,EARLIER,LEARN,LIST,READ,REPORT,WITHDRAW} from './outside-desk-names'
 import {ownerAnswers} from './outside-desk-answers'
-import {asking,clauses,connectedDesk,deskActor,object,openNumber,openTicket,outsideId,threadThere} from './outside-desk-shared'
+import {asking,clauses,connectedDesk,deskActor,object,openNumber,openTicket,outsideId,ruleRemoved,threadThere} from './outside-desk-shared'
 import {readClasses,redacted} from './read'
 import {withSupportReadEffects} from './read-effects'
 import {invalidArgument} from './refusals'
@@ -55,7 +55,7 @@ const listTool=(env:Env)=>reads(env,LIST,'List who waits in the company’s othe
      EXISTS(SELECT 1 FROM outside_writes w WHERE w.ticket_id=t.id AND w.project_id=t.project_id AND w.state='done' AND ${askedState('w.rests_on')}='stands') question_stands
     FROM outside_tickets t WHERE t.project_id=? AND t.state='waiting' ORDER BY t.waiting_since,t.id LIMIT 100`).bind(actor.projectId),
    env.DB.prepare('SELECT id,content,source FROM outside_rules WHERE project_id=? ORDER BY created_at,id').bind(actor.projectId),
-   env.DB.prepare(`SELECT ticket_id,number,content,sent_text,outcome FROM (SELECT *,row_number() OVER (PARTITION BY outcome ORDER BY outcome_at DESC,id) place FROM outside_writes WHERE project_id=? AND ${corrected}) WHERE place<=10 ORDER BY outcome_at DESC,id`).bind(actor.projectId),
+   env.DB.prepare(`SELECT ticket_id,number,content,sent_text,outcome FROM (SELECT *,row_number() OVER (PARTITION BY outcome ORDER BY outcome_at DESC,id) place FROM outside_writes WHERE project_id=? AND ${corrected} AND NOT ${ruleRemoved}) WHERE place<=10 ORDER BY outcome_at DESC,id`).bind(actor.projectId),
    kindsStatement(env,ANSWER_TOOL,actor.projectId),
   ])
   return {connected:true,desk:vendorName[row.vendor],state:states[row.state],looked_at:row.looked_at,look_error:row.look_error,open_there:row.open_total,...reach(row),answers_as:row.author_name,

@@ -119,7 +119,8 @@ export async function keptDeskJourney(options={}){
   assert.equal((await tool('withdraw',{id:old.id,approval_id:held.refused.approval.id})).refused,undefined);assert.equal((await tool('list')).owner_answers.find(row=>row.number===again).answer,'withdrawn')
   assert.deepEqual(now.corrections.map(row=>[row.how,row.person_sent]).sort(),[['changed','Please send the lamp back and we exchange it for you.'],['own_words','I have called you.']],'what a person sent instead teaches, whatever words they used')
   assert.equal((await tool('learn',{id:old.id,rule:'Offer an exchange first.'})).refused.code,'no_correction_here')
-  const learnt=await tool('learn',{id:now.corrections.find(row=>row.how==='changed').id,rule:'Offer an exchange first.'});assert.equal(learnt.rule?.rule,'Offer an exchange first.',JSON.stringify(learnt))
+  const lesson={id:now.corrections.find(row=>row.how==='changed').id,rule:'Offer an exchange first.'},learnKey=randomUUID()
+  const learnt=await tool('learn',lesson,learnKey);assert.equal(learnt.rule?.rule,'Offer an exchange first.',JSON.stringify(learnt))
 
   // Zendesk's answer is lost after it wrote, and lost before: once each, and nothing twice.
   for(const [when,number] of [['after',hidden],['before',paused]]){played.loseNextWrite(when);assert.equal((await write('draft',number,`Lost ${when} the write.`)).draft.state,'written');assert.equal(notes(played,number).length,1)}
@@ -147,6 +148,18 @@ export async function keptDeskJourney(options={}){
   const both=await f.heard();assert.deepEqual(both[0],woken[0]);assert.deepEqual(both.slice(1).map(event=>event.open.args.id),[order.id])
   assert.equal((await write('draft',hidden,'A person looks at this.')).draft.state,'written');assert.deepEqual(await f.heard(),woken);played.staffAnswers(again,'We are on it.');await f.look();assert.deepEqual(await f.heard(),[])
   assert.deepEqual([...played.readClosed()].filter(id=>!answers.some(answer=>answer.number===String(id))).length<=3,true)
+  // Removing a learned rule retires the old correction. A repeat gets its receipt, and a new correction on that ticket still counts.
+  await f.page('/rules/'+learnt.rule.id,{method:'DELETE'})
+  assert.deepEqual(await tool('learn',lesson,learnKey),learnt)
+  const removed=await tool('list')
+  assert.deepEqual(removed.rules,rules);assert.deepEqual(removed.corrections,now.corrections.filter(row=>row.id!==lesson.id))
+  const retry=await tool('learn',lesson);assert.equal(retry.refused.code,'no_correction_here');assert.match(retry.refused.reason,/removed/)
+  assert.deepEqual((await tool('read',{id:order.id})).rules,rules)
+  played.customerWrites(changed,'Do I pay for postage?');await f.look()
+  await write('draft',changed,'Please pay the return postage.');played.staffAnswers(changed,'We cover the return postage.');await f.look()
+  assert.deepEqual((await tool('list')).corrections.filter(row=>row.id===lesson.id).map(row=>row.person_sent),['We cover the return postage.'])
+  assert.equal((await tool('learn',{id:lesson.id,rule:'Cover return postage.'})).rule?.rule,'Cover return postage.')
+
   // An earlier ticket shows every answer the team gave there, not only the farewell, and what colleagues wrote there comes apart from them.
   const past=played.customerOpens('Zephyrine lamp flickers','Why does it flicker?');played.staffAnswers(past,'Turn the dimmer up to full once.',{author:colleague.id});played.staffAnswers(past,'A word among colleagues.',{public:false});played.customerWrites(past,'Thank you!');played.staffAnswers(past,'You are welcome.',{author:played.staff[0].id,solve:true})
   const {answers:[whole],private_notes:among}=await tool('earlier',{id:first.id,words:['Zephyrine']});assert.deepEqual(among.notes.filter(row=>row.number===String(past)).map(row=>row.note),['A word among colleagues.']);assert.deepEqual([whole.number,whole.question,whole.answer,whole.older_answers],[String(past),'Why does it flicker?','You are welcome.',false])

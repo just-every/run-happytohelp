@@ -11,7 +11,7 @@ import {stillFits} from '../../modules/outside-desk/write'
 import {ToolRefusal,type JsonSchema,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {isOwnKeyAgent} from '../../vendor/agent-base/modules/agent-door/own-keys'
 import {targetId} from './input'
-import {DRAFT,EARLIER,LIST,READ} from './outside-desk-names'
+import {DRAFT,EARLIER,LEARN,LIST,READ} from './outside-desk-names'
 import {accessFor} from './read'
 import {invalidArgument} from './refusals'
 
@@ -111,6 +111,13 @@ export function requireRules(rules:readonly RuleRow[],revision:unknown){
  if(!sameRules(revision,rules))throw moved('rules')
 }
 export const connectedDesk=(env:Env,row:DeskRow)=>asking(()=>openDesk(env,row))
+
+/** Learn records the ticket and uses the operation id for the rule. When that rule is gone,
+ * set aside the corrections known at the time of learning. A later correction on the same ticket still counts. */
+export const ruleRemoved=`EXISTS(SELECT 1 FROM h2h_agent_operations op
+ WHERE op.project_id=outside_writes.project_id AND op.target_type='outside_ticket' AND op.target_id=outside_writes.ticket_id
+ AND op.tool='${LEARN}' AND op.at>=outside_writes.outcome_at
+ AND NOT EXISTS(SELECT 1 FROM outside_rules r WHERE r.project_id=op.project_id AND r.id=op.id))`
 
 /** What a finished or unfinished write means for the agent. A write the desk did not take is a refusal. */
 export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'rests_on'|'content'|'created_at'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){

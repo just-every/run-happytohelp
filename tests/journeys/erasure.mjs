@@ -4,6 +4,7 @@ import {startApp,sha as hashToken} from './kit/app.mjs'
 import {erasedTranscript} from '../helpers/conversation/erased-transcript.mjs'
 import {rerMailErasureJourney} from '../helpers/email/rer-erasure.mjs'
 import {erasureOutcomes} from '../helpers/erasure/outcomes.mjs'
+import {rejectedAnswerErasure} from '../outside-desk/erasure.mjs'
 import {assertInboxDerived} from '../helpers/inbox/derived.mjs'
 import {assertContactSearch,assertContactTally} from '../helpers/contact-pages.mjs'
 
@@ -455,3 +456,7 @@ let first,opAfter
  await rerMailErasureJourney()
  await erasureOutcomes()
 })
+
+for(const vendor of ['Zendesk','Freshdesk']){
+ test(vendor+': erasing a contact with a rejected answer preserves another ticket and its pending answer',()=>rejectedAnswerErasure(vendor))
+}

@@ -12,5 +12,9 @@ export async function outsideDoorErasure(env:Env,projectId:string,tickets:readon
  return [...await agentErasureStatements({db:env.DB,map:contactAgentArtifacts,subject:{values},secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),
   tombstone:{erasure_id:erasureId,at:new Date().toISOString()},checkpoint:async()=>[]}),
   env.DB.prepare("UPDATE agent_door_approvals SET state='refused' WHERE state='held' AND json_extract(saved,'$.tombstone.erasure_id')=?").bind(erasureId),
-  env.DB.prepare("UPDATE h2h_agent_operations SET target_id='',result_json='{}' WHERE project_id=? AND target_type='outside_ticket' AND target_id IN (SELECT value FROM json_each(?))").bind(projectId,values)]
+  outsideOperationErasure(env,projectId,tickets)]
+}
+
+export function outsideOperationErasure(env:Env,projectId:string,tickets:readonly string[]){
+ return env.DB.prepare("UPDATE h2h_agent_operations SET target_id='',result_json='{}' WHERE project_id=? AND target_type='outside_ticket' AND target_id IN (SELECT value FROM json_each(?))").bind(projectId,JSON.stringify(tickets))
 }

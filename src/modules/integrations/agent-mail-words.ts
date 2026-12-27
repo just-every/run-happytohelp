@@ -1,3 +1,4 @@
+import {companySql,displayName,senderNameSql,workspaceMailSql} from './workspace-sender'
 import type {Env} from '../../platform/env'
 
 /** Above every mail an agent wrote, unless a person approved it and chose other words for that. */
@@ -8,11 +9,10 @@ export const plainLine='This reply was written by an AI assistant.'
 export interface AgentMailChoice {name?:string|false;line?:string|false;by?:string}
 interface Row {chosen:AgentMailChoice|null;by_name:string|null;company:string}
 
-/** The choice and the company's own name, for the workspace the SQL expression `project` names. */
-export const agentMailSql=(project:string)=>`(SELECT json_object('chosen',json_extract(s.settings_json,'$.agent_mail'),
+const wordsSql=`json_object('chosen',json_extract(s.settings_json,'$.agent_mail'),
   'by_name',(SELECT name FROM users WHERE id=json_extract(s.settings_json,'$.agent_mail.by')),
-  'company',coalesce(nullif(trim(e.from_name),''),nullif(trim(json_extract(s.settings_json,'$.brand_name')),''),w.name))
- FROM projects w LEFT JOIN project_settings s ON s.project_id=w.id LEFT JOIN email_settings e ON e.project_id=w.id WHERE w.id=${project})`
+  'company',coalesce(nullif(trim(${senderNameSql}),''),${companySql}))`
+export const agentMailSql=(project:string)=>`(SELECT ${wordsSql} ${workspaceMailSql} WHERE w.id=${project})`
 
 /** The two lines on top. The name is the one the owner chose, or else the company's. It is never the name an agent signed in
  * under: that can be the name of a computer. */
@@ -20,8 +20,14 @@ export function agentMailWords(row:string|null|undefined,approvers:readonly stri
  const {chosen,company}=JSON.parse(row??'{}') as Partial<Row>
  return {name:chosen?.name===false?'':chosen?.name||company||'Support',line:chosen?.line===false?'':chosen?.line&&chosen.by&&approvers.includes(chosen.by)?chosen.line:plainLine}
 }
+// Read the sender and the lines above the reply together, even during a rename.
+export async function agentMailSettings(env:Env,projectId:string){
+ const row=await env.DB.prepare(`SELECT e.is_enabled,e.inbound_address,e.from_address,${senderNameSql} from_name,${wordsSql} words
+  ${workspaceMailSql} WHERE w.id=?`).bind(projectId).first<{is_enabled:number|null;inbound_address:string|null;from_address:string|null;from_name:string|null;words:string}>()
+ const {chosen,by_name,company}=JSON.parse(row?.words??'{}') as Partial<Row>
+ const choice={name:chosen?.name??null,line:chosen?.line??null,by:chosen?.line&&chosen.by?{id:chosen.by,name:by_name||'the person who chose it'}:null,company:company||'Support',plain:plainLine}
+ return {choice,is_enabled:row?.is_enabled??0,inbound_address:row?.inbound_address,from_address:row?.from_address||null,from_name:row?.from_name?displayName(row.from_name):null}
+}
 export async function agentMailChoice(env:Env,projectId:string){
- const row=await env.DB.prepare(`SELECT ${agentMailSql('?')} words`).bind(projectId).first<string>('words')
- const {chosen,by_name,company}=JSON.parse(row??'{}') as Partial<Row>
- return {name:chosen?.name??null,line:chosen?.line??null,by:chosen?.line&&chosen.by?{id:chosen.by,name:by_name||'the person who chose it'}:null,company:company||'Support',plain:plainLine}
+ return (await agentMailSettings(env,projectId)).choice
 }

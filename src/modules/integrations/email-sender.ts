@@ -1,3 +1,4 @@
+import {displayName,senderNameSql,workspaceMailSql} from './workspace-sender'
 import {HTTPException} from 'hono/http-exception'
 import {hashToken} from '../../platform/auth'
 import type {Env} from '../../platform/env'
@@ -16,9 +17,9 @@ export async function senderFor(env:Env,input:EmailInput){
  // A workspace sender is used only while its email is enabled. Account mail for a
  // workspace with email off (such as one moved in from legacy with its sender
  // unverified) comes from the installation's sender.
- const sender=input.projectId?await env.DB.prepare('SELECT from_name,from_address FROM email_settings WHERE project_id=? AND is_enabled=1').bind(input.projectId).first<{from_name:string;from_address:string}>():null
+ const sender=input.projectId?await env.DB.prepare(`SELECT ${senderNameSql} from_name,e.from_address ${workspaceMailSql} WHERE w.id=? AND e.is_enabled=1`).bind(input.projectId).first<{from_name:string;from_address:string}>():null
  const senderAddress=rerMail(env)?(await managedMailbox(env,input.projectId))?.address||String(env.MAIL_FROM||''):sender?.from_address||String(env.EMAIL_FROM||'')
- return sender?.from_name?`${sender.from_name.replace(/[\r\n"<>]/g,'')} <${String(senderAddress).match(/<([^>]+)>/)?.[1]||senderAddress}>`:senderAddress
+ return sender?.from_name?`${displayName(sender.from_name)} <${String(senderAddress).match(/<([^>]+)>/)?.[1]||senderAddress}>`:senderAddress
 }
 
 /** What the customer gets: sender, subject and words, the mailbox's signature among them. */

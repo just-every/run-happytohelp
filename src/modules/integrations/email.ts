@@ -105,7 +105,9 @@ async function submitClaimed(env:Env,input:EmailInput,from:string,hold?:{since?:
   const guard=await mailClaimSql(env,input),claimed=guard.prefix||guard.sql!=='1=1'?await env.DB.prepare(`${guard.prefix}UPDATE email_deliveries SET updated_at=? WHERE id=? AND state='sending' AND ${guard.sql} RETURNING id`).bind(...guard.params,Date.now(),input.idempotencyKey).all():undefined;if(claimed&&!claimed.results.length){await updateDelivery(env,input.idempotencyKey,'failed','Knowledge access changed; edit and resend for the current recipients');return {id:null,state:'failed'}}
   input=await renderMail(env,input)
   const approved=input[businessReplyMail]?.mailDigest
-  if(approved&&!approved.split(' ').includes(await mailDigest(await mailAsItLeaves(env,input)))){
+  // The sender already claimed for dispatch must also match the fresh approval check.
+  const current=approved?await mailAsItLeaves(env,input):null
+  if(approved&&current&&(current.from!==from||!approved.split(' ').includes(await mailDigest(current)))){
    await updateDelivery(env,input.idempotencyKey,'failed',mailChanged)
    await auditStatement(env.DB,{projectId:input.projectId!,category:'integration',action:'email.changed_after_approval',outcome:'refused',actor:{type:'system'},source:'system',target:{type:'email_delivery',id:input.idempotencyKey}}).run()
    return {id:null,state:'failed'}

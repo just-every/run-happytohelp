@@ -1,3 +1,4 @@
+import {displayName} from '../integrations/workspace-sender'
 import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {canonical} from '../../vendor/agent-base/modules/agent-door/policy/document'
@@ -44,7 +45,7 @@ export async function renderWorkflowNotice(env:Env,input:NoticeInput){
   throw new ToolRefusal('notice_evidence_unavailable')
  const fromAddress=settings?.from_address||String(env.EMAIL_FROM||'')
  if(!fromAddress)throw new ToolRefusal('notice_evidence_unavailable')
- const from=settings?.from_name?`${settings.from_name.replace(/[\r\n"<>]/g,'')} <${fromAddress.match(/<([^>]+)>/)?.[1]||fromAddress}>`:fromAddress
+ const from=settings?.from_name?`${displayName(settings.from_name)} <${fromAddress.match(/<([^>]+)>/)?.[1]||fromAddress}>`:fromAddress
  return {kind,subject,text,from,provider,recipients,settings,facts:row.facts}
 }
 export async function prepareWorkflowNotice(env:Env,input:NoticeInput){

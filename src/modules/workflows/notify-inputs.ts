@@ -1,3 +1,4 @@
+import {senderNameSql,workspaceMailSql} from '../integrations/workspace-sender'
 import {notificationTicketSql} from '../integrations/triggers/eligibility'
 import {notificationContactsSql} from '../integrations/notification-contacts'
 
@@ -17,6 +18,6 @@ export const noticeInputsSql=`SELECT json_object(
    WHERE f.project_id=t.project_id AND v.conversation_id=t.id AND f.read_roles_json='[]' ORDER BY f.id))),
  'assignee',json((SELECT json_object('name',u.name,'email',u.email) FROM users u JOIN memberships m ON m.user_id=u.id
   WHERE u.id=t.assigned_to AND m.project_id=t.project_id)),
- 'settings',json((SELECT json_object('from_name',s.from_name,'from_address',s.from_address,'inbound_address',s.inbound_address,
-  'is_enabled',s.is_enabled) FROM email_settings s WHERE s.project_id=t.project_id))
+ 'settings',json((SELECT json_object('from_name',${senderNameSql},'from_address',e.from_address,'inbound_address',e.inbound_address,
+  'is_enabled',e.is_enabled) ${workspaceMailSql} WHERE e.project_id=t.project_id))
  ) facts FROM (${notificationTicketSql}) t`

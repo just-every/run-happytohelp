@@ -8,14 +8,16 @@ const reply='happytohelp.conversations.reply',start='happytohelp.conversations.s
 const publish='happytohelp.articles.publish',update='happytohelp.conversations.update'
 const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'
 
-export async function shop(t,startApp,mailFixture=()=>Response.json({id:'fixture-'+randomUUID()})){
- const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,start:startApp,
+export async function shop(t,startApp,{fresh=false,mailFixture=()=>Response.json({id:'fixture-'+randomUUID()})}={}){
+ const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,start:startApp,fresh,
   outbound:request=>request.url===resend?mailFixture(request):Response.json({Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
  const {app,owner,context}=f
  t.after(()=>app.close())
  await f.connect();await f.adopt()
- await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'})
- await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(owner.projectId,inbound).run()
+ if(!fresh){
+  await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'})
+  await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(owner.projectId,inbound).run()
+ }
  const call=async(name,args={},version='2026-07-28',held,requestState)=>{
   const response=await app.call('/mcp',{token:held??await f.boundBearer([read,reply,start,integrations,list,leave,setStatus,draft,publish,update,'happytohelp.articles.read'],context.consent),
    headers:{'Mcp-Method':'tools/call','Mcp-Name':name,'MCP-Protocol-Version':version,Accept:'application/json, text/event-stream'},
@@ -802,14 +804,14 @@ export async function keptAnswerJourney(t){
 /** One approved reply, one transcript turn, but each recipient gets a separate provider decision. */
 async function answeredCopies(t){
  const attempts=[],accepted=[],responses=new Map()
- const {app,owner,write,call,args,decide,view,shows,f,context}=await shop(t,undefined,async request=>{
+ const {app,owner,write,call,args,decide,view,shows,f,context}=await shop(t,undefined,{mailFixture:async request=>{
   const {to:[to]}=await request.json()
   attempts.push(to)
   if(responses.get(to)==='failed')return Response.json({message:'Refused'},{status:422})
   if(responses.get(to)==='pending')return new Response(null,{status:429})
   accepted.push(to)
   return responses.get(to)==='unknown'?lostResponse():Response.json({id:randomUUID()})
- })
+ }})
  const dashboard='/api/dashboard/projects/'+owner.projectId
  const readOnly=async id=>{
   const {ticket,messages}=(await call(read,{id},undefined,await f.boundBearer([read],context.consent))).content

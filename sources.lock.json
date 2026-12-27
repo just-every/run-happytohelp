@@ -1669,7 +1669,7 @@
       "executable": false
     },
     "docs/away.md": {
-      "sha256": "c5a3480bcb6548ea0a8eada2ac6ca926d66fd684ceab1e401934243601a8b626",
+      "sha256": "461991bbaa5f68a8a4a19772a952911bd09f419ed4f66d342e0dded02b143a22",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -12760,8 +12760,12 @@
       "sha256": "8961369758de7d5298711e612c9898f22a8de8db085a484436a56e7c6196cd85",
       "executable": false
     },
+    "src/modules/widget/js/away-copy.js": {
+      "sha256": "16814cc3009eeaa346eaed5e7dffb1df983ca267424f21f98f0bf4d6b1f79888",
+      "executable": false
+    },
     "src/modules/widget/js/AwayNotice.jsx": {
-      "sha256": "79899c54f4a241ccb9a16e1c88b49ef581545b14c2ce29237180667d94c979d3",
+      "sha256": "d4733ae6850a428170d4e77a7933109038e369630e0ce39ee1e5b75a12d840ad",
       "executable": false
     },
     "src/modules/widget/js/Button.jsx": {
@@ -12773,7 +12777,7 @@
       "executable": false
     },
     "src/modules/widget/js/ChatHeader.jsx": {
-      "sha256": "f0290489f3b40c03f2054ef7a6e18445cd349af168213aeac4d45602a2201a56",
+      "sha256": "661f1bc6e655c1765d6b6baf82effb619b096d52845bfb4f5038c6ab7af4042f",
       "executable": false
     },
     "src/modules/widget/js/ChatList.jsx": {
@@ -12837,7 +12841,7 @@
       "executable": false
     },
     "src/modules/widget/js/context/defaults.js": {
-      "sha256": "55263074d797e661b670a0851d2af0ad022c111a6ffbb5929e7b999bf8bb7e58",
+      "sha256": "b067d802362b23c86bc6f2acb8e3fcaeb5155ab8856ccd19d51a1ea43eace83e",
       "executable": false
     },
     "src/modules/widget/js/context/replyStream.jsx": {

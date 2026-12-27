@@ -1,23 +1,37 @@
 # When your team is away
 
-Outside your opening hours, when you turn off new conversations for a while, or
-when nobody on your team is online, the chat widget tells visitors the truth:
-your team is away. It shows the expected reply time, asks for an email so your
-answer reaches them, and keeps their conversation in your inbox for when you
-return.
+The chat widget tells visitors when your team is away. This can happen outside
+your opening hours, when nobody is online or when you turn off new conversations
+for a while. Visitors can still write to you. Their messages wait in your inbox.
 
 ## What visitors see
 
-- **An away notice** at the top of the chat: "We're away right now", when you
-  are back when a reopening is known (for example "We're back Monday at
-  8:00 AM.", in the visitor's own time), and where your answer will reach them.
-- **An expected reply time** next to your team's name in the chat header: for
-  example, "Away until Monday at 8:00 AM" when a reopening is known.
-- When no reopening is known, the notice, header and away message use your
-  **Human response time** from **Settings → Chat widget → Texts** instead. It is
-  empty until you enter one, for example "Usually within two business hours", and
-  until then the chat promises no time. The chat header shows it while you are
-  available too.
+The header beside your team's name and the notice at the top of the chat show
+the same timing information. Here's how to read the default wording.
+
+- **If the next reopening is known**, the header might say “Away until Monday at
+  2:00 PM” and the notice “We're back Monday at 2:00 PM.” Both show when
+  your team returns, in the visitor's time zone. Your reply may come later.
+- **If only a reply estimate is known**, the header might say “Away · What's
+  the estimated reply time? Usually around 10:00 AM”. The same question and
+  estimate appear under “We're away right now” in the notice. Visitors know
+  roughly when to expect an answer. Your reopening time is still unknown.
+- **If neither time is known**, visitors see “Away” and “We're away right now”
+  with no time promised.
+
+**Human response time** starts empty in **Settings → Chat widget → Texts**.
+If you enter an estimate, a known reopening still takes priority. If the
+reopening time disappears while you're away, the estimate appears again.
+Clear the field to stop showing an estimate.
+
+If you count only business hours, say so. For example, “We usually reply within
+two business hours” appears without the extra question. A complete sentence in
+your visitors' language also works in the header while you're available and in
+the automatic away message. The widget shows your estimate as written, so
+include the day and time zone when they matter.
+
+## When visitors write
+
 - **An email field before they write**, with "We'll email our reply to this
   address." A visitor who already gave an email is told you will reply there.
   With **Require email** off, leaving one is optional: the visitor can just
@@ -26,7 +40,8 @@ return.
   It is posted once per conversation, however many messages they send. Turn it
   off or on under **Settings → Workspace → Notifications**, **Automatic messages
   to customers**. It starts off in a new installation paired to a
-  Business and where your company asks before messages to customers; the notice, the reply time and the email field stay.
+  Business and where your company asks before messages to customers. The notice,
+  any timing information and the email field stay.
 
 Their conversation reaches your inbox like any other. The away message shows
 there with an **automatic** label. When you reply, your answer appears in the
@@ -62,8 +77,8 @@ to customers counts as online while they have HappyToHelp open in a browser and
 have used it recently. Collaborators, who only add internal notes, do not count.
 
 When nobody is online, visitors see the same away notice and email field as
-outside your hours. The notice, header and one away message show your
-**Human response time**, since there is no known reopening. As soon as a
+outside your hours. Since there is no known reopening, the notice and header
+show your **Human response time** if you've entered one. As soon as a
 teammate opens HappyToHelp again, the widget shows your team as available
 while acceptance is on and the governing hours are open.
 
@@ -103,8 +118,8 @@ there is one. Turning it on or off, or changing the idle time, is recorded in
 When acceptance is on, an away reply for a closed SLA calendar uses **Away
 message outside hours** too. If that field is empty, it uses the standard
 message; it never uses **Away message while new conversations are off**. The
-notice, header and reply show the next reopening when known, otherwise your
-**Human response time**.
+notice and header show the next reopening if known. Otherwise they show your
+reply estimate if you've entered one.
 
 A widget left open notices when you open or close and updates itself.
 
@@ -112,8 +127,8 @@ A widget left open notices when you open or close and updates itself.
 
 Turn off **Accept new conversations** when nobody can answer, for example
 during a team offsite. This switch is independent of opening hours and always
-wins over schedules and presence. Visitors are told you are away with your
-**Human response time**, and new conversations still arrive. Write an **Away
+wins over schedules and presence. Visitors see that you're away and any reply
+estimate you've entered. New conversations still arrive. Write an **Away
 message while new conversations are off**, or leave it empty for a standard
 one. Turn acceptance back on when you return; the governing hours and live
 presence then decide availability.

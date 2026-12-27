@@ -112,6 +112,7 @@ export const defaultText = {
     away: {
         title: "We're away right now",
         back: "We're back {when}.",
+        reply_estimate: "What's the estimated reply time?",
         email_ask: "Leave your email below and we'll send our reply there too.",
         email_known: "We'll reply here and email you at {email}.",
         header: "Away",

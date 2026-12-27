@@ -7,7 +7,8 @@ import AgentAvatar from "./AgentAvatar";
 import {ConnectContext} from "./context/ConnectContext";
 import AppContext from "./context/AppContext";
 import {faTimes as falTimes} from "@fortawesome/free-solid-svg-icons";
-import {backAt, humanResponseTime} from "../availability-text.js";
+import {humanResponseTime} from "../availability-text.js";
+import {awayTiming} from "./away-copy.js";
 import { tooltip } from '../../tooltip/tooltip';
 export default function ChatHeader({ setOpen, headerExpanded, setHeaderExpanded, onHeightChange, unavailable = false}) {
     const context = useContext(AppContext);
@@ -21,6 +22,7 @@ export default function ChatHeader({ setOpen, headerExpanded, setHeaderExpanded,
 
     const contentEl = useRef(null);
     const responderToggleRef = useRef(null);
+    const statusId = React.useId();
     const [lastHeight, setLastHeight] = useState(0);
 
     const lastReply = [...(messages || [])].reverse().find(message => message.agent && message.agent_id && message.actor_role !== 'system' && !message.sending && !message.failed_send);
@@ -33,9 +35,9 @@ export default function ChatHeader({ setOpen, headerExpanded, setHeaderExpanded,
         avatar_url: brand?.avatar_url || brand?.logo_url,
     };
     const currentAgent = lastReply?.agent || supportAgent;
-    // An away team keeps its configured reply estimate when no reopening time is known.
     const availability = conversationSettings?.availability;
-    const humanResponse = availability?.available === false ? (availability.opensAt ? context.text.away.header_back.replace('{when}', backAt(availability.opensAt)) : [context.text.away.header, humanResponseTime(context.text)].filter(Boolean).join(' · ')) : humanResponseTime(context.text);
+    const away = availability?.available === false;
+    const humanResponse = away ? awayTiming(context.text, availability.opensAt).header : humanResponseTime(context.text);
     const canExpand = conversationSettings && (conversationSettings.ais.length + (conversationSettings.is_human_response_enabled ? 1 : 0)) > 1;
     if(!canExpand && headerExpanded) {
         headerExpanded = false;
@@ -122,11 +124,22 @@ export default function ChatHeader({ setOpen, headerExpanded, setHeaderExpanded,
         );
     }
     else if(!unavailable && currentAgent) {
+        // Let a wrapped away status grow the measured header and move the notice down with it.
+        const showAway = away && !currentAgent.is_ai;
+        const descriptionId = canExpand && showAway && humanResponse ? statusId : undefined;
+        const headerStyle = showAway ? {...context.theme.window, minHeight: 'min-content', paddingBlock: 6, paddingRight: 36} : context.theme.window;
         content = (
-            <div className={"happytohelp-chat-header"+(canExpand ? "" : " happytohelp-chat-no-action")} role={canExpand ? 'button' : undefined} tabIndex={canExpand ? 0 : undefined} aria-expanded={canExpand ? headerExpanded : undefined} aria-label={canExpand ? `${currentAgent.first_name ?? currentAgent.name}, ${context.text.ai.selection}` : undefined} onClick={() => canExpand && setHeaderExpanded(true)} onKeyDown={canExpand ? event => activateWithKeyboard(event, () => setHeaderExpanded(true)) : undefined} ref={responderToggleRef} style={ context.theme.window }>
+            <div className={"happytohelp-chat-header"+(canExpand ? "" : " happytohelp-chat-no-action")}
+                role={canExpand ? 'button' : undefined} tabIndex={canExpand ? 0 : undefined}
+                aria-expanded={canExpand ? headerExpanded : undefined}
+                aria-label={canExpand ? `${currentAgent.first_name ?? currentAgent.name}, ${context.text.ai.selection}` : undefined}
+                aria-describedby={descriptionId}
+                onClick={() => canExpand && setHeaderExpanded(true)}
+                onKeyDown={canExpand ? event => activateWithKeyboard(event, () => setHeaderExpanded(true)) : undefined}
+                ref={responderToggleRef} style={headerStyle}>
                 <AgentAvatar agent={currentAgent} canAnimate={thinking}/>
-                <div className="happytohelp-insight-agent">
-                    <span className="happytohelp-insight-agent-name">
+                <div className="happytohelp-insight-agent" style={showAway ? {minWidth: 0, overflowWrap: 'anywhere', textWrap: 'balance'} : undefined}>
+                    <span className="happytohelp-insight-agent-name" style={showAway ? {whiteSpace: 'normal'} : undefined}>
                         {currentAgent.first_name ?? currentAgent.name}
                         {currentAgent.is_ai && <small className="happytohelp-ai-disclosure">AI assistant</small>}
                         {canExpand && <span className="happytohelp-chat-header-edit-inline-tiny">
@@ -139,7 +152,7 @@ export default function ChatHeader({ setOpen, headerExpanded, setHeaderExpanded,
                         {canExpand && <span className="happytohelp-chat-header-edit-inline">
                             <FontAwesomeIcon icon={faAngleDown}/>
                         </span>}
-                        {!currentAgent.is_ai && humanResponse && <div className="happytohelp-insight-agent-info">{humanResponse}
+                        {!currentAgent.is_ai && humanResponse && <div className="happytohelp-insight-agent-info" id={descriptionId}>{humanResponse}
                         </div>}
                     </span>
                 </div>

@@ -16,11 +16,14 @@ workspace's team (the dashboard shows the operator role as **Agent**).
 ## The short version
 
 - Everything is stored where you run HappyToHelp: in your own Cloudflare account, or
-  [on your own computer](#on-your-own-computer). HappyToHelp has no central service that
-  receives your customers' data.
+  [on your own computer](#on-your-own-computer).
 - Data leaves it through what you set up: providers such as an AI model or an email
   service, a help desk you connect, and any agent you let in. Such an agent sends what
   it reads to whoever runs its model, also when it runs on your own computer.
+- Mail can go through Run Edit Run. If you deploy from a computer connected to a Run Edit
+  Run Business and choose nothing about mail, the owner's sign-in links do. Your customers'
+  mail does only with a conversation mailbox from Run Edit Run. See
+  [Mail through Run Edit Run](#mail-through-run-edit-run).
 - Customer data is kept until someone erases it. Nothing deletes it on a schedule,
   apart from the few exceptions in [How long data is kept](#how-long-data-is-kept).
 - To remove a customer's personal data, use **Erase personal data…**, not
@@ -159,12 +162,14 @@ on your own computer, except for email.
   published knowledge, not customer data.
 - **GitHub** (when repositories are connected): searches the AI makes in your
   repositories, which may contain text from a conversation.
-- **Email** (`EMAIL_PROVIDER`: Resend, Cloudflare Email or SendGrid):
+- **Email** (`EMAIL_PROVIDER`: Resend, Cloudflare Email, SendGrid or Mailgun, or
+  [Run Edit Run](#mail-through-run-edit-run) with a conversation mailbox):
   - reply notifications to contacts include the message text
   - notifications to operators include the customer's message
   - transcript emails include the whole transcript
 
-  Inbound email arrives through the mailbox you configure. See
+  Inbound email arrives through the mailbox you configure. Replies in a ticket that uses a
+  connected Gmail, Microsoft 365 or IMAP mailbox leave through that mailbox. See
   [Email and integrations](../src/modules/integrations/README.md).
 
   On your own computer, as the README sets it up, HappyToHelp sends none of this mail and
@@ -184,10 +189,47 @@ on your own computer, except for email.
 Erasing a contact in HappyToHelp does not reach copies a provider already holds or
 anything already sent by email.
 
+### Mail through Run Edit Run
+
+[Run Edit Run](https://runeditrun.com) is a separate service. Whether it receives mail from
+an installation you run yourself depends on how you set up mail:
+
+| Your setup | What Run Edit Run receives | Whose mail |
+| --- | --- | --- |
+| On your own computer, as the README sets it up | No mail | Nobody's |
+| Online, with email off (`MAIL_PROVIDER=none`) | No mail | Nobody's |
+| Online, with your own email provider | No mail. It goes to your provider | Nobody's |
+| Online, with Run Edit Run's **owner-only relay** | The owner's address and the sign-in mail with its one-time link. A mail check can also send the owner a fixed text without customer data | Only the owner address you configured. Customers and teammates get no mail |
+| Online, with a **conversation mailbox** from Run Edit Run | Mail out: every address it goes to, copies included, the subject, the whole text and the attached files. Mail in: the whole email, with its sender, headers and files | Customers, people in copy, teammates and the owner. Sign-in links, invitations, notifications and transcripts go this way too |
+
+**The owner-only relay is the default in one case:** you deploy from a computer connected to a
+Business, and neither your settings nor the installation says how to send mail. To avoid it,
+choose [email off](INSTALLER.md#outbound-email-off) or your own provider before you deploy. A
+later deploy that says nothing about mail keeps what is there, so
+[change it with its own step](email.md#turn-email-on-after-setup).
+
+**The conversation mailbox is never that default.** It works only once its settings are
+[deployed](email.md#reply-to-customers-from-a-business). Tickets that use a connected Gmail,
+Microsoft 365 or IMAP mailbox send through that mailbox instead.
+
+**What this page cannot tell you:** what Run Edit Run keeps of this mail, for how long, and which
+services it uses to deliver it. HappyToHelp's code does not show that. Ask Run Edit Run before
+you choose the mailbox.
+
+**A connected Business can receive more than mail.** With either kind of Run Edit Run mail, HappyToHelp can
+[report](AGENT-DOOR.md#reporting-controls-and-recovery) that a ticket was opened or a customer
+replied, without a name, address or text. While Run Edit Run can use your Cloudflare account, it can
+also read what HappyToHelp stores there.
+[Let your Business ask, and not enter](AGENT-DOOR.md#let-your-business-ask-and-not-enter) says how
+to limit a Business. With that choice, no mail goes through Run Edit Run.
+
+If Run Edit Run hosts HappyToHelp for you, it runs the installation itself. The table does not
+cover that.
+
 ## How long data is kept
 
 HappyToHelp does not delete customer data on a schedule. Records stay until an
-owner or admin erases them. There are four exceptions:
+owner or admin erases them. The exceptions are:
 
 - Raw widget activity is replaced by summaries once a context model has analysed it.
 - Widget sessions stop working after 30 days. The session row stays until the
@@ -197,6 +239,10 @@ owner or admin erases them. There are four exceptions:
   look at that desk for 7 days.
 - A file that an agent handed over is deleted after a day when it goes with no mail.
   While a request that names it waits for your yes, it stays.
+- When mail comes in [through Run Edit Run](#mail-through-run-edit-run), HappyToHelp keeps an
+  encrypted copy of the original in your R2. It is deleted from about a minute after the
+  mail was taken in, or after 7 days if that failed. The message itself stays in its ticket,
+  or under **Suspended** when it was held there.
 
 Request counters are also short-lived; see the table above.
 
@@ -336,7 +382,8 @@ and cannot-delete counts:
   automatically; resend it from **Settings → Delivery log**.
 - **Slack**: messages already posted are not recalled. Delete them in Slack.
 - **Your email provider**: mail already sent stays in the recipients' mailboxes, and
-  the provider keeps its own delivery logs for its retention period.
+  the provider keeps its own delivery logs for its retention period. If that mail goes
+  through Run Edit Run, ask it what it keeps: HappyToHelp sends it no deletion request.
 - **Your AI provider**: conversation text sent for answers stays under that
   provider's retention policy.
 - **Paired computers**: files downloaded for delegated work stay on the computer.

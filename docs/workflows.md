@@ -51,6 +51,15 @@ On-hold pauses them when the policy's On-hold option is enabled. Outside busines
 hours also pauses working time. The ticket shows the reason for a pause.
 A reopened ticket starts the applicable new response and resolution cycles.
 
+**Inbox** shows SLA deadlines in your device’s time zone. The **Ticket**
+summary and **Ticket → Schedules → SLA** use the SLA calendar’s time zone
+when available. The time in parentheses is the same deadline in 24-hour UTC.
+If the UTC date differs, it appears in the parentheses too.
+
+When clocks go back in Chicago on November 1, 2026, **1:07 AM (06:07 UTC)**
+comes an hour before **1:07 AM (07:07 UTC)**. Compare the UTC dates and times
+to see which ticket is due first. If both match, the deadlines are tied.
+
 Choose an approaching-deadline warning and, if needed, an unattended-ticket
 threshold and named backups. Alerts distinguish approaching, breached and
 unattended commitments. **Acknowledge** records who has taken notice; it does

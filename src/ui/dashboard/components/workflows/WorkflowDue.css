@@ -1,0 +1,5 @@
+/* A tag can leave only a few letters of room for an SLA. Let the badge
+   continue below it so that both clock readings remain legible. */
+.conversation-item-meta-line:has(> .conversation-item-tags + .workflow-inbox-sla) { flex-wrap: wrap; }
+.conversation-item-tags + .workflow-inbox-sla { min-width: min(100%, 13em); }
+.workflow-inbox-sla { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }

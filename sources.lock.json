@@ -1889,7 +1889,7 @@
       "executable": false
     },
     "docs/workflows.md": {
-      "sha256": "9dfd90ebca8b7dc96d050fa3888012291a9e73f744226e925de2eda4082848c4",
+      "sha256": "432bf1978aa0e8e126b1db9782b206a9b4128390821de368e95fe3c3779b2238",
       "executable": false
     },
     "docs/WORKSPACE-WORKFLOWS.md": {
@@ -14484,12 +14484,20 @@
       "sha256": "a89bdc2c2594ab472d315274da40dc4f458335fe1ff0f2d58398506f2fc4bc2e",
       "executable": false
     },
+    "src/ui/dashboard/components/workflows/sla-deadline.js": {
+      "sha256": "adebd5d763991d3dcd871d641537fb76b2f7528c1718cda6090df3f5ae66c3b4",
+      "executable": false
+    },
     "src/ui/dashboard/components/workflows/SlaStatus.jsx": {
-      "sha256": "1fbbdc4a2e673ecd681e9d97f38d8496954eb2c24b5f2342f8d0869a9283ec28",
+      "sha256": "9b4981856e2b508f5e7111950dd2fad68d1d88fb711e3ec1d230e64a5031c874",
+      "executable": false
+    },
+    "src/ui/dashboard/components/workflows/WorkflowDue.css": {
+      "sha256": "4c51cc670303d33e153005e89e792a53f1b447d1cb29b59e2961cd4efec41667",
       "executable": false
     },
     "src/ui/dashboard/components/workflows/WorkflowDue.jsx": {
-      "sha256": "0c478b1c0ff90e30ac6fa869451b341c121976527dd760be248fa818403037f3",
+      "sha256": "21199004f57723c2d0139be9729091a2d5e0244f4f82eb5b3c521ef62a87dae2",
       "executable": false
     },
     "src/ui/dashboard/components/workflows/WorkflowPanel.jsx": {

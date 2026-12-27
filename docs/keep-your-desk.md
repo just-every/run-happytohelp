@@ -232,11 +232,8 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
 - **Reading `status`.** A timer can be set even if it has never run. After three missed intervals and at least 30 minutes
   of silence, `status` warns of a delay. The computer may have been asleep or your agent busy. A missing configured timer or
   `TROUBLE` gives exit code 1. A pause or delay alone gives 0, as does a computer with no timer configured.
-- **What its counts mean.** `Waiting then` comes from the last successful read. It counts the messages that HappyToHelp learnt of
-  in the last 7 days and that have neither an answer nor a note, also those your agent was already started for. Who waited before you connected
-  the desk is not in it, so 0 does not mean that nobody waits. `start attempt for 1 message` says what prompted the start, not how many tickets your agent worked on.
-  The follow-up counts only those same messages. Zero left does not prove anyone answered them: a private note is enough.
-  If the read failed, how many still wait is unknown.
+- **[What its counts mean](#what-the-message-counts-mean).** `Waiting then` comes from the last successful read.
+  The follow-up covers only the messages that prompted the start. Neither count tells you whether anyone replied.
 - **When it starts your agent.** When a customer’s message waits in your desk with neither an answer nor a note. Messages found in the
   same look share one start. A message starts your agent once, and again only if that start failed. Who already waited when you connected
   the desk starts nobody until they write again. People you blocked and tickets that HappyToHelp keeps itself start nobody either.
@@ -279,6 +276,26 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
 
 We tried it on a Mac with its own timer and with an invented Freshdesk, and the Linux part with a stand-in for its timer. Your own agent
 started this way we have not yet tried with a real plan, so read `status` after the first start.
+
+#### What the message counts mean
+
+**`Waiting then`** counts customer messages that had neither a public reply nor a private note at the last
+successful read. Only messages HappyToHelp learnt of in the previous 7 days count, including those that
+already prompted a start. Messages already waiting when you connected the desk are left out.
+
+**A zero under `Waiting then`** means no messages met those rules at that read. Older waits can still
+count under [Waiting for you now](#what-the-numbers-mean).
+
+**A start attempt for 2 messages** means those two messages prompted the attempt. It tells you nothing
+about how many tickets your agent worked on.
+
+**The follow-up** says how many of those same messages still counted when HappyToHelp looked again.
+The ones left are included in `Waiting then` for that same read. With **6** in all and **0 of 2** left,
+all six were other messages. A private note on each of the two would give the same zero as a public
+reply to each. You cannot tell whether anyone replied.
+
+**If a read is unavailable**, the count for that read is unknown. An earlier count, even a zero,
+cannot tell you how many wait now.
 
 #### When five starts have failed
 
@@ -790,12 +807,16 @@ its own record, and that is yours to erase there.
 
 ## What the numbers mean
 
+**Did anyone reply?** [`Waiting then` and the follow-up](#what-the-message-counts-mean) cannot tell you.
+A private note can take a message out of those counts. Only your team sees the note, so the ticket can
+still count under **Waiting for you now**.
+
 | On the page | What is counted |
 | --- | --- |
-| Waiting for you now | All known waits, including those beyond the 100 shown to your agent. The page says how far the last search reached |
+| Waiting for you now | All known waits for a public reply on your tickets, including those beyond the 100 shown to your agent. The page says how far the last search reached |
 | Open in your desk | What your desk reported to the connected account at the last successful open-ticket search |
 | Answers sent by your agent | Public answers your agent sent itself |
-| Drafts written | Private notes with a reply that your agent left |
+| Drafts written | Private notes your agent left with a suggested reply |
 | … sent as written | The next public answer had the same words |
 | … sent with changes | It had at least half of the words |
 | … not used | It was another answer, or the ticket was finished without one |

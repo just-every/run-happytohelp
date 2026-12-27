@@ -1,69 +1,72 @@
-# HappyToHelp 0.4.142
+# HappyToHelp 0.4.143
 
-Your agent can now send a file with a mail, such as a bill as a PDF. Many mails that wait stand on one page and go with one press. You can let mails to one address, such as a supplier, go by themselves. And when nobody knows whether a mail was sent, your agent says so and does not send it twice.
+Your agent now sees who has really waited longest in the Zendesk or Freshdesk you keep, and how much of it was checked. You can read what the timer did, why your manager would hold a message, and what became of each mailed copy of a reply you approved.
 
 **What is new**
 
-- **A file goes with a mail.** Your agent hands over a PDF, PNG, JPEG, TXT or CSV of up to 8 MB from your computer, for one person. What leaves is the same, byte for byte. When the mail waits for you, you open that very file on the page of the request, on your phone too. A changed file is a new one.
-- **You decide whether files wait for you.** **If you already have rules, or have ever given a lasting yes, every mail with a file waits for your yes,** also after you edit a rule. Under **Agents → Agent policy → Files in agent emails** you can choose **Include files in my mail rules**. Then a file goes wherever your rules let the mail go, and counts as sensitive information there. **If you set up your first rules on this version, files are included from the start.** **Ask me about every file** takes it back with one press. HappyToHelp cannot read what is in a file.
-- **Thirty bills, one press.** When several mails wait, **Agents** has a link to one page with all of them, up to 40: who gets each, its whole text with the lines that name a sum in bold, and its file. You tick those that may go and press once. Only what you ticked leaves. If something about a mail changed meanwhile, it stays and says so.
-- **Mails to one address, without asking.** You may say yes to one address alone, for 30 or 90 days or a year. From then on replies and new mails that only this address gets go out by themselves. Everybody else still asks you. So does a mail that somebody else gets too, one about giving or changing money, and one with a sum you have not published. Files follow your choice above. The page **Agents** lists each address with how many mails went out, and takes it back. Your Business can neither give such a yes nor widen it.
-- **Your agent starts only when a customer waits,** in a Zendesk or Freshdesk that you keep. `node scripts/desk-watch/main.mjs on` sets your computer's own timer, on a Mac or Linux, for Claude Code or Codex. It asks HappyToHelp every five minutes and starts your agent once for each new message. A look that finds nobody does not start your agent; each start uses some of your plan. `status` says what it did, `off` takes it all away.
-- **A private note says who wrote it.** Its first line names the agent, because your desk shows the note under the name of whoever connected.
-- **No second mail when the first is unclear.** Sometimes the mail provider takes a mail and its answer is lost. Your agent then reads that the mail may have been sent, and that it should tell you. The same words, a reply to several people, a reply with a file and a first message are not sent again, also when the agent calls anew. The same first message goes to one person once in 20 hours.
-- **After your yes, your agent reads what became of the mail.** When the provider refused every copy, it used to read that the reply was sent. Now it reads that it was not. When nobody knows, it reads that too. Nothing is sent again by itself.
-- **Invitations and sign-in links.** An invitation whose mail may have been sent now says so, where the page showed "Request failed". A sign-in link for the customer portal, the help centre or a new sign-in address keeps working when only the provider's answer was lost.
-- **Stop and Pause in your Business leave its rules as they are.** When they came without the rules, HappyToHelp forgot the rules, and the built-in AI could go on answering. Now both rest, and the rules still hold when you start them again.
-- **Your help desk** speaks of private notes only, while no agent of yours may answer a customer there.
+- **The longest waits come first.** In a Zendesk or Freshdesk that you keep, your agent sees up to 100 known waits, counted from the first message without an answer. Until now the search began with the tickets that changed last, so somebody forgotten for weeks could be missing.
+- **It says how much was checked.** A new field, `coverage`, names what the last search did not reach: tickets the connected person cannot see, threads not read yet, or a look that failed. Your agent reads it before it calls a wait the longest.
+- **A message is found when your desk notes no change.** With the webhook HappyToHelp reads the ticket that your desk names. Without it, HappyToHelp reads a few answered tickets again with each search. That can take hours.
+- **`status` says what the timer did.** It keeps apart whether the timer is set, when it last looked, how your agent's program ended and whether the customer still waits. An old count is marked as old, and an unknown one as unknown.
+- **After five failed starts there is a way on.** The timer does not try those messages again. The guide says [how to look yourself](https://github.com/just-every/run-happytohelp/blob/v0.4.143/docs/keep-your-desk.md#when-five-starts-have-failed) without writing or sending anything twice.
+- **Each copy of an approved reply has its own outcome.** After your yes, your agent reads which copies the mail provider accepted, which failed, and which are pending or unknown, for the customer and for everybody else on the ticket. The waiting queue shows the same under `mail` in `owner_answers`. When only some copies left, or nobody knows, it is told not to send the reply again and to ask you to check with the provider.
+- **Why a message is held.** Before you switch on, the report shows apart how many held messages need something from you, how many have another reason, and how many come with a proposed reply.
+- **The sender follows your workspace name.** If your workspace began as "My workspace" and you gave it a name or brand later, customers now see that name in From. A sender name that you chose yourself stays.
 
 **What stays**
 
-- A yes to all ordinary replies, or to one kind of answer, works as before. Nothing you allowed before grows.
-- A mail with a file cannot be scheduled for later, and an answer in a Zendesk or Freshdesk that you keep takes no file.
-- A mail with a file that waits is answered on HappyToHelp's own page, where the file opens. Your Business shows that it waits.
-- After your yes, the page of the request can still say "Approved and done" when the mail was refused or its end is unknown. Go by the ticket, which says how the mail stands, or ask your agent.
+- No new tool, permission, setting or migration. Nothing you allowed before grows.
+- A **Look and work** key leaves private notes only.
+- The timer stays off until you turn it on.
 
-The guide says more: [Send a file with a mail](https://github.com/just-every/run-happytohelp/blob/v0.4.142/docs/AGENT-DOOR.md#send-a-file-with-a-mail), [Answer several mails on one page](https://github.com/just-every/run-happytohelp/blob/v0.4.142/docs/AGENT-DOOR.md#answer-several-mails-on-one-page), [A yes to one address](https://github.com/just-every/run-happytohelp/blob/v0.4.142/docs/AGENT-DOOR.md#a-yes-to-one-address).
+**What it costs**
+
+- HappyToHelp asks your desk more often. In our tests a quiet hour with 30 answered tickets open took 96 requests, where 0.4.142 took 64. With 300 open in Freshdesk it took 132. A webhook for a ticket that noted no change takes three, where it took one. All your apps share your desk's allowance: [how much that is](https://github.com/just-every/run-happytohelp/blob/v0.4.143/docs/keep-your-desk.md#how-soon-it-sees-a-new-message).
 
 **Before you rely on it**
 
-- All of this was tried with invented people and a mail provider that only keeps what it gets, never with a real one. Send yourself a first mail with a file.
-- HappyToHelp checks that a file is what its name says. It does not look for viruses and does not compare the bill with the mail: open it. When files follow your rules, a file can leave that nobody opened.
-- First messages leave at 10 a minute, so thirty bills take about three minutes after your press.
-- The timer was fired on a Mac, and tried on Linux only with a stand-in. It has not yet started Claude Code with HappyToHelp's tools. No service account and no real Freshdesk was tried.
+- All of this was tried with invented people, desks and mail providers, never with a real one. We do not know whether a real desk ever leaves a ticket's time unchanged when a customer writes.
+- A longer wait can still be missing. Zendesk is searched up to 1,000 tickets, and Freshdesk up to 300 in no promised order. Check the oldest open tickets there yourself now and then.
+- Without the webhook, a message that your desk did not note was found within half an hour with 5 answered tickets open, 2.5 hours with 40 and 6.25 hours with 100. A second such message on a ticket that already waits is found only with the webhook.
+- "Accepted" means that the mail provider took a copy, not that anybody read it. When only some copies failed, HappyToHelp may not refuse the same words again: your agent has to leave them.
+- With an address that Run Edit Run manages, we could not check which name customers see in From.
+- A sender that you deliberately called "My workspace", in a workspace that got this name at the start, changes too.
+- Turning the timer `on` again can still say that your agent starts with the first look, when it was already started for those messages.
 
 **Coming from an older version**
 
-You can go straight to 0.4.142. There is one migration. What else you get, and what else to know, stands under each version in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.142/CHANGELOG.md).
+You can go straight to 0.4.143. What else you get, and what else to know, stands under each version in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.143/CHANGELOG.md).
 
-### Upgrading from 0.4.141
+### Upgrading from 0.4.142
 
-Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Before you change the version, settle interrupted requests without repeating them. Apply `387_agent_files.sql` once, after 386, then start 0.4.142 on the same stores. It makes one empty table with its index and two triggers, changes no row and needs no backfill. There is no new setting on the Worker, and automatic messages stay as they are. Never let both versions serve at the same time.
+**From 0.4.142 there is no migration.** There is no new setting on the Worker, no new tool and no changed permission.
 
-**From 0.4.141, 0.4.140, 0.4.139, 0.4.138, 0.4.137, 0.4.136, 0.4.135 or 0.4.134** that is the only migration. **Straight from an older version:** the migrations of the versions between are needed too, once and in their order, before it. The steps under **Upgrading from** in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.142/CHANGELOG.md) name them, and the other steps there hold too.
+1. **Settle what is open first, while 0.4.142 still runs.** Open each interrupted request under **Agents** and note whether it was done. Answer the requests that wait for a yes, or let your agent take them back. Let scheduled and queued mail leave, or cancel what is scheduled. Do this before you pause: a scheduled reply is cancelled when its time comes during a pause.
+2. **Check every copy.** For each person on a ticket whose mail is unclear, compare the ticket with the mail provider. Never send, approve or replay anything again to find out. What nobody can clear up stays noted as unclear.
+3. **If you use the timer,** choose **Pause agents** on `/agents`. Then run `node scripts/desk-watch/main.mjs look` until it says that agents are paused. While it says "Another look is still running", your agent is still at work. Do not run `off`: the timer would forget which messages it already started your agent for.
+4. **Pause and drain** writers, agents, schedules, consumers and delivery. Record the serving Worker and its bindings, and back up D1, R2 and Durable Objects together.
+5. **Start 0.4.143 on the same stores.** Never let both versions serve at the same time. Keep every migration and its ledger entry.
+6. **Refresh tool discovery** with `tools/list`, and look under **Agents & rules** whether your rules and grants are as before. Then resume.
+7. **Run `on` again from the new folder,** right after you resume and with the same options as before. It ends with an error while agents are paused. It keeps what the timer remembers.
 
-Refresh tool discovery with `tools/list`. There is one new tool, `happytohelp.files.add`, and it needs no new permission: who may reply may hand over a file. `happytohelp.conversations.reply` and `happytohelp.conversations.start` take `file_ids` and `ask_for_address`. `happytohelp.integrations.read` lists the addresses the owner allowed under `replies.addresses`. Ask for an address only when the owner says that mails there may go without them. `replies.files` says whether every mail with a file waits (`ask_owner`) or follows the rules (`policy`). `happytohelp.conversations.start` takes `ask_owner` too. The descriptions of the tools for the kept desk changed as well.
+- **Mail approved under "My workspace"** that has not left when you update stops and is not sent, if the workspace has another name now. So let it leave first. `ticket.asked_owner` says what became of each copy.
+- **`looks_at` and `beyond` can be empty** until the first search after the update. `coverage` says so.
 
-- **Private notes that are already in the desk** stay as they are, and HappyToHelp still knows them as its own. If you put a first line with the agent's name into your own copy, drop that change: this is now the default.
-- **Files keep waiting for the owner** where rules or a lasting yes were in place before the update, also after a renewal or an edit. The update opens nothing. To change it, the owner opens **Agents → Agent policy → Files in agent emails**.
-- **`reply_unconfirmed` and `may_have_it`** mean that a mail may have been sent. Do not send it again under a new key. Tell the owner, who can look for it at the mail provider. In `asked_owner`, `yes_not_sent` now also stands for a reply whose every mail was refused, and `yes_unknown` for one that nobody can vouch for.
-- **If you use the timer,** run `node scripts/desk-watch/main.mjs on` again after each update, so that it uses the new program.
+**Straight from an older version:** the migrations of the versions between are needed, once and in their order. From 0.4.134 to 0.4.141 that is `387_agent_files.sql` alone. The steps under **Upgrading from** in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.143/CHANGELOG.md) name them, and the other steps there hold too.
 
-**If you changed your own copy in other places,** for example in `src/modules/outside-desk`: copy those changes first, take our files of 0.4.142, and put your changes back afterwards.
+**If you changed your own copy,** for example in `src/modules/outside-desk`: copy those changes first, take our files of 0.4.143, and put your changes back afterwards.
 
-### Returning to 0.4.141
+### Returning to 0.4.142
 
-**You can undo**, to 0.4.141 on the same stores. The update itself sends nothing to a customer.
-First settle what is open: open each interrupted request under **Agents** in HappyToHelp and note whether it was done or waits. Answer the mails with a file that wait, and those that ask for a yes to one address, or let your agent take them back. If you use the timer, run `node scripts/desk-watch/main.mjs off`. Never let both versions serve at the same time.
+**You can undo**, to 0.4.142 on the same stores. No statement is needed, and no migration is undone. The update itself sends nothing to a customer.
 
-Pause and drain again, and back up D1 and R2. Then restore the recorded 0.4.141 Worker and bindings over the same stores and refresh tool discovery. No statement is needed. Keep migration 387 and its ledger entry, and never apply it again: when you return to 0.4.142, only the Worker changes.
+Take the same steps in the same order, first on 0.4.143: settle, check every copy, pause agents and wait for the timer, pause and drain, and back up D1, R2 and Durable Objects together. Then restore the recorded 0.4.142 Worker and its bindings, keep the migration ledger as it is, refresh tool discovery, check your rules and resume. Run `on` from the folder of 0.4.142 with the same options, not `off`. 0.4.142 reads what the timer remembers and does not start your agent again for the same messages.
 
-- **A mail with a file that still waits** sends nothing on 0.4.141, also after a yes, and no file can be sent there. Your choice about files is kept and counts again on 0.4.142. Files that were sent stay with their tickets, and erasing a person still deletes that person's files.
-- **Files that never left** are not cleaned up on 0.4.141. To delete them there, run `DELETE FROM agent_files;` on D1 once. HappyToHelp then deletes their bytes itself within a few minutes. Otherwise they go when you return to 0.4.142.
-- **A yes to one address** does not count on 0.4.141: such mails ask again. Under **Agents** it stands with its technical name. It counts again on 0.4.142 until its last day, so take it back first if you do not want that.
-- **An unclear mail can go twice** on 0.4.141, when the agent calls again with a new key. Look at the mail provider first.
-- **Stop or Pause in your Business** can make HappyToHelp forget the rules of your Business again. After you go on there, look under **Agents & rules** whether they are in force.
+- **The sender says "My workspace" again** where you never chose a sender name. Mail approved under the new name that has not left then stops and is not sent.
+- **Messages are missed again** when your desk notes no change on the ticket. Those that 0.4.143 already found stay in the list.
+- **The longest waits can be missing again** on a desk with more than 100 open tickets, and `coverage` is gone.
+- **Your agent no longer reads what became of each copy.** It can read that a reply was sent when only some copies were accepted. Look at the mail provider, and do not send it again.
 
-**Back to a version older than 0.4.141, if you came straight from there:** follow **Returning to** under each version between in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.142/CHANGELOG.md) too, with the Worker you recorded. Where the Business may only ask, never go back past 0.4.131. Keep the migrations and their ledger entries.
+**Back to a version older than 0.4.142, if you came straight from there:** follow **Returning to** under each version between in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.143/CHANGELOG.md) too, with the Worker you recorded. Where the Business may only ask, never go back past 0.4.131. Keep the migrations and their ledger entries.
 
 Never replay jobs, approvals or provider requests.

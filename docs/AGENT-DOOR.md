@@ -1681,8 +1681,10 @@ is sent by itself. Calling again with the same words, before the customer writes
 returns that reply with `already_sent` and sends nothing. `email_status` in it says
 whether the mail has gone or still waits for the mail provider. A repeat marks
 no fact as told: if it names `tells` that are still untold, `already_sent` says so. A
-reply whose email failed or bounced is not a repeat and can be sent again. If the owner
-had approved it through `ask_owner`, do what `ticket.asked_owner` says instead. A reply with
+reply whose every email failed or bounced is not a repeat and can be sent again. If the owner
+had approved it through `ask_owner`, do what `ticket.asked_owner` says instead. When only some
+copies failed or bounced, do not send it again: HappyToHelp may not refuse it, and somebody
+would get it twice. Tell the owner, who can check each copy at the mail provider. A reply with
 the same files, by name and content, is a repeat too.
 
 When the mail provider did not confirm the first email, nobody knows whether the

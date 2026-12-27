@@ -623,7 +623,8 @@ node scripts/desk-watch/main.mjs off       # takes the timer away again
 ```
 
 - **What starts it.** A customer's message that HappyToHelp learnt of in the last 7 days and that has neither an answer nor a
-  note. Each starts your agent once, and again only if that start failed. Who already waited when you connected the desk
+  note. Each starts your agent once, and again only if that start failed. After five failed starts it is not tried again:
+  [look yourself then](docs/keep-your-desk.md#when-five-starts-have-failed). Who already waited when you connected the desk
   starts nobody until they write again.
 - **What it then works on can be more.** The usual words send your agent through the list of known waits, older tickets too:
   up to 100, on tickets that the person who connected the desk can see. One start can leave several notes or none. The guide says
@@ -632,7 +633,8 @@ node scripts/desk-watch/main.mjs off       # takes the timer away again
 - **When nothing starts.** While the computer is off or asleep, or while you **Pause agents** on `/agents`.
 - **What it cannot do.** A **Look and work** key leaves private notes only. A person on your team sends every answer.
 
-After an update of HappyToHelp, run `on` again with the same options.
+After an update of HappyToHelp, run `on` again with the same options. Do not run `off` first: the timer then forgets which messages
+it already started your agent for.
 
 ### Remove a deployment
 

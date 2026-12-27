@@ -162,14 +162,37 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
   your agent a new key, it uses that one.
 - **When something is wrong,** for example your key has ended or HappyToHelp does not answer, `status` says so, and after half an hour the
   computer shows it once. When a start fails, for example because your plan is used up, it tries again after 30 minutes, then after
-  one, two and four hours. If the last try fails too, those messages do not start it again.
+  one, two and four hours. After the fifth failure those messages do not start it again:
+  [what to do then](#when-five-starts-have-failed).
 - **What your agent said last** is in the file that `status` names. It can quote your customers, and only you can read it.
 - **While the computer is off or asleep, nothing looks.** On a Mac you also have to be signed in.
 - **After an update of HappyToHelp** run `on` again, so that the timer uses the new program. Give it the same options as before: each
-  `on` sets all of them anew, and what you leave out goes back to the usual. `off` also forgets which messages your agent was started for.
+  `on` sets all of them anew, and what you leave out goes back to the usual. If you paused agents, resume them first: `on` ends with an
+  error while they are paused. `off` also forgets which messages your agent was started for, so do not use it for an update.
 
 We tried it on a Mac with its own timer and with an invented Freshdesk, and the Linux part with a stand-in for its timer. Your own agent
 started this way we have not yet tried with a real plan, so read `status` after the first start.
+
+#### When five starts have failed
+
+The timer goes on looking, but the messages it tried for start nobody again. A new message can still start your agent, also
+between two tries. `look` or another `on` does not try the old ones again. Customers can also be left waiting after a start that ended
+without an error, when your agent left no note. In both cases, look yourself:
+
+1. **Find the cause.** Run `status` and open the file that it names. Keep that file private, because it can quote your customers. Then put right what
+   stopped your agent, such as a used-up plan or an ended sign-in.
+2. **Ask your agent directly, and only to read:**
+
+   > Call `happytohelp.outside_desk.list` and tell me what `coverage` says. Read each ticket that waits with
+   > `happytohelp.outside_desk.read`. For each, tell me since when the customer waits, and whether a private note, a question, an answer
+   > or a request for my yes is there already. Write nothing, send nothing and ask nobody.
+
+3. **Compare with Zendesk or Freshdesk itself.** A teammate may have answered since, and a start that failed may have left its note first.
+   Check the oldest open tickets there too, because the list can miss some.
+4. **Decide for each ticket what is still missing.** Do not repeat a note, a question or an answer that is there, or one that may have been sent.
+
+Do not run `off` and `on` to make the timer try again, and do not change or delete its files. It then forgets what it did and can
+start your agent again for everybody who still waits.
 
 **Who can read your customers' mail**
 

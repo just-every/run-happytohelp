@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "b3204c71aef0628bd57a20fb1f947380cb7e9020075b855aaa29a13bbc3c8158",
+      "sha256": "5fa349d7d9efcb57c05529508bb50e6dc808a29ae1add2dba126cfa584d88754",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "2064c378eb29d6095f922f65712e940c871a00fb49086d666166a10446a940fb",
+      "sha256": "00995a02ad3f4155fe342c95737a3064095a8368a23b879da5f4fa7bb87fa278",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "c8882aee1ea097a997b0f196eed9fec918438a9167d82db010d3f0adba21cb6b",
+      "sha256": "13563546054f0a2c5f64a9959d70990070cb6c45e65f82bbc63b1085da04c28f",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3133,11 +3133,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "147e7543472c2cc2be9866e3c43e20d8fff35a0ff8845df3aa285f22fc8d60da",
+      "sha256": "8af2829551bc0dbe36e662f5df6b958ad07e8c05707151dfcf78030cb1f4a025",
       "executable": false
     },
     "package.json": {
-      "sha256": "989a0abf235c6daa2ec553cbf8ae5b7c4e040869a70ab487fa16f0896267cb30",
+      "sha256": "4eab09dbec0d8eb96c9490cfadac515fdc36a18ac49bead006b9d6022a54454d",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3225,11 +3225,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "3c03a1b9fedd1794d7d4f1aec25ad9596381dc10a7337a4049ec09beb99af707",
+      "sha256": "0f27e08dd4dba3f13a8c9e6f7163cb2f9a9d78a492f9aa1d828737418dd4ac25",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "30e54cb512865f2b734cc2dc2eadc8f48d51a9e1ef57d4e02b034bf4ed2e044a",
+      "sha256": "e27fc1967033d678141adc6586f6ac04617d66940d56dafffb6242973a59726e",
       "executable": false
     },
     "rer-project.json": {
@@ -4649,7 +4649,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "99f03c3673b572de32eb15aa33a9f0a467f800dd9f9d9e2b5ef01d270b45e859",
+      "sha256": "45afb08ec5b91383324fce202a0441262b2e29d0f68d453ac12aae53911b113e",
       "executable": false
     },
     "size-check.json": {

@@ -32,14 +32,14 @@ If you want to leave your old help desk instead, [move in](moving-in.md).
 - When somebody changes a note before sending it, your agent can keep a rule from that.
 - You see counts of all this, and how long customers waited before and since.
 
-**What you need.** HappyToHelp in your own Cloudflare account, and an agent that speaks MCP, such as
-Claude Code or Codex. An owner or admin of the HappyToHelp workspace connects the desk, which takes a
+**What you need.** HappyToHelp [on your own computer](#on-your-own-computer-without-a-cloudflare-plan) or in your own
+Cloudflare account, and an agent that speaks MCP, such as Claude Code or Codex. An owner or admin of the HappyToHelp workspace connects the desk, which takes a
 few minutes. Only an owner lets an agent in.
 
 **What it costs.** HappyToHelp costs nothing, and Zendesk lists its OAuth clients in every Support and
 Suite plan from Team up ([Zendesk's page](https://support.zendesk.com/hc/en-us/articles/4408845965210)).
-Freshdesk needs a plan with API access. HappyToHelp itself runs in your Cloudflare account, for
-which you should have **Workers Paid**: from US$5 a month for the whole account, not for each
+Freshdesk needs a plan with API access. On your own computer HappyToHelp needs no Cloudflare plan. In your Cloudflare
+account you should have **Workers Paid**: from US$5 a month for the whole account, not for each
 tool, as [Cloudflare's price page](https://developers.cloudflare.com/workers/platform/pricing/) said on
 24 December 2026. If HappyToHelp is there already for another reason, this adds no plan. Your agent runs
 on your own Claude or Codex plan.
@@ -51,6 +51,9 @@ without what it need not know, and send its answer yourself.
 ## With your own key, without a Business
 
 You do all of this yourself, and nobody has to invite you.
+
+If HappyToHelp is to run on your own computer, [start there](#on-your-own-computer-without-a-cloudflare-plan). It takes the place of
+steps 1 and 2.
 
 1. **Install HappyToHelp** in your Cloudflare account, as the [README](../README.md#deploy-to-your-own-cloudflare-account) says. You can
    do it without email. Then `rer signin --environment production`, in the folder you deployed from,
@@ -86,6 +89,72 @@ You do all of this yourself, and nobody has to invite you.
    [turn on the timer](#start-your-agent-only-when-a-customer-waits), and your computer starts it when a customer writes,
    evenings and weekends too, as long as it is awake.
 
+### On your own computer, without a Cloudflare plan
+
+HappyToHelp and your agent can both run on one computer, and you need no Cloudflare account. Customer data still leaves that
+computer: your agent sends what it reads to whoever runs its model, and its notes go to Freshdesk.
+
+1. **Start it** with the command in the [README](../README.md#run-it-on-your-computer). It then runs in that terminal window and ends with
+   it. To let it run without the window, press Ctrl+C there once it is ready, and run this in the folder `run-happytohelp`:
+
+   ```sh
+   rer dev --detach
+   ```
+
+   If your shell cannot find `rer`, write `~/.local/bin/rer` instead.
+2. **Open the `RER_OPEN` link** that it prints, in a browser on that computer. It signs you in as the owner, so you need set no
+   password. Keep the link private: it works until you run `rer reset`.
+3. **Go on with step 3 above:** connect Freshdesk, save what agents may do and make a **Look and work** key. The key works only on
+   this computer, so your agent has to run here too.
+
+| What happens | What stops | How it goes on |
+| --- | --- | --- |
+| You close the terminal window in which `rer dev` runs | HappyToHelp. With `--detach` it goes on | Run `rer dev --detach` |
+| The computer sleeps | HappyToHelp, your agent and its timer | It should go on when the computer wakes. **Last look** under **Settings → Your help desk** shows whether it did |
+| The computer restarts or was off, or HappyToHelp crashed | HappyToHelp, **until you start it** | Run `rer dev --detach`. Nothing starts it for you |
+
+**While it is stopped,** your team works in Freshdesk as always, and the notes that are there stay. Nobody is told that HappyToHelp has
+stopped, unless you turned on [the timer](#start-your-agent-only-when-a-customer-waits): then `status` says so. After a start HappyToHelp looks again
+within about a minute. Your connection, rules, key and drafts are still there. The [webhook](#how-soon-it-sees-a-new-message) does not work
+here, because Freshdesk cannot reach your computer.
+
+**What leaves this computer**
+
+| To | What | When |
+| --- | --- | --- |
+| Freshdesk | Your Freshdesk key, which ticket is asked for, and your agent's notes | Every minute, and when your agent works |
+| Whoever runs your agent's model, such as Anthropic or OpenAI | What your agent reads: tickets, customers' names and email addresses, earlier answers to other customers and your team's private notes | Whenever your agent works, also when the timer starts it |
+| Where the programs come from, such as runeditrun.com, GitHub, npm and Cloudflare | Requests for downloads, for the newest version and for details of your internet connection. Nothing from your desk | When you install, start or update |
+
+From here HappyToHelp tells Run Edit Run nothing about your desk. It asks an AI service itself only if you set one up in it.
+
+**What stays on this computer**
+
+- **In the folder `run-happytohelp`:** your Freshdesk key, encrypted, and what opens it; your rules and the counts; your agent's notes and
+  [a few lines on each open ticket](#what-is-kept-and-how-long). A backup or sync of that folder copies all of it.
+- **Outside it:** your agent's own key, in your agent's settings, and with the timer what your agent said last. Your agent may also keep a
+  record of what it read. HappyToHelp does not delete that.
+- **The 7 days** after which HappyToHelp deletes ticket text count here too, but it deletes only while it runs. After a longer stop
+  the text goes soon after the next start.
+
+**Who could do what**
+
+| Who | What they could do |
+| --- | --- |
+| Your agent, with its **Look and work** key | Read tickets, leave private notes and keep rules. With that key it cannot answer a customer |
+| Whoever has your **Freshdesk key** | All that its person can do in Freshdesk, without HappyToHelp and from any computer: also answer customers, if that person may. **Pause agents** or stopping HappyToHelp does not end this. A new API key in Freshdesk does |
+| Whoever opens **the owner link** on this computer | Everything the owner can do in HappyToHelp: see who waits, change rules, make keys, disconnect |
+| Whoever uses **your account on this computer**, and any program that may read your files | Find the owner link and the Freshdesk key. That includes an agent that you let read your files, and Codex also when the timer starts it |
+
+So connect a person with [only the rights this needs](#which-key-to-take-in-freshdesk). HappyToHelp does not answer other computers in your network.
+
+**Do not run `rer reset`.** It deletes all that HappyToHelp has in that folder. A [copy of your data](#what-is-kept-and-how-long) leaves the connection to your desk out.
+
+**What we tried,** on 27 December 2026 on a Mac, with version 0.4.144, an invented Freshdesk and a stand-in for the agent: a crash and a new start, a closed
+terminal window and a process held still for a minute. No note was written twice. One that a crash cut off was written when the agent
+tried again. We did not let a Mac really sleep or restart, and tried neither a real Freshdesk, a real agent nor Zendesk this way. In the
+trial HappyToHelp itself asked only that Freshdesk. What else leaves the computer we read in the source and did not measure. So look at **Last look** after the first night.
+
 **What the key opens in your desk**
 
 | Key | It can | It cannot |
@@ -111,8 +180,8 @@ says so beside it. Make a new key, give it to your agent and stop the old one.
   has what it needs to know.
 - **HappyToHelp does not.** It has no way to call your agent. Neither does a new key, a new message in your
   desk or the [webhook](#how-soon-it-sees-a-new-message): that only makes HappyToHelp look sooner.
-- **While the computer that runs your agent is off or asleep, no note is left.** HappyToHelp still looks at your
-  desk, and your agent's next look lists the tickets that still wait, the longest waiting first, up to 100.
+- **While the computer that runs your agent is off or asleep, no note is left.** HappyToHelp in Cloudflare still looks at your
+  desk. One [on that same computer](#on-your-own-computer-without-a-cloudflare-plan) looks again when it runs again. Your agent's next look then lists the tickets that still wait, the longest waiting first, up to 100.
 
 ### Start your agent only when a customer waits
 
@@ -198,7 +267,7 @@ start your agent again for everybody who still waits.
 
 - **Nothing that Run Edit Run signs opens your HappyToHelp.** Without a Business it knows no Business that
   it would believe. The keys that open it are yours, and are made in it.
-- **You run software that we write.** You put it into your own Cloudflare account and take its updates
+- **You run software that we write.** You put it on your own computer or into your own Cloudflare account and take its updates
   from us. You choose when to install one. The [source](https://github.com/just-every/run-happytohelp) is open to read.
 - **The key to your desk stands in HappyToHelp**, encrypted. With it, HappyToHelp can do what
   [that person can do there](#what-connecting-takes-and-what-it-allows), so connect a person with only the
@@ -776,6 +845,8 @@ asks you to connect again because the key ended, do that without disconnecting: 
   number there instead, except for the person whose name is on your answers.
 
 ## Which Cloudflare plan
+
+[On your own computer](#on-your-own-computer-without-a-cloudflare-plan) you need none. This part is about HappyToHelp in your Cloudflare account.
 
 **Use Workers Paid.** Keeping your desk is meant for the paid plan, as moving in is. It is untried on
 Cloudflare's free plan. A look asks your desk for the open tickets and then reads only those that

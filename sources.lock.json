@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "13563546054f0a2c5f64a9959d70990070cb6c45e65f82bbc63b1085da04c28f",
+      "sha256": "ca741c10d3e752fdf4261a3c3992022a23a0f945e5a8fa09efa2b6ce8e3148b8",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -16141,7 +16141,7 @@
       "executable": false
     },
     "src/ui/native/pages/OutsideDeskConnect.jsx": {
-      "sha256": "52828b48c5af9ee2b9932f23337353e61587d67e5702f96892bc85156c932987",
+      "sha256": "efb850075f5d9f06f1be785d25b25bdc4e0c2cdbc1414ecec6c7dcdf5831da4b",
       "executable": false
     },
     "src/ui/native/pages/OutsideDeskReport.jsx": {

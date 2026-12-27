@@ -62,7 +62,8 @@ export async function playedComputer(){
  const fire=async()=>{
   const given=await read('timer');assert.ok(given,'the computer has a timer')
   const line=/^\S+ \S+ \S+ \S+ \S+ (.*)$/.exec(given.trim()),words=[.../<array>(.*)<\/array>/.exec(given)?.[1].matchAll(/<string>(.*?)<\/string>/g)??[]].map(([,word])=>word)
-  return words.length?start(words[0],words.slice(1)):start('/bin/sh',['-c',line[1]])
+  // Replace the cron shell so an interruption reaches the look itself even on shells that would fork.
+  return words.length?start(words[0],words.slice(1)):start('/bin/sh',['-c','exec '+line[1]])
  }
  return {
   at,queue,heard,on,app,clock:sets,fire,timer:()=>read('timer'),pause(value){paused=value},

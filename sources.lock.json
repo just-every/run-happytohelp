@@ -21709,7 +21709,7 @@
       "executable": false
     },
     "tests/outside-desk/desk-watch-computer.mjs": {
-      "sha256": "1cd5a33e9897de7e0b9b77227e38804398d646591c1e8c78d574dcd5bcb5a988",
+      "sha256": "65e9cec6d0bd85faa24aebb12598a15fea33b34795388db8a5642adb2fa019d1",
       "executable": false
     },
     "tests/outside-desk/desk-watch-return.mjs": {

@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9f9c4c5af1d14bc4c027e864cacb0d15558a28ac221aa7cd7e7f109bbde4f959",
+      "sha256": "48c18a6a70224eec8e5aff54a5a7b9ba52c29bd3b3c1303a566c2ca04b62181e",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "f5ee33a5b5ed5cb00c026ddbce9cf11c44724de868f3cc2b1665ad87c7c80d2f",
+      "sha256": "660228016d8fde017da6c9542a8aa781039ad81f92091004d1b938f25ccdcc83",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3133,11 +3133,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "337c060c7e2d5a3fb47b4f680d607f520e01aaac198ef867ccb6b1b8ca8f5afb",
+      "sha256": "150f96649655c82471deb9e9d5a648ae184e534629bf8a8c7d41167ee8b60dd5",
       "executable": false
     },
     "package.json": {
-      "sha256": "92bd661218ab33073ddf93a87d263c2e23ca99c30494212c40d4b8f7289c43ca",
+      "sha256": "0a7ec761429204b86b6b35fa42350cf611143b277973a1190b222f5ef3b916c8",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3225,11 +3225,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "99a1680e51642885c26fba7a7a6622905243b7b9e12ef05ae181fcb89e8f11c3",
+      "sha256": "3a96dbfe43b4f6d38a82f7eaa4bb01baf6812097945adc85bb7223d0828e9e97",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "5c6ef274d324cd5b5010880c8d2be6220334ab13bb3caf371b2c58f49e4378bb",
+      "sha256": "9c7b10a688f1c94bc49e354b4aa9dc8e75311b3a924551f56ed45816bf0a5315",
       "executable": false
     },
     "rer-project.json": {
@@ -3485,7 +3485,7 @@
       "executable": false
     },
     "scripts/desk-watch/app.mjs": {
-      "sha256": "6336af2dc8995227d71b92331d4302f413a1cac25713ad03536dbbb5df2dfc61",
+      "sha256": "4b87953e868ff37d634f589df172c1817759ee6187d02b6e599c5a2b29860e39",
       "executable": false
     },
     "scripts/desk-watch/desk.mjs": {
@@ -3493,7 +3493,7 @@
       "executable": false
     },
     "scripts/desk-watch/look.mjs": {
-      "sha256": "7dc87a24333dbe4bcaaab8c97497317f696ff9be13e43321713c6915e1a1c24f",
+      "sha256": "65c2c8cf8dbe9376a169ad55072642a930cd235e68778e131e8109d5d70e11bc",
       "executable": false
     },
     "scripts/desk-watch/main.mjs": {
@@ -4653,7 +4653,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "71ccea824553faa0f650f3642ae364b504baa19f822b3cea6fb45dfe207746a1",
+      "sha256": "008ae7b5b46c322fda31ea8e787f1a29b935e3ba9c681f039d53459550774c2f",
       "executable": false
     },
     "size-check.json": {
@@ -5193,7 +5193,7 @@
       "executable": false
     },
     "src/edition/agent-door/outside-desk-draft.ts": {
-      "sha256": "c29a6efce335f9138b6047e80a0451d598f0f57a23a91ffbcb15ccaa158d2d1f",
+      "sha256": "f95e5ce724b0c286c9d3c592b4cdcaf71c5bc9ee95117b224507d1c8fdb21c6d",
       "executable": false
     },
     "src/edition/agent-door/outside-desk-erasure.ts": {
@@ -11769,11 +11769,11 @@
       "executable": false
     },
     "src/modules/public-site/category-tree.ts": {
-      "sha256": "7581ae0c59429948f98c14fb72897be5776f8a84a31cb0f9160b2a7517bbd877",
+      "sha256": "ea8f9b8f5ec39842e58db11f561444996937ae57654651701b17298df87fc7ac",
       "executable": false
     },
     "src/modules/public-site/help-center.tsx": {
-      "sha256": "dd47da8e5d56465bc5d80ba80dc585ee999281a59385939e100e37650ad6652b",
+      "sha256": "8237da859f53e9919f6da90d06f2fe1269805013bd9e717f917efdf1befb62d9",
       "executable": false
     },
     "src/modules/public-site/help-controls.ts": {
@@ -15905,7 +15905,7 @@
       "executable": false
     },
     "src/ui/native/pages/knowledge/ArticleHistory.jsx": {
-      "sha256": "c03efd86f1e90e8758a0ef9b37a16b7ccfabb8b33442b18b7a3230e2d96f7883",
+      "sha256": "184d010bb695b43d528a6764bbca0802db368149a8685888ff7b7ca37b147e8a",
       "executable": false
     },
     "src/ui/native/pages/knowledge/ArticleTranslations.jsx": {
@@ -15941,11 +15941,11 @@
       "executable": false
     },
     "src/ui/native/pages/knowledge/KnowledgeAnalytics.jsx": {
-      "sha256": "bcf341867c369091244a9c309ad6b99638d0ae361612701eb229ff2de1b75fdf",
+      "sha256": "be075e220028f1aabc602af8ae9d0f2d8a64490bb9ce5dc7cf85f3ebb0660489",
       "executable": false
     },
     "src/ui/native/pages/knowledge/KnowledgeExperience.jsx": {
-      "sha256": "11b3f418b5edba7678c22239e4e40743a892deff7f351a4d1e3ca8ff1865cefb",
+      "sha256": "5e669de1ae7d710d4309eda26d7a2280e577d44d5a52bef247ef8374a3ad791a",
       "executable": false
     },
     "src/ui/native/pages/knowledge/KnowledgeForms.jsx": {
@@ -16221,7 +16221,7 @@
       "executable": false
     },
     "src/ui/native/pages/reports/BacklogPanel.jsx": {
-      "sha256": "321b985bc124f468cc6e92b57d4832043fe31594dda855d9141ca55f818efb87",
+      "sha256": "6633dc5a77911ab22fcd161a6b325bd02b86e69f6f0f47f76c9be0cadc1f1c36",
       "executable": false
     },
     "src/ui/native/pages/reports/HandleTimePanel.jsx": {
@@ -16265,7 +16265,7 @@
       "executable": false
     },
     "src/ui/native/pages/reports/WorkloadPanel.jsx": {
-      "sha256": "b1c3bd2a5df85385ec08d5e1b383d7492704588d43de7f55767e86a1342ea951",
+      "sha256": "03a4156aae86ed6bfb4920526c59074fe35af5981401bac5c1991d170488566b",
       "executable": false
     },
     "src/ui/native/pages/request-forms/ConditionEditor.jsx": {
@@ -21713,7 +21713,7 @@
       "executable": false
     },
     "tests/outside-desk/desk-watch-return.mjs": {
-      "sha256": "d5fb1ac86dbeb1000d20f23947e59140d81be5b7e455cb999d00a67d12ca83dd",
+      "sha256": "e619ecc746988d2da88502f23447050cb1f7be34485970187216436408644f1b",
       "executable": false
     },
     "tests/outside-desk/desk-watch-status.mjs": {

@@ -8,6 +8,29 @@ const groups={
   await c.run('on');c.heard.reads=0
   await c.look();assert.deepEqual(c.heard,{reads:1,works:0,rests:[]})
  },
+ async 'only a returning copy gets one more chance to see its first desk read'(c){
+  await c.run('on','--app');c.heard.reads=0
+  await c.look();assert.deepEqual(c.heard,{reads:1,works:0,rests:[]})
+  await c.app({ended:'failed'})
+  c.on.rest=()=>{c.queue.add('arrived while down')}
+  c.on.work=()=>c.queue.clear()
+  assert.equal((await c.look()).code,0)
+  assert.equal(c.heard.works,1);assert.deepEqual((await c.state()).done,['arrived while down'])
+  // The agent's own follow-up sees the same id. It must not prompt another start.
+  assert.equal(c.heard.rests.length,2)
+  for(const action of ['empty','answered','paused']){
+   c.queue.clear();c.heard.reads=0;c.heard.rests=[];await c.app({ended:'failed'})
+   c.on.rest=()=>{
+    if(action==='empty')return
+    c.queue.add('next')
+    if(action==='answered')c.queue.clear()
+    else c.pause(true)
+   }
+   assert.equal((await c.look()).code,0)
+   assert.deepEqual([c.heard.reads,c.heard.rests.length,c.heard.works],[2,1,1],action)
+  }
+  assert.equal((await c.state()).paused,true)
+ },
  async 'busy: who writes while the agent works is served by the same look, each once'(c){
   await c.run('on');c.queue.add('first')
   // The second one writes during the work, and HappyToHelp only learns of it afterwards. The third is known by the end of the second start.

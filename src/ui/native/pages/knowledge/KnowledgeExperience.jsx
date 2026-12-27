@@ -6,6 +6,15 @@ import { Field, Feedback } from '../forms';
 
 const templateTypes = [['home', 'Home'], ['category', 'Category'], ['section', 'Section'], ['article', 'Article'], ['search', 'Search'], ['request', 'Request form']];
 
+function articlePreviewNote(article, template) {
+    if (!article) return 'The sample uses the Help Center name and welcome message. Choose a saved article to preview its heading and body.';
+    if (!template) return 'The standard article starts with its heading. This preview shows plain text only.';
+    const slot = template.indexOf('{{content}}');
+    if (slot < 0) return 'This preview shows only the template text. Readers also see the article heading and body after it.';
+    if (slot !== template.lastIndexOf('{{content}}')) return 'This preview repeats the article. Readers see it only at the first {{content}}.';
+    return 'In this plain-text preview, {{content}} includes the article heading. Each {{title}} repeats it.';
+}
+
 export default function KnowledgeExperience({ projectId, project, articles }) {
     const [draft, setDraft] = useState(null);
     const [localeText, setLocaleText] = useState('');
@@ -36,7 +45,15 @@ export default function KnowledgeExperience({ projectId, project, articles }) {
     const article = articles.find(value => value.id === previewId);
     const context = article || {title: project?.brand_name || project?.name || '', summary: '', content: project?.welcome_message || ''};
     const template = draft?.templates[type] || '';
-    const preview = template.replace(/\{\{(title|content|summary)\}\}/g, (_, key) => context[key] || '');
+    const articleText = type === 'article' && article ? [article.title, article.content].filter(Boolean).join('\n\n') : '';
+    const preview = template.replace(/\{\{(title|content|summary)\}\}/g, (token, key, offset) => {
+        if (key !== 'content' || !articleText) return context[key] || '';
+        // The public article is a separate block, even when the template has no line breaks.
+        const end = offset + token.length;
+        const before = offset > 0 && template[offset - 1] !== '\n' ? '\n' : '';
+        const after = end < template.length && template[end] !== '\n' ? '\n' : '';
+        return before + articleText + after;
+    });
     return <section className="knowledge-form knowledge-experience">
         <h2>Help Center settings</h2>
         <Feedback error={error} saved={saved}/>
@@ -59,8 +76,10 @@ export default function KnowledgeExperience({ projectId, project, articles }) {
                 <div className="knowledge-template-preview">
                     <h3>Template preview</h3>
                     <Field name="knowledge-preview-source" label="Preview content" value={previewId} onChange={(_, value) => setPreviewId(value)} options={[{value: '', label: 'Help Center name and welcome message'}, ...articles.map(value => ({value: value.id, label: value.title}))]}/>
-                    {template ? <pre aria-live="polite">{preview}</pre> : <p>The standard page will be used.</p>}
-                    <p className="settings-note">Preview uses your current workspace or article content. Saving applies the Help Center templates. The request form template appears around your published request forms.</p>
+                    {type === 'article' && <p className="settings-note">{articlePreviewNote(article, template)}</p>}
+                    {!template && <p>The standard page will be used.</p>}
+                    {(template || articleText) && <pre aria-live="polite">{template ? preview : articleText}</pre>}
+                    <p className="settings-note">{type !== 'article' && 'Preview uses your current workspace or article content. '}Saving applies the Help Center templates. The request form template appears around your published request forms.</p>
                 </div>
             </fieldset>
             <p><Link to={`/projects/${projectId}/settings`}>Workspace branding and Help Center domain</Link></p>

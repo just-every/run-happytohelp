@@ -31,11 +31,12 @@ export async function ownCopy(address){
  * one, so that a start that is cut off counts too. Each waits twice as long as the one before, and a restart of the computer ends the wait. */
 export async function bringBack(folder,every,tried,note){
  const {url,ended}=await known(folder);
- if(url)return;
+ if(url)return false;
  if(!ended||ended.reason==='quiet')throw new Stopped(`HappyToHelp does not run on this computer. ${ended?'It ended after the quiet time that is set for it':'It was stopped by hand or not started yet'}, so it is left like that. To start it: rer dev --detach, in ${folder}`);
  const now=Date.now(),before=tried&&tried.at>=now-uptime()*1000?tried:null,by=`Run rer dev --detach in ${folder} to see why.`;
  if(before&&now<before.next)throw new Trouble(`HappyToHelp ended on this computer, and starting it did not help. Tries: ${before.count}. The next one is after ${new Date(before.next).toLocaleString()}. ${by}`);
  const count=(before?.count??0)+1;
  note({count,at:now,next:now+Math.min(every*2**(count-1),60)*minute});
  if(await rer(folder,['dev','--detach','--cwd',folder],longestStart)===null)throw new Trouble(`HappyToHelp ended on this computer and did not start again. ${by}`);
+ return true;
 }

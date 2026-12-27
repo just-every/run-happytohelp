@@ -635,7 +635,9 @@ node scripts/desk-watch/main.mjs off       # takes the timer away again
 - **When your agent stays off.** While the computer is off or asleep, or while you **Pause agents** on `/agents`.
 - **If HappyToHelp runs on this same computer,** it stays off after a restart until you start it. `on --app` lets the timer
   [bring it back](docs/keep-your-desk.md#bring-happytohelp-back-after-a-restart), unless you stopped it yourself.
-  Pause keeps the agent from starting. It still lets the app come back.
+  The app can respond to the timer before it reads your desk. If the timer brings it back and finds no work to start, it checks the
+  queue once more after a short wait. A slow desk can still miss that check. Pause lets the app come back and keeps
+  the agent from starting.
 - **What it cannot do.** A **Look and work** key leaves private notes only. A person on your team sends every answer.
 
 After an update of HappyToHelp, run `on` again with the same options. Do not run `off` first: the timer then forgets which messages

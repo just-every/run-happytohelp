@@ -9,7 +9,7 @@ const minute=60_000,longestRun=60*minute,checkEvery=6*60*minute,tellAfter=30*min
 const people=count=>count===1?'1 customer':`${count} customers`;
 /** After a run that failed, such as at the end of a plan's allowance: 30 minutes, then twice as long each time. */
 const pause=count=>30*minute*2**(count-1);
-/** HappyToHelp looks at the desk when a minute begins. Twenty seconds later it knows who wrote before that. */
+/** Allow the next minute tick and a little time for the desk read. A slow desk can still miss this check. */
 const untilKnown=now=>minute-now%minute+20_000;
 
 // Allow three missed intervals and the same grace period as a trouble notification.
@@ -46,33 +46,43 @@ export async function look(settings,{timed=false}={}){
  // After `off`, or `on` with other options, this look starts nobody any more.
  const still=()=>held.mine()&&JSON.stringify(chosen())===JSON.stringify(settings);
  try{
-  let last=await once(settings,{timed,held,still}),{failed}=last;
+  const options={timed,held,still};
+  let last=await once(settings,options);
+  // A newly started app can answer before its first desk read. Give it one more queue check under the same lock.
+  if(last.returnedAddress&&still()&&await wait(untilKnown(Date.now()))&&still())
+   last=await once(settings,{...options,returnedAddress:last.returnedAddress});
+  let {failed}=last;
   while(timed&&last.ok&&still()){
    if(!last.more&&!(await wait(untilKnown(Date.now()))&&still()))break;
-   last=await once(settings,{timed,held,still});failed||=last.failed;
+   last=await once(settings,options);failed||=last.failed;
   }
   return {...last,failed};
  }finally{held.release();}
 }
 
 /** Asks who waits, and starts the agent when somebody does for whom it was not started yet. `more`: others wait by its end. */
-async function once(settings,{timed,held,still}){
+async function once(settings,{timed,held,still,returnedAddress}){
  const now=Date.now(),seen=state(),{running}=seen,save=value=>{if(held.mine())keep(paths.state,value);};
  held.renew();
  if(timed)seen.timed_at=now;
  // The look that started this one is gone: the computer went off, or somebody ended it. It counts as a start that failed.
  if(running)ended(seen,{...running,until:running.until??running.at+pause(running.count)},{ok:false,how:'was cut off, and how it ended is not known'});
  seen.queue=lastQueue(seen);
- let ids,desk;
+ let ids,desk,brought=false;
  try{
   desk=connection(settings);
+  if(returnedAddress&&desk.address!==returnedAddress)return {says:'The connection was changed meanwhile.'};
   try{ids=await waiting(desk);seen.app=undefined;}
   catch(error){
    if(error instanceof Paused)seen.app=undefined;
    if(!timed||!settings.app||!(error instanceof Unanswered))throw error;
-   await bringBack(settings.app,settings.every,seen.app,tried=>{if(!still())throw new Stopped('The timer was changed meanwhile.');seen.app=tried;save(seen);});
+   brought=await bringBack(settings.app,settings.every,seen.app,tried=>{
+    if(!still())throw new Stopped('The timer was changed meanwhile.');
+    if(returnedAddress)throw error; // Respect a Stop, but never launch the app a second time for this check.
+    seen.app=tried;save(seen);
+   });
    if(!still())return {says:'The timer was changed meanwhile.'};
-   held.renew();ids=await waiting(desk);seen.brought_at=Date.now();
+   held.renew();ids=await waiting(desk);if(brought)seen.brought_at=Date.now();
   }
   seen.queue={at:Date.now(),waits:ids.length};
   if(now-(seen.checked_at??0)>=checkEvery){await checkDesk(desk);seen.checked_at=now;}
@@ -86,9 +96,12 @@ async function once(settings,{timed,held,still}){
  }
  Object.assign(seen,{looked_at:now,trouble:undefined,paused:undefined,stopped:undefined,waits:ids.length});
  const fresh=ids.filter(id=>!seen.done.includes(id)),{retry}=seen;
- if(!fresh.length){save({...seen,retry:undefined});return {says:ids.length?`${people(ids.length)} still wait${ids.length===1?'s':''}, and your agent was already started for them. It is not started again.`:'Nobody waits. Your agent was not started.'};}
  const early=!!retry&&now<retry.at;
- if(early&&fresh.every(id=>retry.ids.includes(id))){save(seen);return {says:`${people(fresh.length)} waits. The last start failed, and the next try is at ${new Date(retry.at).toLocaleString()}.`};}
+ // An empty queue before that first sync must not erase a retry for interrupted work.
+ const deferred=early&&fresh.every(id=>retry.ids.includes(id));
+ if(brought&&(!fresh.length||deferred)){save(seen);return {returnedAddress:desk.address};}
+ if(!fresh.length){save({...seen,retry:undefined});return {says:ids.length?`${people(ids.length)} still wait${ids.length===1?'s':''}, and your agent was already started for them. It is not started again.`:'Nobody waits. Your agent was not started.'};}
+ if(deferred){save(seen);return {says:`${people(fresh.length)} waits. The last start failed, and the next try is at ${new Date(retry.at).toLocaleString()}.`};}
  // A new message is tried at once, and that try does not use up one of the later ones.
  const begun={at:now,ids:fresh,count:early?retry.count:(retry?.count??0)+1,until:early?retry.at:undefined};
  if(!still())return {says:'The timer was changed meanwhile.'};

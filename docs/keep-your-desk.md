@@ -198,6 +198,11 @@ node scripts/desk-watch/main.mjs on --app            # with Codex: on --agent co
   unexpected end does the timer run `rer dev --detach`. It then checks for waiting customers. On a Mac the first check is due
   when you sign in, on Linux at the next interval. Starting the app can take a minute or more. It uses the same folder, data,
   rules and key. The timer remembers which messages it started your agent for.
+- **The app can be back before it reads your desk.** If the timer brings it back and finds no work to start, it gives
+  HappyToHelp a chance to [read the desk](#how-soon-it-sees-a-new-message) and checks the queue once more. It waits
+  until about 20 seconds past the next minute for that check. A slow read can still miss it. **Last look** under
+  **Settings → Your help desk** shows when HappyToHelp looked. `status` shows whether the timer tried to start your agent.
+  Check the ticket itself for a private note.
 - **What you stopped stays stopped,** also after a restart, until you start it. So does a copy that ended after a quiet time you set.
   `status` says so. That is no fault, and no message appears.
 - **If it does not start,** the timer tries again after 5 minutes, then 10, 20, 40 and every hour, with `--every 5`. A restart of the
@@ -232,18 +237,15 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
 - **Reading `status`.** A timer can be set even if it has never run. After three missed intervals and at least 30 minutes
   of silence, `status` warns of a delay. The computer may have been asleep or your agent busy. A missing configured timer or
   `TROUBLE` gives exit code 1. A pause or delay alone gives 0, as does a computer with no timer configured.
-- **What its counts mean.** `Waiting then` comes from the last successful read. It counts the messages that HappyToHelp learnt of
-  in the last 7 days and that have neither an answer nor a note, also those your agent was already started for. Who waited before you connected
-  the desk is not in it, so 0 does not mean that nobody waits. `start attempt for 1 message` says what prompted the start, not how many tickets your agent worked on.
-  The follow-up counts only those same messages. Zero left does not prove anyone answered them: a private note is enough.
-  If the read failed, how many still wait is unknown.
+- **[What its counts mean](#what-the-message-counts-mean).** `Waiting then` comes from the last successful read.
+  The follow-up covers only the messages that prompted the start. Neither count tells you whether anyone replied.
 - **When it starts your agent.** When a customer’s message waits in your desk with neither an answer nor a note. Messages found in the
   same look share one start. A message starts your agent once, and again only if that start failed. Who already waited when you connected
   the desk starts nobody until they write again. People you blocked and tickets that HappyToHelp keeps itself start nobody either.
 - **If someone writes while your agent works,** the timer checks again when the agent finishes successfully. If it sees a new
   message waiting, it can start your agent again right away. Otherwise it waits 20 to 80 seconds and checks once more, in case
   HappyToHelp only just learned of the message. This repeats after each successful run. A [slow desk](#how-soon-it-sees-a-new-message)
-  can still mean a longer wait. A quiet check ends there, and `look` by hand checks just once.
+  can still mean a longer wait. A quiet check on a running app ends there. A `look` by hand checks just once.
 - **If the computer goes off while your agent works,** the timer counts the interrupted start as a failure. The first retry for
   that message alone is due half an hour after the start, if the customer still waits. A new message can start the agent sooner.
 - **What it works on then can be more.** Your agent is not told which message started it. The usual words tell it to go through the
@@ -256,9 +258,10 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
   is left to you. Such words are an instruction and not a lock: your key still opens the other tickets. Your agent cannot reach a
   ticket that the person who connected the desk [cannot see](#which-key-to-take-in-freshdesk). A ticket that a teammate answers or finishes
   leaves the list. **Pause agents** on `/agents` stops all of it.
-- **What it costs.** A look that finds nobody does not start your agent. It is one request to your own HappyToHelp, 288 a day at
-  every five minutes. A look that starts your agent makes a few more. Each start uses some of your Claude or Codex plan. `--every 30` looks every half hour, so that several
-  questions share one start.
+- **What it costs.** At five-minute intervals the timer is due 288 times a day. It asks your own HappyToHelp
+  who waits. When the timer brings the app back and first finds no work to start, it asks once more after a short wait.
+  The check itself uses no agent time. Each start uses some of your Claude or Codex plan, even if a teammate would
+  have answered before the next interval. `--every 30` checks every half hour, so several questions can share a start.
 - **What your agent may do then.** What your key allows, and no more. Claude Code gets no tool that reads your files or runs commands.
   Codex runs in its read-only mode: it changes no file, but it can read them. Other connections that you allowed your agent for
   good stay open to it.
@@ -279,6 +282,26 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
 
 We tried it on a Mac with its own timer and with an invented Freshdesk, and the Linux part with a stand-in for its timer. Your own agent
 started this way we have not yet tried with a real plan, so read `status` after the first start.
+
+#### What the message counts mean
+
+**`Waiting then`** counts customer messages that had neither a public reply nor a private note at the last
+successful read. Only messages HappyToHelp learnt of in the previous 7 days count, including those that
+already prompted a start. Messages already waiting when you connected the desk are left out.
+
+**A zero under `Waiting then`** means no messages met those rules at that read. Older waits can still
+count under [Waiting for you now](#what-the-numbers-mean).
+
+**A start attempt for 2 messages** means those two messages prompted the attempt. It tells you nothing
+about how many tickets your agent worked on.
+
+**The follow-up** says how many of those same messages still counted when HappyToHelp looked again.
+The ones left are included in `Waiting then` for that same read. With **6** in all and **0 of 2** left,
+all six were other messages. A private note on each of the two would give the same zero as a public
+reply to each. You cannot tell whether anyone replied.
+
+**If a read is unavailable**, the count for that read is unknown. An earlier count, even a zero,
+cannot tell you how many wait now.
 
 #### When five starts have failed
 
@@ -790,12 +813,16 @@ its own record, and that is yours to erase there.
 
 ## What the numbers mean
 
+**Did anyone reply?** [`Waiting then` and the follow-up](#what-the-message-counts-mean) cannot tell you.
+A private note can take a message out of those counts. Only your team sees the note, so the ticket can
+still count under **Waiting for you now**.
+
 | On the page | What is counted |
 | --- | --- |
-| Waiting for you now | All known waits, including those beyond the 100 shown to your agent. The page says how far the last search reached |
+| Waiting for you now | All known waits for a public reply on your tickets, including those beyond the 100 shown to your agent. The page says how far the last search reached |
 | Open in your desk | What your desk reported to the connected account at the last successful open-ticket search |
 | Answers sent by your agent | Public answers your agent sent itself |
-| Drafts written | Private notes with a reply that your agent left |
+| Drafts written | Private notes your agent left with a suggested reply |
 | … sent as written | The next public answer had the same words |
 | … sent with changes | It had at least half of the words |
 | … not used | It was another answer, or the ticket was finished without one |

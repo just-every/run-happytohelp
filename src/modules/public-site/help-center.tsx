@@ -45,6 +45,24 @@ helpCenterRoutes.get('/api/public-site/projects/:projectId/alias',async c=>{
  return c.json({slug:row?.slug||null,suggested:suggested.length<2||reserved.has(suggested)?suggested+'-support':suggested,canManage:['owner','admin'].includes(actor.role)})
 })
 helpCenterRoutes.put('/api/public-site/projects/:projectId/alias',async c=>{const actor=await requireProject(c,c.req.param('projectId'),true);if(!['owner','admin'].includes(actor.role))return c.json({error:'Project administration required'},403);const b=await c.req.json(),slug=String(b.slug||'').toLowerCase();if(!/^[a-z0-9][a-z0-9-]{1,99}$/.test(slug)||reserved.has(slug))return c.json({error:'Invalid or reserved public slug'},422);if(await c.env.DB.prepare('SELECT id FROM projects WHERE id=? AND id<>?').bind(slug,c.req.param('projectId')).first())return c.json({error:'Slug already in use'},409);const result=await c.env.DB.prepare('INSERT INTO public_project_aliases(slug,project_id) VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET project_id=excluded.project_id WHERE public_project_aliases.project_id=excluded.project_id').bind(slug,c.req.param('projectId')).run();return result.meta.changes?c.json({slug}):c.json({error:'Slug already in use'},409)})
+// Match the language picker and let readers recognize a fallback in its own language.
+function articleDisplay(requested:string,multilingual:boolean){
+ const labels=new Map<string,string>()
+ function language(locale:string){
+  const cached=labels.get(locale)
+  if(cached)return cached
+  const name=(inLocale:string)=>new Intl.DisplayNames([inLocale],{type:'language'}).of(locale)||locale
+  const local=name(requested),native=locale===requested?local:name(locale)
+  const label=local===native?e(local):`${e(local)} / <span lang="${e(locale)}">${e(native)}</span>`
+  labels.set(locale,label)
+  return label
+ }
+ function title({title,locale}:{title:string;locale:string}){
+  if(!multilingual&&locale===requested)return e(title)
+  return `<span lang="${e(locale)}">${e(title)}</span> <small>(${language(locale)})</small>`
+ }
+ return {title,language}
+}
 export async function renderHelpCenter(c:any,key:string,base:string,tail?:string){
  const project=await resolvePublicProject(c.env,key)
  if(!project)return c.html(missingHelpCenterPage(),404)
@@ -59,6 +77,7 @@ export async function renderHelpCenter(c:any,key:string,base:string,tail?:string
  if(settings.linkColor&&project.brand)Object.assign(project.brand,{linkColor:settings.linkColor})
  const locale=await selectKnowledgeLocale(c.env,project.id,c.req.query('locale'))
  const suffix=localeQuery(locale,settings.defaultLocale)
+ const display=articleDisplay(locale,settings.locales.length>1)
  const keyword=String(c.req.query('keyword')||c.req.query('q')||'').trim().slice(0,200)
  const visitorHash=await knowledgeVisitorHash(project.id,c.req.raw,access)
  const restrictedCollections=await hasRestrictedCollections(c.env,project.id)
@@ -72,7 +91,7 @@ export async function renderHelpCenter(c:any,key:string,base:string,tail?:string
    const matches=await listAccessibleArticles(c.env,project.id,{access,locale,query:keyword})
    const rows=matches.slice((page-1)*15,page*15)
    await recordReadEvent(c,project.id,{kind:'search',locale,query:keyword,resultCount:matches.length,visitorHash,access})
-   content=`<h1>Search results</h1><p>${matches.length} results found</p>`+(matches.length===0?`<p class="help-center-notice">Try a shorter phrase or different words, or <a href="${base || '/'}${suffix}">browse all articles</a>.</p>`:'')+rows.map((a:any)=>`<h4><a href="${base}/${encodeURIComponent(a.slug)}${suffix}">${e(a.title)}</a></h4><p>${e(a.summary)}</p>`).join('')
+   content=`<h1>Search results</h1><p>${matches.length} results found</p>`+(matches.length===0?`<p class="help-center-notice">Try a shorter phrase or different words, or <a href="${base || '/'}${suffix}">browse all articles</a>.</p>`:'')+rows.map(a=>`<h4><a href="${base}/${encodeURIComponent(a.slug)}${suffix}">${display.title(a)}</a></h4><p lang="${e(a.locale)}">${e(a.summary)}</p>`).join('')
    const query=`keyword=${encodeURIComponent(keyword)}${locale===settings.defaultLocale?'':`&amp;locale=${encodeURIComponent(locale)}`}`
    content+=`<nav aria-label="Search pages">${page>1?`<a href="${base}/search?${query}&amp;page=${page-1}">Previous</a>`:''} ${matches.length>page*15?`<a href="${base}/search?${query}&amp;page=${page+1}">Next</a>`:''}</nav>`
   }
@@ -84,7 +103,8 @@ export async function renderHelpCenter(c:any,key:string,base:string,tail?:string
   const article=found.article
   const view=await recordReadEvent(c,project.id,{kind:'view',slug:article.slug,locale,visitorHash,access})
   tools=tools.replace('/requests\"',`/requests?afterReading=${encodeURIComponent(view.eventId)}&amp;locale=${encodeURIComponent(locale)}\"`)
-  content=(article.locale!==locale?`<p class="help-center-translation-note">This article is available in ${e(article.locale)} while its translation is being reviewed.</p>`:'')+`<article lang="${e(article.locale)}"><h1>${e(article.title)}</h1>`+renderToStaticMarkup(<Markdown remarkPlugins={[remarkGfm,remarkNativeFileLinks]} components={articleComponents}>{String(article.content)}</Markdown>)+'</article>'
+  const note=article.locale!==locale?`<p class="help-center-translation-note"><span lang="en">This article is available in ${e(article.locale)}</span> (${display.language(article.locale)}).</p>`:''
+  content=note+`<article lang="${e(article.locale)}"><h1>${e(article.title)}</h1>`+renderToStaticMarkup(<Markdown remarkPlugins={[remarkGfm,remarkNativeFileLinks]} components={articleComponents}>{String(article.content)}</Markdown>)+'</article>'
   content=helpTemplate(settings.templates.article,content,article.title,article.summary)
   if((await listForms(c.env,project.id,article.locale)).length){
    const read=await createReadReceipt(c,project.id,article.id,article.locale,new URL(c.req.url).hostname,access)
@@ -93,7 +113,7 @@ export async function renderHelpCenter(c:any,key:string,base:string,tail?:string
   content+=helpfulContent(project.id,article.slug,article.locale,`${base}/${encodeURIComponent(article.slug)}${suffix}`,c.req.query('feedback')==='1')
  }else{
   const [categories,articles]=await Promise.all([listAccessibleCategories(c.env,project.id,access,locale),listAccessibleArticles(c.env,project.id,{access,locale})])
-  content=categoryTree(categories,articles,base,suffix,settings.templates)||'<h1>How can we help?</h1><p class="help-center-notice">There are no published articles yet. Please contact the support team through the website chat.</p>'
+  content=categoryTree(categories,articles,base,display.title,suffix,settings.templates)||'<h1>How can we help?</h1><p class="help-center-notice">There are no published articles yet. Please contact the support team through the website chat.</p>'
   content=helpTemplate(settings.templates.home,content,project.name)+project.contactHtml
  }
  return c.html(await renderPublicKnowledgeHtml(c.env,project.id,c.req.raw,shell(project,base,content,{noindex,keyword,greeting:!tail,locale,defaultLocale:settings.defaultLocale,tools})))

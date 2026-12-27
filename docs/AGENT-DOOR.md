@@ -783,7 +783,7 @@ reason, the words, his `answer` and what to do `next`:
 | `yes_not_sent` | He said yes, but the customer did not get the words. `next` says which of two it is. **The words could no longer be sent,** for example because the ticket was closed or somebody else would now receive them: do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. **Every mail with the reply failed:** the reply is in the ticket, `email_status` says why its mail did not leave, and nothing is sent again by itself. His yes is used, so do not send it again. Check whether the customer can read the reply on the ticket. Take it up with the owner only if they still need it, and leave what happens next to him. |
 | `yes_unknown` | He said yes, and not every copy is known to be accepted. Never send it again, also not with a new key: somebody may have it. `next` says which it is. **Only some copies were accepted** (`mail.state` is `partial`), or **the outcome is not known** (`unknown`): the reply is in the ticket, but that does not show who was sent it. Ask him to check each copy at the mail provider. **A copy is still on its way** (`pending`): look again later. **HappyToHelp was [interrupted](#when-a-yes-is-interrupted):** read the ticket. If the reply is there, its `email_status` says how the mail stands. If the reply is not there, ask him. |
 | `no` | Do not send it and do not ask the same again. Answer the customer without it. `owner_note` holds his reason, when he gave one. Keep to it, also for other customers it plainly fits. It is for you: never quote or mention it to a customer. |
-| `no_answer` | He did not answer, and the request ran out or a yes can no longer send its words, for example because the ticket was closed or somebody else would now receive them. It has left his Today. Read the ticket and ask again with a reply that fits it, if it still matters. |
+| `no_answer` | He did not answer, and the request ran out or a yes can no longer send its words, for example because the ticket was closed or somebody else would now receive them. It has left his Today. Read the ticket and ask again with a reply that fits it, if it still matters. If the same words are in the ticket already and only some copies were accepted, do not ask again: somebody may have them. |
 | `withdrawn` | You took it back before he answered. Nothing was sent. You may ask again with a reply that fits the ticket. |
 
 **What became of the mail.** When his yes was carried out, `mail` stands beside `answer`:
@@ -1633,6 +1633,7 @@ Call again with the same `idempotency_key` to see where one stands:
 | A reply or first message with a receipt | The call ran. Do not send it again. Check the latest `email_status` in `happytohelp.conversations.read` or, for first messages, `happytohelp.operations.read`. |
 | `approval_rejected` | The owner said no to this. Do not send it. |
 | `revision_conflict` | The ticket has moved on, so these words can no longer be sent. Read it again. |
+| `reply_unconfirmed` | These words are in the ticket already, and somebody may have them. Do not send them again and do not ask again. Up to 0.4.143 a call with a new key and an old revision got `revision_conflict` here after a partly accepted reply. |
 | `policy_blocked`, `review_required`, `approver_changed` or `policy_limited` | The policy changed while this waited, and a yes would no longer send it. Do not send it. Call again with a new key only if the task still needs it: the policy in force decides what happens. |
 
 A customer never gets both. A waiting reply is bound to the ticket as it was read, so
@@ -1684,11 +1685,16 @@ no fact as told: if it names `tells` that are still untold, `already_sent` says 
 reply whose every email failed or bounced is not a repeat and can be sent again. If the owner
 had approved it through `ask_owner`, do what `ticket.asked_owner` says instead. When only some
 copies failed or bounced, somebody may already have it. The same words to the same people are
-then refused with `reply_unconfirmed`, sent at once or with `send_at`, and also when a second
-request with them was already waiting for a yes. Ask the owner to check each copy with the mail
-provider. HappyToHelp does not refuse them once the people on the ticket or their addresses have
-changed, so do not change those to send it again. A reply with the same files, by name and
+then refused with `reply_unconfirmed` and `uncertain: true`, sent at once or with `send_at`, and also
+when a second request with them was already waiting for a yes. A reply with the same files, by name and
 content, is a repeat too.
+
+**After `reply_unconfirmed`, stop.** Do not try again, do not ask the owner for another yes to it, and do not
+change the people on the ticket. Ask the owner to compare, for each person, the delivery record in HappyToHelp
+with the mail provider. HappyToHelp looks only for the same words to the same people. If somebody is added or
+removed, an address or the text is changed, or a file is added, left out or changed, it can count as a new
+reply. That goes to everybody then on the ticket, also to somebody who has the first one. No call sends only
+the copy that is missing. When a customer has written since, the same words are a new answer and are sent.
 
 When the mail provider did not confirm the first email, nobody knows whether the
 customer has it. The same words are then refused with `reply_unconfirmed` and

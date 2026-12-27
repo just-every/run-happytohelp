@@ -20,7 +20,25 @@ import { tooltip } from '../../../modules/tooltip/tooltip';
 // then a quiet line for what is not the everyday default (ConversationItemMeta; a second only when its parts need it).
 export const conversationNameId = id => `conversation-${ id }-name`;
 
-function ConversationItem({ conversation, rowSearch }) {
+// Keep the server's match visible even when a long subject fills the whole preview line.
+function SearchMatch({ message, latest, query }) {
+    const text = message.content;
+    const phrase = String(query).trim().replace(/^"(.+)"$/, '$1');
+    const at = phrase ? text.toLowerCase().indexOf(phrase.toLowerCase()) : -1;
+    // Preserve the opening words that distinguish similar notes, even for a distant hit.
+    const start = text.length > 160 && at > 96 ? at - 48 : 0;
+    const end = at < 0 ? 160 : Math.max(160, at + phrase.length + 48);
+    const earlier = message.id && latest?.id && message.id !== latest.id;
+    return <div className="ticket-search-match">
+        <strong>{earlier ? 'Earlier match' : 'Match'}</strong>{' · '}
+        {start > 0 && <>{text.slice(0, 40)}…</>}
+        {at < 0 ? text.slice(start, end) : <>{text.slice(start, at)}<mark>{text.slice(at, at + phrase.length)}</mark>{text.slice(at + phrase.length, end)}</>}
+        {end < text.length && '…'}
+        {earlier && latest.content && <div className="text-truncate"><strong>Latest</strong> · {latest.content}</div>}
+    </div>;
+}
+
+function ConversationItem({ conversation, rowSearch, ticketNumber, sharedNumber }) {
     const {
         setIsMainVisible,
         resolveConversation,
@@ -63,10 +81,11 @@ function ConversationItem({ conversation, rowSearch }) {
     const isFinal = conversation.status_category === 'closed';
     const resolutionError = resolutionErrors?.[conversation.id];
     const actionLabel = isResolved ? 'Reopen conversation' : 'Close conversation';
-    // The row's Close and its Select tickets checkbox (ConversationsList) are described by the contact's name.
+    // The row and its checkbox share the number, including when there is no display name.
     const nameId = conversationNameId(conversation.id);
     const subject = !isDemo && conversation.subject;
     const message = conversation.matched_message || conversation.last_message;
+    const match = Boolean(ticketNumber && search.q != null && conversation.matched_message?.content);
 
     // The action is a sibling of the row link (a button inside an anchor is invalid). It shows on hover and keyboard
     // focus, in the time's place.
@@ -83,7 +102,10 @@ function ConversationItem({ conversation, rowSearch }) {
                         </div>
                         <div className="col overflow-hidden">
                             <div className="conversation-item-heading">
-                                <h4 id={ nameId }>{ conversation.contact ? conversation.contact.display_name : '' }</h4>
+                                <h4 id={ nameId }>
+                                    { ticketNumber && <>{ticketNumber}{sharedNumber && <span className="visually-hidden"> (shared number)</span>} </> }
+                                    { conversation.contact ? conversation.contact.display_name : '' }
+                                </h4>
                                 { lastMessageDate && <span className="conversation-item-time">
                                     <Moment format={ lastMessageIsToday ? "LT" : "D MMM" } date={ lastMessageDate } />
                                 </span> }
@@ -97,8 +119,8 @@ function ConversationItem({ conversation, rowSearch }) {
                             </div>
                             <div className="conversation-item-preview">
                                 { (subject || conversation.last_message) && <div className="conversation-item-text">
-                                    { subject && <span className="conversation-item-subject" aria-hidden={ subject === message?.content }>{ subject }</span> }
-                                    { conversation.last_message && <span className="conversation-item-message">
+                                    { subject && <span className="conversation-item-subject" id={ticketNumber ? `${nameId}-subject` : undefined} aria-hidden={ !match && subject === message?.content }>{ subject }</span> }
+                                    { !match && conversation.last_message && <span className="conversation-item-message">
                                         { !conversation.matched_message && conversation.last_message.agent && <span className="conversation-item-author">{ conversation.last_message.agent.name }: </span> }
                                         { message.content }
                                     </span> }
@@ -110,7 +132,9 @@ function ConversationItem({ conversation, rowSearch }) {
                                     { conversation.unread_contact_messages_count > 99 ? '99+' : conversation.unread_contact_messages_count }
                                 </span> }
                             </div>
-                            <ConversationItemMeta conversation={ conversation } workspace={ workspace } ticket={ !isDemo } leadingTagId={ search.tag == null ? undefined : String(search.tag) } />
+                            { match && <SearchMatch message={message} latest={conversation.last_message} query={search.q}/> }
+                            { sharedNumber && <div className="ticket-number-note">Same number on multiple tickets. Compare details.</div> }
+                            <ConversationItemMeta conversation={ conversation } workspace={ workspace } ticket={ !isDemo } showDefaults={Boolean(ticketNumber)} leadingTagId={ search.tag == null ? undefined : String(search.tag) } />
                         </div>
                     </div>
                 </div>
@@ -127,6 +151,8 @@ function ConversationItem({ conversation, rowSearch }) {
 ConversationItem.propTypes = {
     conversation: PropTypes.object,
     rowSearch: PropTypes.object,
+    ticketNumber: PropTypes.string,
+    sharedNumber: PropTypes.bool,
 };
 
 export default ConversationItem;

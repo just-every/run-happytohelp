@@ -6,12 +6,12 @@ import { nativeRequest } from '../../../native/transport';
 import useLiveInboxLocation from '../../hooks/useLiveInboxLocation';
 import { ChatContext } from '../../contexts/ChatContext';
 import TicketViewRules from './TicketViewRules';
+import { readRules } from './view-description';
 import { json, queueFields, ticketPath } from './ticket-model';
 import './tickets.css';
 import DialogHeader from '../DialogHeader';
 
 const empty = { name: '', visibility: 'personal', filters: [], sort: [] };
-const readRules = value => { try { const result = typeof value === 'string' ? JSON.parse(value) : value; return Array.isArray(result) ? result : []; } catch { return []; } };
 
 /** A shared view needs the workspace's settings authority; a personal one belongs to its owner. */
 export const canEditView = (view, permissions, currentAgentId) => view.visibility === 'shared' ? Boolean(permissions?.settings) : view.owner_id === currentAgentId;

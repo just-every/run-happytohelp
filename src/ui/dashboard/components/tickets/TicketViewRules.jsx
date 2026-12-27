@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 import TicketFilterValue from './TicketFilterValue';
 import { tooltip } from '../../../../modules/tooltip/tooltip';
-const operatorLabels = { eq: 'Equals', ne: 'Does not equal', in: 'Is any of', not_in: 'Is none of', is_empty: 'Is empty', is_not_empty: 'Is not empty', gt: 'Greater than', gte: 'At least', lt: 'Less than', lte: 'At most', contains: 'Contains' };
+import { operatorLabels } from './view-description';
 
 export default function TicketViewRules({ fields, filters, sort, onChange, projectId, contacts = [] }) {
     // A rule's × is described by its rule ("Filter 1"), which its fields are named after.

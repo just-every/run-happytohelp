@@ -5,6 +5,7 @@ import useLiveInboxLocation from '../dashboard/hooks/useLiveInboxLocation';
 import formatCompactCount from '../dashboard/utils/formatCompactCount';
 import { INBOX_VIEWS, inboxPlace } from '../dashboard/components/inboxViewDefinitions';
 import { ticketPath } from '../dashboard/components/tickets/ticket-model';
+import { viewQualifier } from '../dashboard/components/tickets/view-description';
 import { useMobileNavigation } from './MobileNavigation';
 import { inboxSource, useInboxNavigation, useInboxNavigationActions } from './inbox-navigation-state';
 import { nativeRequest } from './transport';
@@ -72,6 +73,10 @@ export default function InboxNavigation({ id, settings, inboxActive, open }) {
     </li>;
     const savedSearch = view => ({ ...keep, view: undefined, assigned_to: undefined, filters: undefined, sort: undefined, snoozed, saved_view: view.id });
     const views = queue && savedViews ? savedViews : [];
+    const savedLabel = view => {
+        const qualifier = viewQualifier(view, views);
+        return <span className="text-break">{view.name}{qualifier && <small className="d-block">{qualifier}</small>}</span>;
+    };
     const listed = railSavedViews(views, place?.kind === 'saved' ? place.id : null);
     const showSnoozed = queue && (counts.snoozed > 0 || place?.kind === 'snoozed');
     const showSuspended = queue && settings.project?.access?.permissions?.includes('conversations.manage') && counts.suspended > 0;
@@ -88,7 +93,7 @@ export default function InboxNavigation({ id, settings, inboxActive, open }) {
         { views.length > 0 && <>
             <p className="nav-inbox-caption" id={ `${ id }-saved` }>Saved views</p>
             <ul aria-labelledby={ `${ id }-saved` }>
-                { listed.map(view => row(view.id, { label: view.name, current: place?.kind === 'saved' && place.id === view.id, search: savedSearch(view) })) }
+                { listed.map(view => row(view.id, { label: savedLabel(view), current: place?.kind === 'saved' && place.id === view.id, search: savedSearch(view) })) }
                 { listed.length < views.length && <li><button type="button" className="nav-link" onClick={ () => setAllViews(true) }>All views…</button></li> }
             </ul>
         </> }
@@ -112,7 +117,7 @@ export default function InboxNavigation({ id, settings, inboxActive, open }) {
                         <h3 id={ `${ id }-all-${ visibility }` }>{ title }</h3>
                         <ul>{ group.map(view => <li key={ view.id }>{ view.unavailable
                             ? <span className="inbox-all-views-unavailable">{ view.name } (restricted or unavailable field)</span>
-                            : <Link to={ to } search={ savedSearch(view) } activeOptions={ exact } aria-current={ place?.kind === 'saved' && place.id === view.id ? 'page' : undefined } onClick={ () => { setAllViews(false); choose(); } }>{ view.name }</Link> }</li>) }</ul>
+                            : <Link to={ to } search={ savedSearch(view) } activeOptions={ exact } aria-current={ place?.kind === 'saved' && place.id === view.id ? 'page' : undefined } onClick={ () => { setAllViews(false); choose(); } }>{ savedLabel(view) }</Link> }</li>) }</ul>
                     </section>;
                 }) }
             </Modal.Body>

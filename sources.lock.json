@@ -1861,7 +1861,7 @@
       "executable": false
     },
     "docs/tickets.md": {
-      "sha256": "07c0acb7c1f929ab60dea748a8c0a1b18a16031f599efeb994abbb423bdb6f11",
+      "sha256": "11655e9aabc3ec6df65343cd5df5f487944766aff00a0a3a60662948c6a3f2b9",
       "executable": false
     },
     "docs/triage.md": {
@@ -13945,11 +13945,11 @@
       "executable": false
     },
     "src/ui/dashboard/components/ConversationItem.jsx": {
-      "sha256": "5e0ed28ac78f09c6455c705bc6b49d8e9f55b7039d727d37420bdf10d7d2bbaa",
+      "sha256": "d7b7a25497c4285f6b926b7cf4bb45e06091ea80057f19c92f72d7a5c1798ccd",
       "executable": false
     },
     "src/ui/dashboard/components/ConversationItemMeta.jsx": {
-      "sha256": "01ccf17fd305094734b90777e92407aab607c94af9dd73ded5d58d90db77debd",
+      "sha256": "1b6401789f5c1a121f939079310b33b07917f7518880e08762375f5bedad7439",
       "executable": false
     },
     "src/ui/dashboard/components/conversationListPagination.jsx": {
@@ -13965,7 +13965,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/ConversationsList.jsx": {
-      "sha256": "f233c3afcfb1c71c37a485d8cea13b37e1f9ca1209450c676a3708ec68cc0866",
+      "sha256": "ab693a858992e8bd3388c54299995d02a24f22fa71730eabb638a85ef6e8e156",
       "executable": false
     },
     "src/ui/dashboard/components/ConversationSuggestionCard.jsx": {
@@ -14113,11 +14113,11 @@
       "executable": false
     },
     "src/ui/dashboard/components/InboxFilters.jsx": {
-      "sha256": "3961cbc57890be2878e381643ea5ddcf6ded0de6136879db050eb43a1938d2c5",
+      "sha256": "f4b0e3b928f135b10904d8b7ed08dbcf7aaba878aa30bd1eba4160b413478b97",
       "executable": false
     },
     "src/ui/dashboard/components/InboxListHeader.jsx": {
-      "sha256": "5527688f8f47fec49dbfa504ec1efc90234647e01d28fcf026f4eb730bed64c8",
+      "sha256": "1a9b31430129b4fa08f91425b6243e82b03ac7748544c4be93a7020ce4297f4a",
       "executable": false
     },
     "src/ui/dashboard/components/InboxSearch.jsx": {
@@ -14280,6 +14280,10 @@
       "sha256": "2655ca7c5f6bbaa1e45458b290dfa3748e687b6872416c1600db2ce5bb67b436",
       "executable": false
     },
+    "src/ui/dashboard/components/tickets/queue-selection.js": {
+      "sha256": "f0ee4fd7aef02edfce324a87b81c76713473b4c8bdc90c7ff0410ebca1bd5b44",
+      "executable": false
+    },
     "src/ui/dashboard/components/tickets/status-copy.js": {
       "sha256": "03a0923e5857329cdf3617613225f29b2c797a8f217d9cc3a5f94b6b1152525d",
       "executable": false
@@ -14289,7 +14293,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/tickets/TicketBulkActions.jsx": {
-      "sha256": "58f642a4a488761cdec961a3cbdb950900ca482a871800659c4840134db85710",
+      "sha256": "32a3c531966213796dba436795097ea942e3b30733152eab03723735e1c58c42",
       "executable": false
     },
     "src/ui/dashboard/components/tickets/TicketEditor.jsx": {
@@ -14316,20 +14320,28 @@
       "sha256": "6c0341ea9154f073a2c99f977844d5ce4c1796e2f2c221f5b5ac8f98c3ba305e",
       "executable": false
     },
+    "src/ui/dashboard/components/tickets/TicketPreview.jsx": {
+      "sha256": "d56d6917d180b8070f857d105c4ddb622eec97e7b4f681379d6538e32d9e4b19",
+      "executable": false
+    },
     "src/ui/dashboard/components/tickets/tickets.css": {
-      "sha256": "ddeb67073e062bb8e633d6a182453cd912a5216fa24aeb6b36a74ba9f6dca67d",
+      "sha256": "b9c25f35e438ed49b3b5cd12005f0004791c3b5380cb6c3ef17f429be9fa3f37",
       "executable": false
     },
     "src/ui/dashboard/components/tickets/TicketViewRules.jsx": {
-      "sha256": "0ede4be8d2a78d6eedd8276d658c1d2fae396b2368b0ebd7442008860d51ffde",
+      "sha256": "231159a3eeacf4e70303eedeb85bce7103839e7306f7d8a3d1cca3311fd09f37",
       "executable": false
     },
     "src/ui/dashboard/components/tickets/TicketViews.jsx": {
-      "sha256": "0a2b55083a0d1a7a7c93f1f781d3fe079cc5ec0f66b6923db8f6950a5792cec8",
+      "sha256": "1919a4d1c8bcd30420dc5f438f259a6b5d7a535ae29705234920b891cb2595af",
       "executable": false
     },
     "src/ui/dashboard/components/tickets/useHandleTimer.js": {
       "sha256": "105ff6b77f37bac2299ebe259f28d5a88b402da1fb98adbe1e247183478ee8df",
+      "executable": false
+    },
+    "src/ui/dashboard/components/tickets/view-description.js": {
+      "sha256": "2779ccf8f5b145f88bc64d4e1e2e2b54e37e31d8f7494e9806d8781f5ecbe20f",
       "executable": false
     },
     "src/ui/dashboard/components/transcriptActorPalette.jsx": {
@@ -15481,7 +15493,7 @@
       "executable": false
     },
     "src/ui/native/InboxNavigation.jsx": {
-      "sha256": "2ab9f9ccaeeae68e9d1d559b61d7f5c4b9889f063e9ca0464ef37e9667eca455",
+      "sha256": "19e6f17b7eb9ec5f2ffc5b92e819323457851198d3a7c55033ceab88b26ce937",
       "executable": false
     },
     "src/ui/native/InboxPage.jsx": {

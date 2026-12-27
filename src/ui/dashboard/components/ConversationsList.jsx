@@ -1,5 +1,7 @@
 import React, { useCallback, useContext, useMemo, useEffect, useState } from 'react';
 import TicketBulkActions from './tickets/TicketBulkActions';
+import { selectedTicket, selectionInputId, selectionLimit, useQueueReview } from './tickets/queue-selection';
+import { ticketReference } from '../../../modules/tickets/reference';
 import CreateEmailTicket from './CreateEmailTicket';
 import ConversationItem, { conversationNameId } from "./ConversationItem";
 import useInfiniteScroll from 'react-infinite-scroll-hook';
@@ -73,6 +75,17 @@ function ConversationsList({ isFirstRun = false, startHere = false, hideBehindCo
         hasNextPage: hasNextPage && !isBusy && !refreshError && !loadMoreError && conversations.length > 0,
         onLoadMore: loadMore,
     });
+    const showTickets = ticketQueue && Boolean(selecting || searchParams.saved_view || searchParams.filters || searchQuery.trim());
+    const searchArea = place.kind === 'saved' ? 'this saved view'
+        : ticketQueue && searchParams.filters ? 'the filtered list'
+        : filter.search_scope === 'view' ? inboxViewPhrase(selectedView) : 'all history';
+    const review = useQueueReview(showTickets, conversations, selected);
+    const toggleTicket = (conversation, checked) => setSelected(current => {
+        const next = { ...current };
+        if (checked) next[conversation.id] = selectedTicket(conversation);
+        else delete next[conversation.id];
+        return next;
+    });
     const { ref: scrollEdgeRef, isScrolled } = useScrollEdge();
     const setListRefs = useCallback(element => {
         rootRef(element);
@@ -101,6 +114,8 @@ function ConversationsList({ isFirstRun = false, startHere = false, hideBehindCo
                 place={ place }
                 counts={ inboxViewCounts }
                 savedViews={ savedViews }
+                loadedCount={ conversations.length }
+                hasNextPage={ hasNextPage }
                 query={ searchQuery.trim() }
                 assignment={ filter.assigned_to }
                 selecting={ selecting }
@@ -109,13 +124,29 @@ function ConversationsList({ isFirstRun = false, startHere = false, hideBehindCo
                 onSearch={ handleSearch }
                 onChange={ patch => navigate({ search: { ...liveSearch, ...patch } }) } />
             {creatingTicket && <CreateEmailTicket projectId={projectId} onHide={()=>setCreatingTicket(false)} onCreated={conversation=>{refreshInboxData();if(conversation?.id)navigate({to:`/projects/${conversation.project_id||projectId}/conversations/${conversation.id}`});}}/>}
-            {ticketQueue && selecting && <TicketBulkActions key={projectId} projectId={projectId} loaded={conversations} selected={selected} onSelect={setSelected} onDone={() => { setSelecting(false); setSelected({}); }} onApplied={refreshInboxData}/>}
+            {ticketQueue && selecting && <TicketBulkActions key={projectId} projectId={projectId} loaded={conversations} selected={selected} review={review}
+                refreshing={isRefreshing || isInitialLoading} refreshFailed={Boolean(refreshError || isBusy)} onRefresh={retryRefresh}
+                onSelect={setSelected} onDone={() => { setSelecting(false); setSelected({}); }} onApplied={refreshInboxData}/>}
             <div className="conversation-list-items" ref={ setListRefs }>
-                { conversations.map(conversation => selecting && ticketQueue ? <div className="ticket-bulk-row" key={conversation.id}><input className="form-check-input" type="checkbox" {...tooltip('Select ticket', {describedBy: conversationNameId(conversation.id)})} checked={Boolean(selected[conversation.id])} disabled={!selected[conversation.id] && Object.keys(selected).length >= 100} onChange={event => { const checked = event.target.checked; setSelected(current => { const next = { ...current }; if (checked) next[conversation.id] = { id: conversation.id, subject: conversation.subject, ticket_version: conversation.ticket_version }; else delete next[conversation.id]; return next; }); }}/><ConversationItem conversation={conversation} rowSearch={rowSearch}/></div> : <ConversationItem key={conversation.id} conversation={conversation} rowSearch={rowSearch}/>) }
+                { conversations.map(conversation => {
+                    const { id } = conversation;
+                    const number = showTickets ? ticketReference(id) : undefined;
+                    const row = <ConversationItem key={id} conversation={conversation} rowSearch={rowSearch}
+                        ticketNumber={number} sharedNumber={review?.duplicates.has(number)}/>;
+                    if (!selecting || !ticketQueue) return row;
+                    const name = conversationNameId(id);
+                    const describedBy = conversation.subject ? `${name} ${name}-subject` : name;
+                    return <div className="ticket-bulk-row" key={id}>
+                        <input id={selectionInputId(id)} className="form-check-input" type="checkbox" {...tooltip('Select ticket', {describedBy})}
+                            checked={Boolean(selected[id])} disabled={!selected[id] && review.choices.length >= selectionLimit}
+                            onChange={event => toggleTicket(conversation, event.target.checked)}/>
+                        {row}
+                    </div>;
+                }) }
                 { isInitialLoading && !isBusy && conversations.length === 0 && <p className="text-center" role="status">Loading conversations...</p> }
                 { !isInitialLoading && !isBusy && !refreshError && !hasNextPage && conversations.length === 0 && (
                     searchQuery.trim()
-                        ? <p className="conversation-empty-state" role="status">No results for “{ searchQuery.trim() }” in { filter.search_scope === 'view' ? inboxViewPhrase(selectedView) : 'all history' }. Search matches message phrases, customer names and email addresses.</p>
+                        ? <p className="conversation-empty-state" role="status">No results for “{ searchQuery.trim() }” in {searchArea}. Search matches message phrases, customer names and email addresses.</p>
                         : <>
                             { startHere
                                 ? <InboxStart name={ currentAgent.name }/>

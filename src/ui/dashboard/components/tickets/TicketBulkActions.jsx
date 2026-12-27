@@ -1,25 +1,38 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChatContext } from '../../contexts/ChatContext';
 import { nativeRequest } from '../../../native/transport';
 import ProblemBulkLink from './ProblemBulkLink';
 import BulkMacros from '../macros/BulkMacros';
 import { json, label, priorities, ticketPath } from './ticket-model';
+import { selectedTicket, selectionInputId, selectionLimit } from './queue-selection';
+import TicketPreview from './TicketPreview';
 import './tickets.css';
 
-function BulkChanges({ projectId, selected, onClear, onApplied }) {
+function BulkChanges({ projectId, selection, review, onClear, onApplied, onRemove, onRefresh, refreshing, refreshFailed }) {
     const { agentsFor } = useContext(ChatContext);
+    const selected = Object.values(selection);
     const [settings, setSettings] = useState(null), [tags, setTags] = useState([]), [changes, setChanges] = useState({});
-    const [preview, setPreview] = useState(null), [applied, setApplied] = useState(false), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-    const base = ticketPath(projectId), selectionKey = JSON.stringify(selected);
+    const [response, setResponse] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+    const base = ticketPath(projectId);
+    // Each choice or form edit produces a new object. A late response belongs to those exact inputs,
+    // even if the reader changed them back while the request was in flight.
+    const current = response && response.selection === selection && response.changes === changes;
+    const preview = current ? response.data : null;
+    const applied = current && response.applied;
     useEffect(() => { let active = true; Promise.all([nativeRequest(`${base}/ticket-settings`), nativeRequest(`${base}/tags`)]).then(([definitions, availableTags]) => { if (active) { setSettings(definitions.data); setTags(availableTags.data); } }).catch(failure => { if (active) setError(failure.message); }); return () => { active = false; }; }, [base]);
-    useEffect(() => { setPreview(null); setApplied(false); }, [selectionKey]);
-    const change = (key, value) => { setChanges(current => { const next = { ...current }; if (value === undefined) delete next[key]; else next[key] = value; return next; }); setPreview(null); setApplied(false); };
+    const change = (key, value) => { setChanges(current => { const next = { ...current }; if (value === undefined) delete next[key]; else next[key] = value; return next; }); setResponse(null); };
     const run = async apply => {
         setBusy(true); setError('');
+        if (!apply) setResponse(null);
         try {
             const result = await nativeRequest(`${base}/tickets/bulk/${apply ? 'apply' : 'preview'}`, json('POST', { tickets: selected.map(item => ({ id: item.id, expected_version: item.ticket_version })), changes }));
-            setPreview(result.data); setApplied(apply); if (apply) onApplied();
-        } catch (failure) { setError(failure.message); } finally { setBusy(false); }
+            const unselected = !apply && new Set(review.leftOut.map(ticket => ticket.id));
+            setResponse({ data: result.data, selection, changes, applied: apply, unselected });
+            if (apply) onApplied();
+        } catch (failure) {
+            if (apply) setError(failure.message);
+            else setResponse({ error: failure.message, selection, changes });
+        } finally { setBusy(false); }
     };
     const select = (key, title, options) => <div className="w-100" key={key}><label className="form-label" htmlFor={`ticket-bulk-${key}`}>{title}</label><select id={`ticket-bulk-${key}`} className="form-select" value={changes[key] === null ? '__none' : changes[key] || ''} onChange={event => change(key, event.target.value === '__none' ? null : event.target.value || undefined)}><option value="">No change</option>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>;
     const describe = (key, value) => {
@@ -28,6 +41,16 @@ function BulkChanges({ projectId, selected, onClear, onApplied }) {
         if (Array.isArray(value)) return value.map(id => tags.find(tag => tag.id === id)?.name || id).join(', ');
         return label(value);
     };
+    const renderChanges = (result, ticket) => <>
+        {result.changes && <div>{Object.entries(result.changes)
+            .filter(([key, value]) => !key.startsWith('expected_') && (!Array.isArray(value) || value.length))
+            .map(([key, value]) => {
+                const previous = key === 'priority' ? label(ticket?.priority) : key === 'status_id' ? ticket?.state : '';
+                const next = describe(key, value);
+                return <div key={key}>{label(key === 'agent_id' ? 'Assignee' : key === 'status_id' ? 'Status' : key)}: {previous && previous !== next && `${previous} → `}{next}</div>;
+            })}</div>}
+        {result.reason || result.error ? ` — ${result.reason || (typeof result.error === 'string' ? result.error : result.error.message)}` : ''}
+    </>;
     return <div className="ticket-queue-tools" role="region" aria-label="Bulk ticket changes">
         <details open><summary>Bulk changes</summary>
             {error && <p role="alert" className="text-danger">{error}</p>}
@@ -36,26 +59,58 @@ function BulkChanges({ projectId, selected, onClear, onApplied }) {
                 {select('priority', 'Priority', priorities.map(value => ({ value, label: label(value) })))}
                 {select('status_id', 'Status', settings.statuses.filter(status => status.active).map(status => ({ value: status.id, label: status.name })))}
                 {['add_tags', 'remove_tags'].map(key => <div className="w-100" key={key}><label className="form-label" htmlFor={`ticket-bulk-${key}`}>{label(key)}</label><select id={`ticket-bulk-${key}`} className="form-select" multiple value={changes[key] || []} onChange={event => change(key, [...event.target.selectedOptions].map(option => option.value))}>{tags.map(tag => <option key={tag.id} value={tag.id}>{tag.name}</option>)}</select></div>)}
-                <div className="ticket-queue-actions"><button className="btn btn-sm btn-white" type="button" disabled={busy || !Object.keys(changes).length} onClick={() => run(false)}>{busy ? 'Working…' : 'Preview changes'}</button><button className="btn btn-sm btn-link" type="button" disabled={busy} onClick={onClear}>Clear selection</button></div>
-                {preview && <><p className="mt-2" role="status">{applied ? 'Bulk update results' : 'Preview — no changes applied'}</p><ul className="ticket-result-list">{preview.results.map(result => <li key={result.id}><strong>{selected.find(ticket => ticket.id === result.id)?.subject || result.id}</strong>: {label(result.status)}{result.changes && <div>{Object.entries(result.changes).filter(([key,value]) => !key.startsWith('expected_') && (!Array.isArray(value) || value.length)).map(([key, value]) => <div key={key}>{label(key === 'agent_id' ? 'Assignee' : key === 'status_id' ? 'Status' : key)}: {describe(key,value)}</div>)}</div>}{result.reason || result.error ? ` — ${result.reason || (typeof result.error === 'string' ? result.error : result.error.message)}` : ''}</li>)}</ul>{!applied && <button className="btn btn-sm btn-primary" type="button" disabled={busy || !preview.results.some(result => result.status === 'ready')} onClick={() => run(true)}>Apply to eligible tickets</button>}</>}
+                <div className="ticket-queue-actions"><button className="btn btn-sm btn-white" type="button" disabled={busy || refreshFailed || refreshing || review.outdated.length > 0 || !Object.keys(changes).length} onClick={() => run(false)}>{busy ? 'Working…' : 'Preview changes'}</button><button className="btn btn-sm btn-link" type="button" disabled={busy} onClick={onClear}>Clear selection</button></div>
+                {response && !current && !response.applied && <p role="status">Your choices changed. Preview again to check this selection.</p>}
+                {applied ? <>
+                    <p className="mt-2" role="status">Bulk update results</p>
+                    <ul className="ticket-result-list">{preview.results.map(result => <li key={result.id}>
+                        <strong>{selected.find(ticket => ticket.id === result.id)?.subject || result.id}</strong>: {label(result.status)}{renderChanges(result)}
+                    </li>)}</ul>
+                </> : <TicketPreview review={review} response={current ? response : null} refreshing={refreshing} refreshFailed={refreshFailed}
+                    onRefresh={onRefresh} onRemove={onRemove} renderChanges={renderChanges}>
+                    <button className="btn btn-sm btn-primary" type="button" disabled={busy} onClick={() => run(true)}>Apply to eligible tickets</button>
+                </TicketPreview>}
             </>}
         </details>
     </div>;
 }
 
-/** The bulk bar, shown only while selecting: how many are selected, "Select loaded tickets" and Done, then the bulk
- *  changes, problem link and macros for the selection. `selected` maps ticket ids to {id, subject, ticket_version}. */
-export default function TicketBulkActions({ projectId, loaded, selected, onSelect, onDone, onApplied }) {
-    const tickets = Object.values(selected);
-    const selectLoaded = () => onSelect(Object.fromEntries(loaded.slice(0, 100).map(item => [item.id, { id: item.id, subject: item.subject, ticket_version: item.ticket_version }])));
+export default function TicketBulkActions({ projectId, loaded, selected, review, refreshing, refreshFailed, onRefresh, onSelect, onDone, onApplied }) {
+    const count = useRef(null);
+    const removed = useRef(null);
+    // The remove button disappears. Return to that ticket's now unchecked row, or to
+    // the count if it left the list. Never focus a namesake in its place.
+    useLayoutEffect(() => {
+        if (!removed.current) return;
+        const input = document.getElementById(selectionInputId(removed.current));
+        removed.current = null;
+        count.current?.scrollIntoView({ block: 'nearest' });
+        (input ?? count.current)?.focus();
+    }, [selected]);
+    const tickets = Object.values(selected).map(({id, subject, ticket_version}) => ({id, subject, ticket_version}));
+    const limited = loaded.length > selectionLimit;
+    const selectLoaded = () => onSelect(Object.fromEntries(loaded.slice(0, selectionLimit).map(item => [item.id, selectedTicket(item)])));
+    const remove = id => {
+        removed.current = id;
+        const next = { ...selected };
+        delete next[id];
+        onSelect(next);
+    };
     return <div className="ticket-bulk-bar">
         <div className="ticket-bulk-bar-head">
-            <span className="ticket-bulk-count" role="status">{tickets.length} selected</span>
-            <button type="button" className="btn btn-sm btn-white" onClick={selectLoaded}>Select loaded tickets</button>
+            <span className="ticket-bulk-count" role="status" ref={count} tabIndex={-1}>
+                {tickets.length} selected{review.outside > 0 && ` (${review.outside} outside this list)`} · {review.leftOut.length} unselected here
+                {review.outdated.length > 0 && ` · ${review.outdated.length} to review`}
+            </span>
+            <button type="button" className="btn btn-sm btn-white" disabled={!loaded.length} onClick={selectLoaded}>
+                {limited ? `Select first ${selectionLimit} loaded` : 'Select loaded tickets'}
+            </button>
             <button type="button" className="btn btn-sm btn-link" onClick={onDone}>Done</button>
         </div>
+        {!tickets.length && <p className="ticket-view-summary">Choose up to {selectionLimit} tickets. Changing views or filters clears your selection.</p>}
         {tickets.length > 0 && <>
-            <BulkChanges projectId={projectId} selected={tickets} onClear={() => onSelect({})} onApplied={onApplied}/>
+            <BulkChanges projectId={projectId} selection={selected} onClear={() => onSelect({})} onApplied={onApplied}
+                review={review} onRemove={remove} onRefresh={onRefresh} refreshing={refreshing} refreshFailed={refreshFailed}/>
             <ProblemBulkLink projectId={projectId} selectedIds={tickets} onApplied={onApplied}/>
             <BulkMacros projectId={projectId} ticketNames={Object.fromEntries(tickets.map(ticket=>[ticket.id,ticket.subject || ticket.contact?.display_name || 'Selected ticket']))} selectedTickets={tickets.map(ticket => ({ id: ticket.id, expected_version: ticket.ticket_version }))} onApplied={onApplied}/>
         </>}

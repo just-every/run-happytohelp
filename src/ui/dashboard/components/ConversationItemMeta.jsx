@@ -9,11 +9,11 @@ import { DEFAULT_WORKSPACE_COLOUR } from '../../../modules/management/workspace-
 // The everyday statuses a row leaves unsaid: New and Open while it is worked, Solved once the row's closed mark shows it.
 const QUIET_STATUSES = [ 'new', 'open', 'solved' ];
 
-/** The ticket states a row names: a status other than New, Open or Solved, and a priority other than Normal. */
-export function ticketStates(conversation) {
+/** Comparing a queue needs the everyday values too, including Open and Normal. */
+export function ticketStates(conversation, showDefaults = false) {
     const states = [];
-    if (!QUIET_STATUSES.includes(conversation.status?.id ?? conversation.status_category)) states.push(conversation.status ? statusName(conversation.status) : label(conversation.status_category));
-    if (conversation.priority && conversation.priority !== 'normal') states.push(conversation.priority === 'urgent' ? 'Urgent' : `${ label(conversation.priority) } priority`);
+    if (showDefaults || !QUIET_STATUSES.includes(conversation.status?.id ?? conversation.status_category)) states.push(conversation.status ? statusName(conversation.status) : label(conversation.status_category));
+    if (conversation.priority && (showDefaults || conversation.priority !== 'normal')) states.push(conversation.priority === 'urgent' ? 'Urgent' : `${ label(conversation.priority) } priority`);
     return states;
 }
 
@@ -34,12 +34,12 @@ function arrange(plan, present) {
  * line. Every part that can be narrowed carries its full text as its tooltip. Demo workspaces have no ticket states.
  * Nothing renders when there is nothing to add.
  */
-function ConversationItemMeta({ conversation, workspace, ticket, leadingTagId }) {
+function ConversationItemMeta({ conversation, workspace, ticket, leadingTagId, showDefaults }) {
     const [ ref, plan ] = useQuietLine();
     const tags = [ ...(conversation.tags || []) ].sort((a, b) => (String(b.id) === leadingTagId) - (String(a.id) === leadingTagId));
     const [ firstTag, ...moreTags ] = tags;
     const moreNames = moreTags.map(tag => tag.name).join(', ');
-    const states = ticket && conversation.status_category ? ticketStates(conversation) : [];
+    const states = ticket && conversation.status_category ? ticketStates(conversation, showDefaults) : [];
     const due = ticket && (conversation.workflow_sla || conversation.snooze);
     if (!workspace && !states.length && !due && !firstTag) return null;
 
@@ -79,6 +79,7 @@ ConversationItemMeta.propTypes = {
     conversation: PropTypes.object.isRequired,
     workspace: PropTypes.shape({ name: PropTypes.string, colour: PropTypes.string }),
     ticket: PropTypes.bool,
+    showDefaults: PropTypes.bool,
     leadingTagId: PropTypes.string,
 };
 

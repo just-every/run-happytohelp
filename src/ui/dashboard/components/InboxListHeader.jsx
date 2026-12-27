@@ -8,6 +8,8 @@ import InboxFilters, { assignmentLabels } from './InboxFilters';
 import { useInboxTags } from './InboxTagFilter';
 import { useInboxCompanies } from './InboxCompanyFilter';
 import { tooltip } from '../../../modules/tooltip/tooltip';
+import { label } from './tickets/ticket-model';
+import { sortDescription, viewDefinition } from './tickets/view-description';
 
 /** The filters a chip names; removing a chip clears its keys. */
 function activeFilters({ search, place, queue, tags, companies }) {
@@ -28,7 +30,7 @@ function activeFilters({ search, place, queue, tags, companies }) {
  * search field and the active filters as removable chips. `search`, `place` and `counts` describe the list on screen;
  * the field follows the router's live query, and `onChange` applies a patch to the live search.
  */
-export default function InboxListHeader({ projectId, companyProjectId, queue, currentAgentId, search, liveQuery, place, counts, savedViews, query, assignment, selecting, onSelecting, onNewTicket, onSearch, onChange }) {
+export default function InboxListHeader({ projectId, companyProjectId, queue, currentAgentId, search, liveQuery, place, counts, savedViews, loadedCount, hasNextPage, query, assignment, selecting, onSelecting, onNewTicket, onSearch, onChange }) {
     const tags = useInboxTags(projectId);
     const companies = useInboxCompanies(companyProjectId);
     const { open: sheetOpen, setOpen: setSheetOpen } = useMobileNavigation();
@@ -37,7 +39,9 @@ export default function InboxListHeader({ projectId, companyProjectId, queue, cu
     useEffect(() => onViewChosen(() => setNotice('')), [ onViewChosen ]);
 
     const savedView = place.kind === 'saved' ? savedViews?.find(view => view.id === place.id) : undefined;
-    const title = place.kind === 'saved' ? savedView?.name || 'Saved view' : place.kind === 'snoozed' ? 'Snoozed' : getInboxView(place.id).label;
+    const filtered = queue && place.kind !== 'saved' && search.filters;
+    const definition = viewDefinition(filtered ? {filters: search.filters, sort: search.sort ?? []} : savedView);
+    const title = place.kind === 'saved' ? savedView?.name || 'Saved view' : filtered ? 'Ticket filters' : place.kind === 'snoozed' ? 'Snoozed' : getInboxView(place.id).label;
     const chips = activeFilters({ search, place, queue, tags, companies: companies.companies });
     // The count is the view's own: it shows while the list is exactly that view.
     const count = query || chips.length ? 0 : place.kind === 'view' ? counts[place.id] : place.kind === 'snoozed' ? counts.snoozed : 0;
@@ -62,10 +66,15 @@ export default function InboxListHeader({ projectId, companyProjectId, queue, cu
             <div className="inbox-list-actions">
                 { queue && <button type="button" className="inbox-head-icon" { ...tooltip('Select tickets') } aria-pressed={ selecting } onClick={ () => { setNotice(''); onSelecting(); } }><i className="fe fe-check-square" aria-hidden="true"/></button> }
                 <InboxFilters key={ projectId || 'global' } projectId={ projectId } queue={ queue } currentAgentId={ currentAgentId } assignment={ assignment } assignmentDisabled={ Boolean(query) && searchScope !== 'view' }
-                    tags={ tags } companies={ companies } search={ search } savedView={ savedView } onChange={ change } onNotice={ setNotice }/>
+                    tags={ tags } companies={ companies } search={ search } savedView={ savedView } definition={definition} onChange={ change } onNotice={ setNotice }/>
                 { queue && <button type="button" className="inbox-head-icon" { ...tooltip('New ticket') } onClick={ () => { setNotice(''); onNewTicket(); } }><i className="fe fe-edit" aria-hidden="true"/></button> }
             </div>
         </div>
+        { definition && <p className="ticket-view-summary">
+            {savedView && `${label(savedView.visibility)} · `}{sortDescription(definition.sort.slice(0, 1))}
+            {definition.sort.length > 1 && ` + ${definition.sort.length - 1} more`} · {definition.filters.length} {savedView ? 'saved' : 'ticket'} {definition.filters.length === 1 ? 'filter' : 'filters'}
+            {' · '}{loadedCount} loaded{hasNextPage && ' · more available'}
+        </p> }
         <InboxSearch query={ liveQuery } scope={ searchScope } onSearch={ (text, scope) => { setNotice(''); onSearch(text, scope); } } />
         { chips.length > 0 && <ul className="inbox-filter-chips" aria-label="Active filters">
             { chips.map(chip => <li key={ chip.key }>

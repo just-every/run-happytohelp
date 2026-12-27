@@ -22,11 +22,19 @@ Groups let a workspace organize operators around a support function. Manage grou
 
 ## Saved inbox views
 
-Save a view from the inbox with ticket filters and sort order. Personal views are available to their owner; shared views are available to permitted workspace members. Filters can use ticket status, priority, group, assignee, tags and custom fields. Sorting uses supported ticket fields and an explicit direction. A saved view stores its definition, not a snapshot of tickets, so it reflects current ticket data when opened.
+In **Inbox**, choose a saved view in the sidebar. On a phone, tap the list title to open the views. **All views…** lists any that don’t fit in the sidebar. If two names match, check **Personal** or **Shared** and open **Filters** to compare their conditions and sort order.
+
+Use **Filters → Save as view…** to save ticket conditions, sort fields and their direction. Personal views belong to their owner. Shared views are available to permitted workspace members. Filters can use status, priority, group, assignee, tags and custom fields. Reopening a view reads the current matches. The loaded count covers the tickets in the list so far.
+
+When subjects repeat, compare the ticket numbers. If the same number appears twice, open each ticket to check its details before selecting. In a message search, **Earlier match** shows the matching text separately from the latest update.
 
 ## Bulk changes
 
-Select tickets and preview a bulk assignment, tag, priority or status change before applying it. Each ticket is checked again when the change is committed. The result identifies each ticket as changed or refused and gives a reason for refusals, so a stale or unauthorized record does not hide the outcome for the rest of the selection. Bulk operations do not send customer replies. Applying action macros in bulk is part of the separate macro capability.
+Choose **Select tickets** and check up to 100 rows. **Select loaded tickets** takes the first 100 if more are loaded. Choose the proposed assignment, tag, priority or status change and use **Preview changes**. Expand **loaded but unselected** to see what was left out. Tickets that joined the list since the preview stay unchecked. Skipped tickets that left the loaded list are shown separately by number.
+
+If a ticket changed or left the loaded list, refresh the list, remove the old choice and select the current ticket again if it still belongs. Preview again. Switching views, changing filters or reloading clears the selection.
+
+Each ticket is checked again when the change is committed. The result identifies each ticket as changed or refused and gives a reason for refusals, so a stale or unauthorized record does not hide the outcome for the rest of the selection. Bulk operations do not send customer replies. Applying action macros in bulk is part of the separate macro capability.
 
 ## API fields
 

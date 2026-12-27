@@ -98,6 +98,8 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   moves(id,away=true){const entry=get(id);if(away)elsewhere.add(entry.record.id);else elsewhere.delete(entry.record.id);entry.record.updated_at=iso(now());indexes(entry,now())},
   customerOpens:(subject,text)=>opens(contacts[0],subject,text).record.id,
   customerWrites(id,text){const entry=get(id);writes(entry,entry.record.requester_id,text,{status:numbers.open})},
+  /** The same, and `updated_at` stays as it was. Freshdesk's reference does not say whether that can be. */
+  customerWritesUnmoved(id,text){const entry=get(id),{updated_at}=entry.record;desk.customerWrites(id,text);entry.record.updated_at=entry.indexed.at(-1).updated_at=updated_at},
   staffAnswers(id,text,{public:shown=true,author=agents[1],solve=false}={}){writes(get(id),Number(author),text,{shown,...(solve?{status:numbers.resolved}:{})})},
   sets(id,status){const entry=get(id);Object.assign(entry.record,{status:numbers[status],updated_at:iso(now())});indexes(entry,now())},
   solve:id=>desk.sets(id,'resolved'),

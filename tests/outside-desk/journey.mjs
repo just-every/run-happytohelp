@@ -71,7 +71,7 @@ export async function oneKindThereJourney(){
 
 /** The company keeps its Zendesk: its agent finds who waits, drafts there, answers after a yes, and never twice or too late. */
 export async function keptDeskJourney(options={}){
- for(const play of [playedFreshdesk,playedZendesk])await waitingOrder(play)
+ for(const play of [playedFreshdesk,playedZendesk]){await waitingOrder(play);await unmovedStamp(play)}
  let elsewhere;const played=options.played??playedZendesk({customers:40,closed:300,open:12}),f=await keptDesk({...options,played,outbound:request=>elsewhere&&new URL(request.url).host===new URL(elsewhere.origin).host?elsewhere.answers(request):options.outbound?.(request)}),{tool,reads}=f,write=async(name,number,content,more={},key=randomUUID())=>{
   const {id,last_message_id,revision}=await reads(number);return tool(name,{id,last_message_id,revision,content,rests_on:nothing,...(name==='answer'?{money:'none'}:{}),...more},key)}
  try{
@@ -269,5 +269,28 @@ export async function waitingOrder(play){
   assert.deepEqual((await f.call('conversations.list',{needs_reply:true,oldest_first:true})).conversations,[])
   assert.deepEqual(await f.heard(),[])
   assert.equal((await f.call('outside_desk.list',{},undefined,{scope:'happytohelp.conversations.list'})).refused.code,'insufficient_scope')
+ }finally{await f.app.close()}
+}
+
+/** A customer writes again on an answered ticket and the desk's stamp does not move. The desk's own message finds it at once, and without
+ * one the next open search does, also after a restart. Colleagues' notes make nobody wait, and nothing is announced twice. */
+export async function unmovedStamp(play){
+ const hour=3600000,start=Date.now();let clock=start-3*hour
+ const played=play({open:0,closed:0,pending:0,now:()=>clock}),opened=[0,1,2].map(()=>played.customerOpens('Parcel','Where is it?'))
+ clock=start-2*hour;for(const id of opened)played.staffAnswers(id,'We look into it.')
+ clock=start-hour;for(const id of opened)played.staffAnswers(id,'Private update',{public:false})
+ clock=start
+ const f=await keptDesk({played}),[named,silent]=opened,waits=async()=>(await f.tool('list')).waiting.map(row=>[Number(row.number),row.last_words])
+ try{
+  if(play===playedFreshdesk)await f.page('/freshdesk/connect',{body:{account:played.account,key:played.key}});else await connectZendesk(f,played)
+  await f.settle();const {address}=await f.page('/hook',{method:'POST'});assert.deepEqual(await waits(),[])
+  for(const id of [named,silent])played.customerWritesUnmoved(id,'And another question?')
+  await f.app.call(new URL(address).pathname,{body:{ticket_id:named},status:204});await f.settle()
+  assert.deepEqual(await waits(),[[named,'And another question?']])
+  await f.app.configure({})
+  const later=async times=>{const ahead=times*hour/4;f.app.ahead=ahead;clock=start+ahead;try{await f.look()}finally{f.app.ahead=0}}
+  await later(1);const both=await waits(),events=await f.heard()
+  assert.deepEqual(both.map(([number])=>number).sort(),[named,silent].sort());assert.equal(events.length,2)
+  await later(2);assert.deepEqual(await waits(),both);assert.deepEqual(await f.heard(),events);assert.deepEqual(played.unexpected,[])
  }finally{await f.app.close()}
 }

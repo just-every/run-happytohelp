@@ -257,6 +257,8 @@ export function playedZendesk({account='synthetic-kept-desk',clientId='synthetic
   customerOpens:(subject,text,customer=people[0])=>opens(customer,subject,text).record.id,
   /** A message opens a pending or solved ticket again. A closed one takes no more. */
   customerWrites(id,text){const entry=get(id),{status,requester_id}=entry.record;assert.notEqual(status,'closed');happens(entry,requester_id,{text,status:status==='new'?'new':'open'},now())},
+  /** The same, and `updated_at` stays as it was. Nothing says that Zendesk does this. */
+  customerWritesUnmoved(id,text){const entry=get(id),{updated_at}=entry.record;desk.customerWrites(id,text);entry.record.updated_at=entry.indexed.at(-1).updated_at=updated_at},
   staffAnswers(id,text,{public:shown=true,author=agents[0],solve=false}={}){const entry=get(id),{status}=entry.record;assert.notEqual(status,'closed');assert.ok(staff.includes(Number(author)),'one of the staff');happens(entry,Number(author),{text,shown,status:solve?'solved':shown&&status==='new'?'open':status},now())},
   /** Somebody there changes the status and writes nothing. */
   sets(id,status){assert.ok(order.includes(status));happens(get(id),agents[0],{status},now())},

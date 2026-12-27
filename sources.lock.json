@@ -11581,7 +11581,7 @@
       "executable": false
     },
     "src/modules/outside-desk/look.ts": {
-      "sha256": "0fac91872edc3f5fe46a61836b46bca50525ba397f2f250dc1ce3183d7ec3787",
+      "sha256": "09e6027b9931f925f89ab8a36af2634b0b305a696b69e3a71166736ae4e70a52",
       "executable": false
     },
     "src/modules/outside-desk/outcome.ts": {
@@ -21701,7 +21701,7 @@
       "executable": false
     },
     "tests/outside-desk/journey.mjs": {
-      "sha256": "119766b348804d0a3a0c7cf0ed02a11955350419cf36b50b796f4572baaab959",
+      "sha256": "90a4c47c35bc897b79f4a08964aea57f7caae60e17d6eaeb075c8e5b9f12bd1f",
       "executable": false
     },
     "tests/outside-desk/kept-desk.mjs": {
@@ -21717,11 +21717,11 @@
       "executable": false
     },
     "tests/outside-desk/played-freshdesk.mjs": {
-      "sha256": "a3e1a295fae8c9cbce1918c4d901d4dd06177c0a259113f7384d1455246ee799",
+      "sha256": "53acac452ad692d477c32a1ead7b9d4a56c6bfc632bfebf3d59d8e3be5e76e03",
       "executable": false
     },
     "tests/outside-desk/played-zendesk.mjs": {
-      "sha256": "21532d08dbc46827596eb222c5d53a5357a4da099f148fb4aebdc8fbfa3c12c4",
+      "sha256": "aab0b70e4cecede6a63b6c7c11b448445d2bb9b8d28e56dc514f80a9d8f934a0",
       "executable": false
     },
     "tests/outside-desk/second-desk.mjs": {

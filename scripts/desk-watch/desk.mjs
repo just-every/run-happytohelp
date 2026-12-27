@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {Trouble} from './store.mjs';
+import {Trouble,Unanswered} from './store.mjs';
 
 const version='2026-07-28',prefix='io.modelcontextprotocol/';
 const newKey='Make a new one at /agents/keys, give it to your agent and stop the old one.';
@@ -20,7 +20,7 @@ async function call({address,key},name,args){
    headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json',Accept:'application/json, text/event-stream','MCP-Protocol-Version':version,'Mcp-Method':'tools/call','Mcp-Name':name},
    body:JSON.stringify({jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{[prefix+'protocolVersion']:version,[prefix+'clientCapabilities']:{}}}})});
   body=await response.json().catch(()=>null);
- }catch{throw new Trouble(`HappyToHelp did not answer at ${new URL(address).host}.`);}
+ }catch{throw new Unanswered(`HappyToHelp did not answer at ${new URL(address).host}.`);}
  if(response.status>=500)throw new Trouble(`HappyToHelp did not answer at ${new URL(address).host} (${response.status}).`);
  if(response.status===401)throw new Trouble(`HappyToHelp no longer takes the key. It ended or was stopped. ${newKey}`);
  const result=body?.result,code=body?.error?.data?.code??result?._meta?.['com.runeditrun/error']?.code;

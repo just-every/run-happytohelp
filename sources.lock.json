@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "ca741c10d3e752fdf4261a3c3992022a23a0f945e5a8fa09efa2b6ce8e3148b8",
+      "sha256": "5acba79fdb50b86a05f0e0fbb77e306c8eaa49dc363608abd7f25a6b84c8f27a",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3133,7 +3133,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "8af2829551bc0dbe36e662f5df6b958ad07e8c05707151dfcf78030cb1f4a025",
+      "sha256": "2a20705d02b892eba59bafcb381069b4b6d71b6895f58e07ada47ba74035b1a6",
       "executable": false
     },
     "package.json": {
@@ -3245,7 +3245,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "773ec26012499719a32ef80948513f4bcbfbad4768d9ce981aa398434646a76a",
+      "sha256": "253b3286cee858f435ca6a9fcf620a56c9e95949e49653a442332fd885defe22",
       "executable": false
     },
     "scripts/agent-contracts.mjs": {
@@ -3484,20 +3484,24 @@
       "sha256": "6571536707052929eb2709c4552d84e66bebc96fd10c2f4c340f4117ad807a12",
       "executable": false
     },
+    "scripts/desk-watch/app.mjs": {
+      "sha256": "6336af2dc8995227d71b92331d4302f413a1cac25713ad03536dbbb5df2dfc61",
+      "executable": false
+    },
     "scripts/desk-watch/desk.mjs": {
-      "sha256": "b940cb383a5de34b181d6343499c934c3d1ffd1557148b15f2e4588208e6f37d",
+      "sha256": "c2940cdf52057e2a308cafb0a3520e92b51124b04824c5d36bdbd0c3d319a0fb",
       "executable": false
     },
     "scripts/desk-watch/look.mjs": {
-      "sha256": "f94bed1b09dfed96b21d443ee717b45117768a4ff34ded3a9af8f19616f65871",
+      "sha256": "7dc87a24333dbe4bcaaab8c97497317f696ff9be13e43321713c6915e1a1c24f",
       "executable": false
     },
     "scripts/desk-watch/main.mjs": {
-      "sha256": "d10d7ef7f0766cdafc384fee9cca8f6f1c0940696e7ab78976797fc1eb209883",
+      "sha256": "537a45721bcf5782ba0668b9fd3f0bf85b9800b40ad911b0459c75733914fc28",
       "executable": false
     },
     "scripts/desk-watch/store.mjs": {
-      "sha256": "46c9daae095bdca8fcd865a5778f5d54638a3b51de58baa277baaa015febcb0f",
+      "sha256": "d43c13f49759b3766a433d06b3867d7882f5cb3e2e32094e633436142b5a2805",
       "executable": false
     },
     "scripts/desk-watch/timer.mjs": {
@@ -21704,8 +21708,16 @@
       "sha256": "bd5364d99449b0438e82f4ad23cf92e6380590cd689a9d09136b3a9789bb9b32",
       "executable": false
     },
+    "tests/outside-desk/desk-watch-computer.mjs": {
+      "sha256": "1cd5a33e9897de7e0b9b77227e38804398d646591c1e8c78d574dcd5bcb5a988",
+      "executable": false
+    },
+    "tests/outside-desk/desk-watch-return.mjs": {
+      "sha256": "d5fb1ac86dbeb1000d20f23947e59140d81be5b7e455cb999d00a67d12ca83dd",
+      "executable": false
+    },
     "tests/outside-desk/desk-watch-status.mjs": {
-      "sha256": "c3ad257f94c3fc5333194c4647f4668c5d999f7f904b38e731cd7c1e1ca5fd07",
+      "sha256": "196448e4209786117bce2d5f60749fd58bb8108b9ecd8bbca6f9a5eab4594b33",
       "executable": false
     },
     "tests/outside-desk/desk-watch.mjs": {
@@ -21721,7 +21733,7 @@
       "executable": false
     },
     "tests/outside-desk/own-key.mjs": {
-      "sha256": "abc961b32578c762015c4b36ecd3b03c8ea4987d254abd1bf02faef572a6e3c2",
+      "sha256": "f200a5a51e1882a56405630c67297bc665f9db84fdfb8d13cec7c30d50adc649",
       "executable": false
     },
     "tests/outside-desk/plain-key.mjs": {

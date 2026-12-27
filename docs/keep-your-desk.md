@@ -111,7 +111,8 @@ computer: your agent sends what it reads to whoever runs its model, and its note
 | --- | --- | --- |
 | You close the terminal window in which `rer dev` runs | HappyToHelp. With `--detach` it goes on | Run `rer dev --detach` |
 | The computer sleeps | HappyToHelp, your agent and its timer | It should go on when the computer wakes. **Last look** under **Settings → Your help desk** shows whether it did |
-| The computer restarts or was off, or HappyToHelp crashed | HappyToHelp, **until you start it** | Run `rer dev --detach`. Nothing starts it for you |
+| The computer restarts or was off, or HappyToHelp crashed | HappyToHelp, **until you start it** | Run `rer dev --detach`, or [let the timer do that](#bring-happytohelp-back-after-a-restart) |
+| You stop it with `rer dev --stop` or Ctrl+C | HappyToHelp | Run `rer dev --detach`. Nothing else starts it, not even that timer |
 
 **While it is stopped,** your team works in Freshdesk as always, and the notes that are there stay. Nobody is told that HappyToHelp has
 stopped, unless you turned on [the timer](#start-your-agent-only-when-a-customer-waits): then `status` says so. After a start HappyToHelp looks again
@@ -183,6 +184,31 @@ says so beside it. Make a new key, give it to your agent and stop the old one.
 - **While the computer that runs your agent is off or asleep, no note is left.** HappyToHelp in Cloudflare still looks at your
   desk. One [on that same computer](#on-your-own-computer-without-a-cloudflare-plan) looks again when it runs again. Your agent's next look then lists the tickets that still wait, the longest waiting first, up to 100.
 
+#### Bring HappyToHelp back after a restart
+
+Nothing does this until you ask for it. It is part of [the timer](#start-your-agent-only-when-a-customer-waits), so make the key first. While
+HappyToHelp runs, go to the folder `run-happytohelp` and add `--app`:
+
+```sh
+node scripts/desk-watch/main.mjs on --app            # with Codex: on --agent codex --app
+```
+
+- **What it does.** When a look of the timer gets no answer, it asks `rer` how this copy ended. If nobody stopped it, the timer runs
+  `rer dev --detach`, waits until HappyToHelp is ready and then looks for customers as usual. On a Mac the first look comes when you
+  sign in after a restart, on Linux with the next interval. A start takes about a minute, longer on a busy computer. It uses the same
+  folder, data, rules and key, and the timer still knows which messages it started your agent for.
+- **What you stopped stays stopped,** also after a restart, until you start it. So does a copy that ended after a quiet time you set.
+  `status` says so. That is no fault, and no message appears.
+- **If it does not start,** the timer tries again after 5 minutes, then 10, 20, 40 and every hour, with `--every 5`. A restart of the
+  computer ends that wait. `status` says `TROUBLE`, and after half an hour the computer shows it once. Run `rer dev --detach`
+  yourself to see why.
+- **Pause agents stays on** after a restart. HappyToHelp comes back, and your agent is not started.
+- **To end it,** run `on` again without `--app` and with your other options: the timer goes on and forgets nothing. `off` ends both. A
+  HappyToHelp that runs is left running.
+
+The timer brings back only the copy in the folder where you ran `on --app`, and only if your agent's key is for that one. If you move the
+folder, run it there again. A Mac that nobody has signed in to starts nothing.
+
 ### Start your agent only when a customer waits
 
 From version 0.4.142 HappyToHelp brings a small program for the computer on which your agent runs. That computer's own timer
@@ -209,6 +235,11 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
 - **When it starts your agent.** When a customer’s message waits in your desk with neither an answer nor a note. Messages found in the
   same look share one start. A message starts your agent once, and again only if that start failed. Who already waited when you connected
   the desk starts nobody until they write again. People you blocked and tickets that HappyToHelp keeps itself start nobody either.
+- **Who writes while your agent works** does not wait for the next interval. After a start that went well the timer looks once more, 20 to 80 seconds
+  later, when HappyToHelp has seen what came in meanwhile. A new message starts your agent again, and so on until nobody new
+  waits. A message that was served starts nobody twice. After a look that found nobody, the next one comes after the interval.
+- **If the computer goes off while your agent works,** nobody knows how that start ended. It counts as one that failed: if the customer
+  still waits half an hour after it began, your agent is started again.
 - **What it works on then can be more.** Your agent is not told which message started it. The usual words tell it to go through the
   list of known waits, up to 100 tickets, the longest waiting first, and to leave a note for each that has no draft. That takes in customers who waited
   before you connected, and tickets it left without a draft earlier. So one new message can lead to several notes, and your agent may
@@ -220,7 +251,7 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
   ticket that the person who connected the desk [cannot see](#which-key-to-take-in-freshdesk). A ticket that a teammate answers or finishes
   leaves the list. **Pause agents** on `/agents` stops all of it.
 - **What it costs.** A look that finds nobody does not start your agent. It is one request to your own HappyToHelp, 288 a day at
-  every five minutes. Each start uses some of your Claude or Codex plan. `--every 30` looks every half hour, so that several
+  every five minutes. A look that starts your agent makes a few more. Each start uses some of your Claude or Codex plan. `--every 30` looks every half hour, so that several
   questions share one start.
 - **What your agent may do then.** What your key allows, and no more. Claude Code gets no tool that reads your files or runs commands.
   Codex runs in its read-only mode: it changes no file, but it can read them. Other connections that you allowed your agent for
@@ -234,7 +265,8 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
   one, two and four hours. After the fifth failure those messages do not start it again:
   [what to do then](#when-five-starts-have-failed).
 - **What your agent said last** is in the file that `status` names. It can quote your customers, and only you can read it.
-- **While the computer is off or asleep, nothing looks.** On a Mac you also have to be signed in.
+- **While the computer is off or asleep, nothing looks.** On a Mac you also have to be signed in. If HappyToHelp runs on that same computer,
+  it needs `--app` [to come back after a restart](#bring-happytohelp-back-after-a-restart).
 - **After an update of HappyToHelp** run `on` again, so that the timer uses the new program. Give it the same options as before: each
   `on` sets all of them anew, and what you leave out goes back to the usual. If you paused agents, resume them first: `on` ends with an
   error while they are paused. `off` also forgets which messages your agent was started for, so do not use it for an update.

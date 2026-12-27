@@ -5,13 +5,15 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
 const minute=60_000,noon=Date.UTC(2026,0,1,12)
+// A look waits after a start that went well. Here that takes no time.
+const quick='data:text/javascript,'+encodeURIComponent(`import timers from 'node:timers/promises';import {syncBuiltinESMExports} from 'node:module';timers.setTimeout=async()=>{};syncBuiltinESMExports()`)
 const time=minutes=>new Date(noon+minutes*minute).toLocaleString('en-US',{timeZone:'UTC'})
 
 // Each command gets a new process with the same private store. Only the clock, desk, agent and timer are stand-ins.
 function watcher(homes,{history,every=5}={}){
  const home=mkdtempSync(join(tmpdir(),'desk-watch-'))
  homes.push(home)
- for(const name of ['main.mjs','look.mjs','store.mjs'])copyFileSync(new URL('../../scripts/desk-watch/'+name,import.meta.url),join(home,name))
+ for(const name of ['main.mjs','look.mjs','store.mjs','app.mjs'])copyFileSync(new URL('../../scripts/desk-watch/'+name,import.meta.url),join(home,name))
  const put=(name,source)=>writeFileSync(join(home,name),source)
  for(const name of ['agents.mjs','desk.mjs','timer.mjs'])put(name,"export * from './inputs.mjs'")
  put('inputs.mjs',`
@@ -29,17 +31,19 @@ function watcher(homes,{history,every=5}={}){
   export class Paused extends Error{}
   export async function checkDesk(){if(input.disconnected)throw new Trouble('Disconnected')}
   const reads=[input.waiting,input.after]
+  let last
   export async function waiting(){
+   if(!reads.length)return last
    const result=reads.shift()
    if(result==='pause')throw new Paused('Paused')
    if(result==='error')throw new Trouble('Unavailable')
-   return result
+   return last=result
   }
  `)
  let init=true
  function run(command,minutes,options){
   const input={init,history,every,now:noon+minutes*minute,...options}
-  const result=spawnSync(process.execPath,['main.mjs',command,...(command==='look'?['--timed']:[])],{
+  const result=spawnSync(process.execPath,['--import',quick,'main.mjs',command,...(command==='look'?['--timed']:[])],{
    cwd:home,env:{HOME:home,TZ:'UTC',LANG:'en_US.UTF-8',INPUT:JSON.stringify(input)},encoding:'utf8'
   })
   init=false
@@ -97,7 +101,7 @@ const groups={
   assert.doesNotMatch(w.status(51).text,/paused|retry/i)
  },
  'a successful exit and a read of the original messages are separate evidence'(homes){
-  for(const [after,left] of [[[3],0],[[1,3],1],[[1,2],2],['error',null]]){
+  for(const [after,left] of [[[],0],[[1],1],[[1,2],2],['error',null]]){
    const w=watcher(homes)
    assert.equal(w.look(0,[1,2],{after}).code,Number(left===2))
    const saved=w.state(),{text}=w.status(1)

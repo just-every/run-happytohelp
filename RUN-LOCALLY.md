@@ -8,6 +8,9 @@ password. Wait for `RER_READY`, then open the `RER_OPEN` address to enter as the
 real local owner and reach **Inbox**. No private answers, email service or AI
 account are needed. Use `rer dev --stop` from the checkout to stop the managed app.
 
+After a restart of the computer the app stays off until you run `rer dev`. If your agent works here on a Zendesk or Freshdesk
+that you keep, its timer can [bring the app back](docs/keep-your-desk.md#bring-happytohelp-back-after-a-restart).
+
 ## Scripted setup and command reference
 
 ```sh

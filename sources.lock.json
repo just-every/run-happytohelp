@@ -1573,7 +1573,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "69c4738a047daf822f4a2ed8011a152589b203cd387b18109067e62a650db19a",
+      "sha256": "d83625ab0a1a06ad0f66a214de7fe7c136079d8f3d477f0daade4c40130e29b1",
       "executable": false
     },
     ".gitignore": {
@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "a4a3e1f5f0d4be332337c73dbb2fcf05a3107efe946a612c1b053c6070831eb6",
+      "sha256": "8c4d01a1c489b298a0adad25fe58ea21b9f2df691f41becce2cfb6da75f58e5e",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -3301,7 +3301,7 @@
       "executable": false
     },
     "scripts/ci/verify-inventory.mjs": {
-      "sha256": "1a75db41399a37395ecb4764a02f2050d1017d9bd8f86692bd3322a0f27a3b03",
+      "sha256": "0cad8a90b0741084f7af6d88e1693f21c4454bf491fd2a47503f42c45236f837",
       "executable": false
     },
     "scripts/ci/verify-lifecycle.mjs": {

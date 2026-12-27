@@ -3,7 +3,8 @@ import {parse} from '../edition-authoring/vendor/yaml/index.mjs';
 
 // Seed-owned proof names; commands remain in the two workflow matrices.
 export const pushNames = [
-  "identity-and-desk",
+  "identity-and-agent-access",
+  "desk-and-erasure",
   "assistant-and-knowledge",
   "connections-and-computers",
   "import-and-reports",

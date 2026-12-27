@@ -6,7 +6,7 @@ import {setTimeout as pause} from 'node:timers/promises';
 import {parseArgs} from 'node:util';
 import {agents,connection} from './agents.mjs';
 import {checkDesk,waiting} from './desk.mjs';
-import {look} from './look.mjs';
+import {lastQueue,look,silentAfter} from './look.mjs';
 import {Trouble,home,keep,open,paths,settings,state} from './store.mjs';
 import {timer} from './timer.mjs';
 
@@ -24,7 +24,7 @@ const usage=`Starts your agent when a customer waits in the Zendesk or Freshdesk
   --folder   the folder your agent works in, such as one with your own CLAUDE.md or AGENTS.md
   --server   the name of the connection in your agent, if it is not happytohelp`;
 const say=line=>process.stdout.write(line+'\n');
-const time=at=>at?new Date(at).toLocaleString():'never';
+const time=at=>at==null?'not recorded':new Date(at).toLocaleString();
 
 /** Where a command is on PATH, by the name that stays when it is updated. */
 function find(name,is=()=>true){
@@ -56,17 +56,39 @@ ${now?`Waiting now: ${now}. ${agents[agent].name} starts for them with the first
 It uses the key that ${agents[agent].name} already has. When that key ends, give your agent a new one: this program then uses that.
 To end it: node ${join(paths.program,'main.mjs')} off`);
 }
+function reportStart(run){
+ const messages=run.for===1?'message':'messages';
+ const prefix=`Look at ${time(run.at)}, start attempt for ${run.for} ${messages}`;
+ // Older "finished" records say nothing about whether the follow-up succeeded.
+ if(!run.after){say(`${prefix}: process ${run.how}. No separate follow-up recorded.`);return;}
+ const {at,left}=run.after;
+ say(`${prefix}: process exited successfully.`);
+ say(`  Follow-up at ${time(at)}: ${left===null?'queue unavailable':`${left} of ${run.for} original ${messages} still waiting`}.`);
+}
 function status(){
  const chosen=settings();
  if(!chosen){say('Off. Nothing is set on this computer.');return;}
- const {looked_at,trouble,paused,waits,retry,starts}=state(),running=timer().on();
- say(`${running?`On: every ${chosen.every} min, starts ${agents[chosen.agent].name}`:'The timer is gone from this computer. Run on again'}.
-Last look that got an answer: ${time(looked_at)}${paused?'. Agents are paused in HappyToHelp':looked_at&&!trouble?`. Waiting then: ${waits??0}`:''}`);
+ const seen=state(),{looked_at,timed_at,checked_at,trouble,paused,waits,retry,starts}=seen;
+ const present=timer().on(),now=Date.now(),queue=lastQueue(seen);
+ const attempt=trouble?trouble.last_at:looked_at,limit=silentAfter(chosen.every);
+ say(`Timer ${present?'present':'missing'}. Configured for ${agents[chosen.agent].name} every ${chosen.every} min.`);
+ if(!present)say('Run on again to restore the timer.');
+ if(attempt==null&&!trouble)say('No looks recorded yet.');
+ else say(`Last look attempted: ${time(attempt)}${attempt!=null&&attempt===timed_at?' (timed)':''}`);
+ if(timed_at!==attempt)say(`Last timed look: ${time(timed_at)}`);
+ // Without a timed history only a gap in all looks can be established.
+ const last=timed_at??attempt;
+ if(present&&last!=null&&now-last>=limit)say(`Delayed: no ${timed_at!=null?'timed ':''}look recorded for ${Math.floor((now-last)/60_000)} min.`);
+ if(!paused&&!trouble&&waits!=null&&queue&&queue.waits!==waits)say(`Waiting at the start of the last look: ${waits}.`);
+ if(queue)say(`Last successful queue read: ${time(queue.at)}. Waiting then: ${queue.waits}${now-queue.at>=limit?' (stale)':''}.`);
+ else say(waits!=null?`Earlier queue count: ${waits} waiting. Time unknown.`:'No successful queue read recorded.');
+ say(`Last successful desk connection check: ${time(checked_at)}`);
+ if(paused)say(`Agents paused in HappyToHelp as of ${time(looked_at)}.`);
  if(trouble)say(`TROUBLE since ${time(trouble.since)}: ${trouble.what}`);
- if(retry)say(`The last start failed. Next try: ${time(retry.at)}`);
- for(const run of starts.slice(-5))say(`${time(run.at)}: started for ${run.for}, ${run.how}`);
+ if(retry)say(`The last start failed. ${paused?'Retry on hold while paused. ':''}Retry delay ${retry.at<=now?'ended at':'until'} ${time(retry.at)}.`);
+ for(const run of starts.slice(-5))reportStart(run);
  if(starts.length)say(`What your agent said last: ${paths.said}`);
- if(trouble||!running)process.exitCode=1;
+ if(trouble||!present)process.exitCode=1;
 }
 async function off(){
  const was=timer().remove();

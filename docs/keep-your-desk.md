@@ -121,6 +121,11 @@ node scripts/desk-watch/main.mjs status              # what it did last, and wha
 node scripts/desk-watch/main.mjs off                 # takes the timer and everything it made away again
 ```
 
+- **Reading `status`.** A timer can be set even if it has never run. After three missed intervals and at least 30 minutes
+  of silence, `status` warns of a delay. The computer may have been asleep or your agent busy. The queue count comes from
+  the last successful read. Each follow-up counts only the messages that prompted that start. Zero left does not prove
+  anyone answered them. If the read failed, how many still wait is unknown. A missing configured timer or `TROUBLE`
+  gives exit code 1. A pause or delay alone gives 0, as does a computer with no timer configured.
 - **When it starts your agent.** Once for each message that waits in your desk and has no note yet. Who already waited when you
   connected the desk starts nobody. Tickets that HappyToHelp keeps itself start nobody either.
 - **What it costs.** A look that finds nobody does not start your agent. It is one request to your own HappyToHelp, 288 a day at

@@ -9,6 +9,7 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { createSlugger } from '../../ui/docs/build/slug'
 import {remarkNativeFileLinks} from '../legacy-import/file-links.js'
 import type { AppEnv,Env } from '../../platform/env'
 import { requireProject } from '../../platform/auth'
@@ -24,6 +25,30 @@ import {admitHelpRead} from '../knowledge/public-read-budget'
 import {helpControls,signInContent,helpfulContent,localeQuery} from './help-controls'
 import {helpTemplate} from './help-template'
 import {publicAppearance} from '../widget/appearance.js'
+
+type ArticleNode = Markdown.Root['children'][number]
+
+function headingText(node: ArticleNode): string {
+  if (node.type === 'text') return node.value
+  return node.type === 'element' ? node.children.map(headingText).join('') : ''
+}
+
+function articleHeadingIds() {
+  return (root: { type: string, children?: ArticleNode[] }) => {
+    const slug = createSlugger()
+    function visit(node: ArticleNode) {
+      if (node.type !== 'element') return
+      if (/^h[1-6]$/.test(node.tagName)) {
+        const text = headingText(node).trim()
+        node.properties = { ...node.properties, id: slug(/[\p{L}\p{N}]/u.test(text) ? text : 'section') }
+      } else {
+        node.children.forEach(visit)
+      }
+    }
+    root.children?.forEach(visit)
+  }
+}
+
 const articleComponents: React.ComponentProps<typeof Markdown>['components'] = {
  pre: ({children}) => <pre tabIndex={0} role="region" aria-label="Code block">{children}</pre>,
  table: ({children}) => <div className="help-center-table-scroll" tabIndex={0} role="region" aria-label="Article table"><table>{children}</table></div>,
@@ -84,7 +109,7 @@ export async function renderHelpCenter(c:any,key:string,base:string,tail?:string
   const article=found.article
   const view=await recordReadEvent(c,project.id,{kind:'view',slug:article.slug,locale,visitorHash,access})
   tools=tools.replace('/requests\"',`/requests?afterReading=${encodeURIComponent(view.eventId)}&amp;locale=${encodeURIComponent(locale)}\"`)
-  content=(article.locale!==locale?`<p class="help-center-translation-note">This article is available in ${e(article.locale)} while its translation is being reviewed.</p>`:'')+`<article lang="${e(article.locale)}"><h1>${e(article.title)}</h1>`+renderToStaticMarkup(<Markdown remarkPlugins={[remarkGfm,remarkNativeFileLinks]} components={articleComponents}>{String(article.content)}</Markdown>)+'</article>'
+  content=(article.locale!==locale?`<p class="help-center-translation-note">This article is available in ${e(article.locale)} while its translation is being reviewed.</p>`:'')+`<article lang="${e(article.locale)}"><h1>${e(article.title)}</h1>`+renderToStaticMarkup(<Markdown remarkPlugins={[remarkGfm,remarkNativeFileLinks]} rehypePlugins={[articleHeadingIds]} components={articleComponents}>{String(article.content)}</Markdown>)+'</article>'
   content=helpTemplate(settings.templates.article,content,article.title,article.summary)
   if((await listForms(c.env,project.id,article.locale)).length){
    const read=await createReadReceipt(c,project.id,article.id,article.locale,new URL(c.req.url).hostname,access)

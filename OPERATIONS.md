@@ -625,8 +625,8 @@ node scripts/desk-watch/main.mjs off       # takes the timer away again
 - **What starts it.** A customer's message that HappyToHelp learnt of in the last 7 days and that has neither an answer nor a
   note. Each starts your agent once, and again only if that start failed. Who already waited when you connected the desk
   starts nobody until they write again.
-- **What it then works on can be more.** The usual words send your agent through the list of who waits, older tickets too:
-  up to 100 that the person who connected the desk can see. One start can leave several notes or none. The guide says
+- **What it then works on can be more.** The usual words send your agent through the list of known waits, older tickets too:
+  up to 100, on tickets that the person who connected the desk can see. One start can leave several notes or none. The guide says
   [how to narrow that](docs/keep-your-desk.md#start-your-agent-only-when-a-customer-waits).
 - **What it costs.** Each start uses some of your Claude or Codex plan. A look that finds no new message starts nobody.
 - **When nothing starts.** While the computer is off or asleep, or while you **Pause agents** on `/agents`.

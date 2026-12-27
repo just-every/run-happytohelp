@@ -141,7 +141,7 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
   same look share one start. A message starts your agent once, and again only if that start failed. Who already waited when you connected
   the desk starts nobody until they write again. People you blocked and tickets that HappyToHelp keeps itself start nobody either.
 - **What it works on then can be more.** Your agent is not told which message started it. The usual words tell it to go through the
-  whole list of who waits, up to 100 tickets, the longest waiting first, and to leave a note for each that has no draft. That takes in customers who waited
+  list of known waits, up to 100 tickets, the longest waiting first, and to leave a note for each that has no draft. That takes in customers who waited
   before you connected, and tickets it left without a draft earlier. So one new message can lead to several notes, and your agent may
   also leave none. To see beforehand what it may take up, ask it: “List who waits and has no draft yet. Write nothing.”
 - **How to narrow that.** Say in your own words which tickets to take, for example `--words "Call happytohelp.outside_desk.list. Take only
@@ -343,10 +343,23 @@ learns of a change some minutes late. They say no such thing of this list, but w
 real desk. If the list is late too, HappyToHelp still finds the message: each look goes back ten minutes
 further than the one before. Four times an hour it also searches for open tickets. When it has more threads to read, it searches again on the next look.
 
+**When your desk notes no change.** HappyToHelp reads a ticket again when your desk says that it changed. We do not
+know whether a real desk ever leaves that time as it was although a customer wrote. In case it does:
+
+- **With the webhook** below, HappyToHelp reads the ticket your desk names, whatever that time says.
+- **Without it,** each of the four searches an hour also reads again up to four open tickets that already have an answer, the one
+  not read for longest first. In our tests with an invented desk such a message was found within half an hour with 5
+  of those tickets, within two and a half hours with 40, and within six and a quarter with 100. While half of your desk's
+  allowance is used, it leaves this out, and it takes longer.
+- **What it does not look for without the webhook:** a further message on a ticket that already waits in the list. The list then shows the words
+  before it. When your agent reads the ticket, it always gets it as it is at that moment.
+
+Your agent's timer starts from what HappyToHelp has found, so a message found late starts your agent late.
+
 **Wake at once (optional).** Under this heading, choose **Make the address** and give the
 address to your desk as a webhook. The page shows the steps for your desk. Your desk then tells
 HappyToHelp of a new message, and HappyToHelp reads that ticket about ten seconds later. The look every minute
-goes on beside it, so a webhook that falls silent costs a minute and no more.
+goes on beside it, so when the webhook falls silent, a new message is found about a minute later, or as described above when your desk notes no change.
 
 The address is a secret and is shown once. Making a new one ends the old one. HappyToHelp
 believes nothing in the message that arrives there: it only takes a ticket number from it and
@@ -358,13 +371,15 @@ your apps together. We read this on 25 December 2026:
 
 | Your plan | Allowed each minute | A quiet hour of HappyToHelp |
 | --- | --- | --- |
-| [Zendesk](https://developer.zendesk.com/api-reference/introduction/rate-limits/) Team | 200 | about 65 requests, or half of one percent |
+| [Zendesk](https://developer.zendesk.com/api-reference/introduction/rate-limits/) Team | 200 | about 65 to 100 requests, or less than one percent |
 | Zendesk Professional, Enterprise | 400, 700 | less |
-| [Freshdesk](https://developers.freshdesk.com/api/#ratelimit) trial | 50 | about 65 requests, or two percent |
-| Freshdesk Growth | 100, of which 40 for lists of tickets | about one percent |
+| [Freshdesk](https://developers.freshdesk.com/api/#ratelimit) trial | 50 | about 65 to 100 requests, or two to three percent |
+| Freshdesk Growth | 100, of which 40 for lists of tickets | one to two percent |
 | Freshdesk Pro, Enterprise | 400, 700 | less |
 
-A changed ticket takes two or three more. Your desk says with every answer how much is left. HappyToHelp stops
+The lower number is without open tickets that already have an answer, the higher one with four or more of them. More than a page of
+open tickets, 100 in Zendesk and 30 in Freshdesk, takes more: we counted 132 in an hour with 300 in Freshdesk. A changed ticket takes two
+or three more, and a long one in Freshdesk up to eleven, also each time it is read again. Your desk says with every answer how much is left. HappyToHelp stops
 reading several tickets at once when half is used, by whichever app. When less than a quarter is left, it waits
 five minutes. When your desk asks it to wait, it waits as long as asked.
 
@@ -695,7 +710,8 @@ asks you to connect again because the key ended, do that without disconnecting: 
 - **A ticket you name is read at once.** Say “look at ticket 2199”, and your agent fetches it from your
   desk by that number, before HappyToHelp has seen it by itself. It has to be open or pending there. What
   HappyToHelp keeps of it is the same as for any open ticket, and goes after the same 7 days.
-- **For the others, it is not instant.** With the webhook, allow about ten seconds. Without it, allow a minute.
+- **For the others, it is not instant.** With the webhook, allow about ten seconds. Without it, allow a minute, and
+  [hours](#how-soon-it-sees-a-new-message) if your desk noted no change on the ticket.
   When much is written at once, or your other apps use up your desk's allowance, it takes longer.
   With a helper that hears your desk, your agent [starts a few minutes after that](#how-soon-it-sees-a-new-message).
 - **Which waits come first.** A wait starts with the first public customer message after the last public
@@ -749,7 +765,8 @@ open tickets, on a local Worker with an invented Zendesk:
 
 | One run | Requests to the desk | Database calls |
 | --- | --- | --- |
-| A look when nothing changed, each minute | 1, and 2 to 5 four times an hour | 6 |
+| A look when nothing changed, each minute | 1 | 6 |
+| The same with the search for open tickets, four times an hour | 2, up to 11 with more pages of open tickets, and 2 more for each of up to four answered tickets it reads again, in Freshdesk 2 to 11 | 7, and 9 when it reads some again |
 | A look after your desk's own message | 3 | 7 or 8 |
 | The first look | 38 | 25 |
 | The fullest look, with two lost answers and a new key | 38 | 14 |
@@ -766,14 +783,14 @@ open tickets, on a local Worker with an invented Zendesk:
 | Your yes there, which sends the answer | 5 | 68 |
 | Your no there | 2 | 40 |
 
-**What a quiet day costs.** 1,440 looks make about 1,560 requests to your desk, 10,000 calls to the database with
-3,000 rows written, and 4,300 operations of Cloudflare's queue. Workers Paid includes
+**What a quiet day costs.** 1,440 looks make about 1,560 requests to your desk, and about 2,300 with four or more answered tickets
+still open. They make about 10,000 calls to the database with 3,000 to 4,000 rows written, and 4,300 operations of Cloudflare's queue. Workers Paid includes
 [a million queue operations](https://developers.cloudflare.com/queues/platform/pricing/) and 50 million written rows a month.
 The free plan allows 10,000 queue operations a day, for everything in your account.
 
 **Where the limit lies.**
 
-- **A look** is the nearest to a limit. It stops asking your desk after about 40 of the 50 requests and
+- **A look** is the nearest to a limit. It stops asking your desk after about 40 of the 50 requests, tickets read again included, and
   goes on in the next run, a minute later. More open tickets make it take longer, not fail.
 - **Calls to the database** are far from their limit. The most we counted was about 130 of 1,000, for a yes on
   Today to a reply on a ticket that HappyToHelp keeps itself. We did not count every older agent tool.

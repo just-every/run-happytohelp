@@ -97,7 +97,10 @@ export function recordedMessageMail(value:string|null){
   const rule=intent?'The requester rule selected '+routeName(intent)+'. ':''
   detail=prior+audienceChanged+'. '+rule+reviewAudience
  }
- if(state==='mail_changed')detail=mailChanged+', so it was not sent. Send the same reply again: it is shown and asked anew.'
+ // A copy that left before the change is with somebody. Where the owner was asked, the ticket's own account of his answer goes first.
+ if(state==='mail_changed')detail=mailChanged+(accepted
+  ?'. The provider accepted '+accepted+(accepted===1?' copy':' copies')+' before that, and the rest was not sent. Do not send the same reply again. If ticket.asked_owner names this reply, do what it says.'
+  :', so it was not sent. If ticket.asked_owner names this reply, do what it says. Otherwise send the same reply again: it is shown and asked anew.')
  if(state==='failed'&&stopped)detail=businessStoppedMail+'.'
  if((state==='sending'||state==='failed')&&again)detail=again+'.'
  if(state==='sent'&&primary)detail=destinationDetail(primary)

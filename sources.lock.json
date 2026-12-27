@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "70e5ab53c2983d561dc48473b830e9f223967454f23c706bf4c030d6fc65efea",
+      "sha256": "2064c378eb29d6095f922f65712e940c871a00fb49086d666166a10446a940fb",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "a7ef902bca530bc83ae375be6e2308581744b4a3e0b8a53b0252f222f6648564",
+      "sha256": "c8882aee1ea097a997b0f196eed9fec918438a9167d82db010d3f0adba21cb6b",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3133,7 +3133,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "4976a070ff0c6bd0802ff89f8883b5a2946c5a045213b85ecc10f55cd29999e4",
+      "sha256": "147e7543472c2cc2be9866e3c43e20d8fff35a0ff8845df3aa285f22fc8d60da",
       "executable": false
     },
     "package.json": {
@@ -8765,7 +8765,7 @@
       "executable": false
     },
     "src/modules/integrations/message-mail-status.ts": {
-      "sha256": "1f34681ad8683960ab1dcd6df1752432591922f1b96cf8b46d81284ae6ff7c63",
+      "sha256": "dc38163f66b5eea9fc4b6c394c6b6e9506c423b21d4175db75e3125bfcb0f742",
       "executable": false
     },
     "src/modules/integrations/notice-address-proof.ts": {

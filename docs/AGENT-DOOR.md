@@ -416,8 +416,10 @@ and the email with the same code. What a Business is given to show has the same 
   owner then sees the email as it is now. That holds also for a request from before HappyToHelp
   0.4.133, which showed only your words.
 - **It changes after the yes, before the email leaves.** The email stops. `email_status` of the
-  message says `mail_changed`, and a scheduled reply is `cancelled` with that reason. Ask again in
-  the same way.
+  message says `mail_changed`, and a scheduled reply is `cancelled` with that reason. For a first message or a
+  scheduled reply, ask again in the same way. A reply that is on the ticket is not sent again: do what
+  `ticket.asked_owner` says. Some of its copies can have left before the change. This also happens when the
+  workspace gets its name or brand while mail still waits.
 - **Nobody was asked.** Under a lasting yes the email goes out as things stand when it leaves.
 
 `email.above_your_words` in `happytohelp.integrations.read` gives the lines that stand above your
@@ -796,7 +798,8 @@ reason, the words, his `answer` and what to do `next`:
 `accepted` means that the mail provider took the copy, not that anybody received it. When the
 provider reports more, `requester_delivery`, `delivered_to_server` and `bounced` say what the
 receiving mail servers answered. No address is shown. A reply that opened a follow-up is on
-that ticket, and `next` names it.
+that ticket, and `next` names it. If you may not read that ticket, or the message was erased, `mail`
+says `unknown` here and the `needs_reply` queue leaves the reply out.
 
 If the customer is marked `do_not_write` and has written nothing on the ticket since they
 asked, `next` says so in place of all this: do not write to them, whatever he answered.
@@ -1519,8 +1522,9 @@ nothing else also has `kept_waiting`, for a helper with a grant of the linked Bu
 [key an owner made](#let-your-own-agent-in-with-a-key), who may see that desk. With a Business, only its linked owner gets it. It is the latest time, in milliseconds,
 at which HappyToHelp learnt of a message that still waits in the kept desk, by the same rule as the
 events below, or `0`. It has no ticket, name, number or word, and says nothing of how many wait. `0` is
-no proof that nobody waits there: HappyToHelp may not have looked yet, and whoever waited when the desk
-was connected does not count. Keep the time you saw on your first read and start your agent when a later
+no proof that nobody waits there: HappyToHelp may not have looked yet, it finds a message
+[later](keep-your-desk.md#how-soon-it-sees-a-new-message) when the desk noted no change on the ticket, and whoever waited
+when the desk was connected does not count. Keep the time you saw on your first read and start your agent when a later
 one is higher. Your agent then reads up to 100 known waits with `happytohelp.outside_desk.list`,
 which needs its own scope. Without the field, this read tells you nothing about the desk.
 

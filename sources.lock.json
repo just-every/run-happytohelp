@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "ef80d7df9a308ffc46bc9a399def190d3dbffcbdc1e5ad5a7e987de1c8d5b988",
+      "sha256": "9f9c4c5af1d14bc4c027e864cacb0d15558a28ac221aa7cd7e7f109bbde4f959",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "5acba79fdb50b86a05f0e0fbb77e306c8eaa49dc363608abd7f25a6b84c8f27a",
+      "sha256": "f5ee33a5b5ed5cb00c026ddbce9cf11c44724de868f3cc2b1665ad87c7c80d2f",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3133,11 +3133,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "2a20705d02b892eba59bafcb381069b4b6d71b6895f58e07ada47ba74035b1a6",
+      "sha256": "337c060c7e2d5a3fb47b4f680d607f520e01aaac198ef867ccb6b1b8ca8f5afb",
       "executable": false
     },
     "package.json": {
-      "sha256": "32003d37a58bf47dad63270392f8de6f44287684ab38fa02f326288f6ee10a60",
+      "sha256": "92bd661218ab33073ddf93a87d263c2e23ca99c30494212c40d4b8f7289c43ca",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3225,11 +3225,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b78240d91bd92e2cf56bc8f1c5dee8d34cfa094d933063efbb2081fee5bf73c6",
+      "sha256": "99a1680e51642885c26fba7a7a6622905243b7b9e12ef05ae181fcb89e8f11c3",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "d74f3797569d74a8e5cf738abdebdbdcdaa6ec6b2b1066885da32a322c8d1e0a",
+      "sha256": "5c6ef274d324cd5b5010880c8d2be6220334ab13bb3caf371b2c58f49e4378bb",
       "executable": false
     },
     "rer-project.json": {
@@ -4653,7 +4653,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "75e05ce7109282d5613e1b7f56bd713e51b9804c4b37d3231742570bb9125bfe",
+      "sha256": "71ccea824553faa0f650f3642ae364b504baa19f822b3cea6fb45dfe207746a1",
       "executable": false
     },
     "size-check.json": {

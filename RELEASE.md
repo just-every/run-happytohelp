@@ -1,54 +1,44 @@
-# HappyToHelp 0.4.145
+# HappyToHelp 0.4.146
 
-The guide now shows how to keep Freshdesk with your own agent on one computer, without a Cloudflare plan. The page that connects a desk says more exactly what your agent may do, and the privacy page says where your data goes. **Only words changed.** HappyToHelp works as in 0.4.144.
+If a customer writes while your agent is working, the timer now checks again after the work finishes. You can also ask the timer to bring HappyToHelp back after a restart on [your own computer](https://github.com/just-every/run-happytohelp/blob/v0.4.146/docs/keep-your-desk.md#on-your-own-computer-without-a-cloudflare-plan).
 
-**What is new**
+**Choose what starts on your computer**
 
-- **A guide for your own computer.** [Keep your help desk](https://github.com/just-every/run-happytohelp/blob/v0.4.145/docs/keep-your-desk.md#on-your-own-computer-without-a-cloudflare-plan) has the steps, what stops when the computer sleeps or restarts, what leaves the computer, what stays on it and who could do what.
-- **A clearer page to connect your desk.** It said that your agent writes "answers on tickets" and that none goes out before your first yes. Now it keeps two things apart. With a **Look only** or **Look and work** key, your agent cannot send an answer to a customer. The Freshdesk key itself can do all that its person may do there.
-- **A more exact privacy page.** It says what is stored [on your own computer](https://github.com/just-every/run-happytohelp/blob/v0.4.145/docs/PRIVACY.md#on-your-own-computer) and which [mail goes through Run Edit Run](https://github.com/just-every/run-happytohelp/blob/v0.4.145/docs/PRIVACY.md#mail-through-run-edit-run). Until now it said that no central service receives your customers' data. With a conversation mailbox from Run Edit Run, their mail does go through it.
+- **By hand, as before.** The update turns nothing on. Start HappyToHelp with `rer dev --detach`. You can ask your agent to look whenever you like.
+- **Just the timer.** Run `node scripts/desk-watch/main.mjs on` to check for waiting messages every five minutes by default. You still start the app yourself.
+- **The timer and the app.** With HappyToHelp running, follow [Bring HappyToHelp back after a restart](https://github.com/just-every/run-happytohelp/blob/v0.4.146/docs/keep-your-desk.md#bring-happytohelp-back-after-a-restart). Add `--app` to `on` in the same folder. The timer can restart that copy if `rer` reports an unexpected end. On a Mac you need to sign in first. On Linux the next scheduled check can start it.
+- **Your stop holds.** After `rer dev --stop` or Ctrl+C, start the app yourself. **Pause agents** lets the app come back but keeps the agent paused. Run `node scripts/desk-watch/main.mjs status` to see what happened.
 
-**Before you rely on it**
+**What the timer checks**
 
-- **Customer data leaves your computer.** Your agent sends what it reads to whoever runs its model, such as Anthropic or OpenAI: tickets, customers' names and your team's private notes. Its notes go to Freshdesk.
-- **Nothing starts HappyToHelp again** after the computer restarts or HappyToHelp crashes. Run `rer dev --detach` yourself.
-- **It costs no Cloudflare plan, but it is not free of all cost.** Your Freshdesk plan must have API access, and your agent uses your own Claude or Codex plan.
-- **Tried with invented people only:** an invented Freshdesk and a stand-in for the agent, never a real Freshdesk account. We did not let a Mac really sleep or restart, and did not try Zendesk on a local copy.
-- **Disconnect a help desk before you delete its workspace.** Otherwise the encrypted key to it stays stored. A Freshdesk key also has to be ended in Freshdesk.
+After each successful run, the [timer](https://github.com/just-every/run-happytohelp/blob/v0.4.146/docs/keep-your-desk.md#start-your-agent-only-when-a-customer-waits) checks for new messages. If it sees one waiting, it can start your agent again immediately. Otherwise it waits 20 to 80 seconds and checks once more. A message your desk reports late, or one that arrives after a quiet check, can still wait until a later interval. A manual `look` checks once.
 
-**What stays**
+An interrupted start counts as a failure. The first retry for that message alone is due 30 minutes after the start if the customer still waits. A new message can start your agent sooner. Check the ticket and the last run before acting on an uncertain result.
 
-- No new tool, permission, setting or migration.
-- **The rule from 0.4.144 on mail that is unclear still holds.** After `reply_unconfirmed`, your agent stops: no second try, no change of who is on the ticket and no new request for your yes. Compare, for each person, the delivery record in HappyToHelp with your mail provider. A changed text, address or file can still reach somebody twice.
+**What stays the same**
 
-**Coming from an older version**
+- A **Look and work** key lets the agent leave private notes. A person sends answers. **Look only** cannot leave notes. The Freshdesk key itself has its owner's rights in Freshdesk.
+- No Cloudflare plan is needed for a local copy. Freshdesk needs API access. Each start uses your Claude or Codex plan. Your agent sends what it reads, including tickets, names, email addresses and private notes, to its model provider. Notes go to your desk. See [local privacy](https://github.com/just-every/run-happytohelp/blob/v0.4.146/docs/PRIVACY.md#on-your-own-computer) and [mail through Run Edit Run](https://github.com/just-every/run-happytohelp/blob/v0.4.146/docs/PRIVACY.md#mail-through-run-edit-run).
+- After `reply_unconfirmed`, stop. Do not try again, change recipients or ask for approval again. Check delivery for each person with your mail provider. Even a changed message can reach someone twice.
 
-You can go straight to 0.4.145. What else you get, and what else to know, stands under each version in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.145/CHANGELOG.md).
+We used fictional tickets and stand-ins for the desk, agent and scheduler. We tested ending and starting the local app. We did not restart a computer, test a real sign-in or use a live help desk or agent.
 
-### Upgrading from 0.4.144
+### Upgrading from 0.4.145
 
-**From 0.4.144 there is no migration.** There is no new setting on the Worker, no new tool and no changed permission.
+There is no migration, new agent permission or Worker setting. Keep the same data and use one version at a time. If you have a timer, it keeps a copy of its program. **Run `on` again after updating. Do not run `off` first.** That would erase its record of messages.
 
-1. **Settle what is open first.** Open each interrupted request under **Agents** and note whether it was done. Answer the requests that wait for a yes, or let your agent take them back. Let scheduled and queued mail leave, or cancel what is scheduled. Do this before you pause: a scheduled reply is cancelled when its time comes during a pause.
-2. **Check every copy that is unclear.** For each person, compare the delivery record in HappyToHelp with the mail provider. Never send, approve or replay anything again to find out. What nobody can clear up stays noted as unclear.
-3. **If you use the timer,** choose **Pause agents** on `/agents`. Then run `node scripts/desk-watch/main.mjs look` until it says that agents are paused. While it says "Another look is still running", your agent is still at work. Do not run `off`: the timer would forget which messages it already started your agent for.
-4. **Pause and drain** writers, agents, schedules, consumers and delivery. Record the serving Worker and its bindings, and back up D1, R2 and Durable Objects together.
-5. **Start 0.4.145 on the same stores.** Never let both versions serve at the same time. Keep every migration and its ledger entry.
-6. **Refresh tool discovery** with `tools/list`, and look under **Agents & rules** whether your rules and grants are as before. Then resume.
-7. **Run `on` again from the new folder,** right after you resume and with the same options as before. It ends with an error while agents are paused. It keeps what the timer remembers.
+1. Check interrupted requests and settle open approvals. Let queued mail finish and let scheduled mail go out or cancel it before pausing. A scheduled reply due during a pause is cancelled. For each uncertain delivery, compare HappyToHelp with the provider for each recipient. Leave anything still unclear marked as such.
+2. Choose **Pause agents** on `/agents`. If you use the timer, run `node scripts/desk-watch/main.mjs look` and wait until it reports the pause. If another look is running, let it finish and check again.
+3. Stop writers and drain schedules, consumers and delivery. On your computer, stop the app with `rer dev --stop` and keep the installation, local data, settings and timer history together. For a hosted copy, record the Worker and its bindings and back up D1, R2 and Durable Objects together.
+4. Start 0.4.146 on the same stores. Keep the migrations and their ledger. Refresh `tools/list` and check your rules and grants. Resume when ready.
+5. If you use the timer, run `node scripts/desk-watch/main.mjs on` from 0.4.146 with all your usual options, including `--agent codex` if you use Codex. Add `--app` only if you want it. A missing option goes back to its default. `on` needs the app running and agents resumed. Check `status` after the first run.
 
-**Straight from an older version:** the migrations of the versions between are needed, once and in their order. The steps under **Upgrading from** in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.145/CHANGELOG.md) name them, and the other steps there hold too.
+If you changed your copy, save those changes and reapply them after updating. From an older version, read the [intervening releases](https://github.com/just-every/run-happytohelp/blob/v0.4.146/CHANGELOG.md) and apply their steps and migrations once, in order.
 
-**If you changed your own copy:** copy those changes first, take our files of 0.4.145, and put your changes back afterwards.
+### Returning to 0.4.145
 
-### Returning to 0.4.144
+**To undo just the automatic start,** run `on` again with your other options and leave out `--app`. This keeps the timer and its history. `off` removes both and leaves the agent's key in place. An app already running or starting may stay up. Use `rer dev --stop` to stop it.
 
-**You can undo**, to 0.4.144 on the same stores. No statement is needed, and no migration is undone. The update and the way back send nothing to a customer by themselves. The refusal of a second copy is in both versions.
+**To go back to 0.4.145,** settle, check, pause, wait and back up as above. Resolve any interrupted work first. Restore the 0.4.145 code and settings on the same stores, or the recorded Worker and bindings. Keep the migration ledger. Refresh tool discovery, check rules and grants, then resume. If you used the timer, run `on` from 0.4.145 with your usual options, without `--app`. This replaces the timer's program and keeps its history. Start the app yourself after a restart. New messages during work can wait until the next interval.
 
-Take the same steps in the same order: settle, check every unclear copy, pause agents and wait for the timer, pause and drain, and back up D1, R2 and Durable Objects together. Restore the recorded 0.4.144 Worker and its bindings, keep the migration ledger as it is, refresh tool discovery, check your rules and resume. Run `on` from the folder of 0.4.144 with the same options, not `off`.
-
-**The older words come back.** The page that connects a desk again says less about what the connection could do, and the privacy page again leaves out the mail through Run Edit Run. What this version says about both is still true on 0.4.144.
-
-**Back to a version older than 0.4.144, if you came straight from there:** follow **Returning to** under each version between in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.145/CHANGELOG.md) too, with the Worker you recorded. Below 0.4.144 a partly accepted reply can go out a second time. Where the Business may only ask, never go back past 0.4.131. Keep the migrations and their ledger entries.
-
-Never replay jobs, approvals or provider requests.
+Never replay jobs, approvals, sends or provider requests to find out what happened. Before going back further, read each earlier release's limits. Below 0.4.144 a partly accepted reply can go out twice. Where the Business may only ask, never go back past 0.4.131.

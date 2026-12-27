@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {lostResponse} from '../email/app.mjs'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
 import {autonomousPolicy,seconds,signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
@@ -7,9 +8,9 @@ const reply='happytohelp.conversations.reply',start='happytohelp.conversations.s
 const publish='happytohelp.articles.publish',update='happytohelp.conversations.update'
 const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'
 
-export async function shop(t,startApp){
+export async function shop(t,startApp,mailFixture=()=>Response.json({id:'fixture-'+randomUUID()})){
  const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,start:startApp,
-  outbound:request=>Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
+  outbound:request=>request.url===resend?mailFixture(request):Response.json({Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
  const {app,owner,context}=f
  t.after(()=>app.close())
  await f.connect();await f.adopt()
@@ -795,4 +796,141 @@ export async function keptAnswerJourney(t){
  await app.ok(`/api/management/projects/${owner.projectId}/contacts/${(await app.first('SELECT contact_id FROM conversations WHERE id=?',una.id)).contact_id}/erase`,{token:owner.token,body:{}})
  const {status,data}=await today(una.request.arguments)
  assert.deepEqual([status,data],[404,{code:'native_approval_unavailable'}])
+ await answeredCopies(t)
+}
+
+/** One approved reply, one transcript turn, but each recipient gets a separate provider decision. */
+async function answeredCopies(t){
+ const attempts=[],accepted=[],responses=new Map()
+ const {app,owner,write,call,args,decide,view,shows,f,context}=await shop(t,undefined,async request=>{
+  const {to:[to]}=await request.json()
+  attempts.push(to)
+  if(responses.get(to)==='failed')return Response.json({message:'Refused'},{status:422})
+  if(responses.get(to)==='pending')return new Response(null,{status:429})
+  accepted.push(to)
+  return responses.get(to)==='unknown'?lostResponse():Response.json({id:randomUUID()})
+ })
+ const dashboard='/api/dashboard/projects/'+owner.projectId
+ const readOnly=async id=>{
+  const {ticket,messages}=(await call(read,{id},undefined,await f.boundBearer([read],context.consent))).content
+  assert.equal(ticket.requester,undefined)
+  const [item]=ticket.asked_owner
+  assert.doesNotMatch(JSON.stringify(item),/@example\.test|notification:|provider_id/)
+  return {item,messages,requester:ticket.requester_id,scheduled:ticket.scheduled_replies?.[0]}
+ }
+ const cases=[
+  ['one','accepted','failed','partial'],['two','failed','accepted','partial'],
+  ['both','accepted','accepted','accepted'],['neither','failed','failed','failed'],
+  ['lost','unknown','accepted','unknown'],['held','pending','accepted','pending'],
+ ]
+ const samples={}
+ // The queue names each approved reply whose mail needs somebody, with the same outcome and the same next step as its ticket.
+ const queued=async()=>{
+  const {owner_answers}=(await call(list,{needs_reply:true})).content
+  assert.doesNotMatch(JSON.stringify(owner_answers),/@example\.test|Your parcel/)
+  const entries=Object.fromEntries((owner_answers?.tickets??[]).map(({id,answer,mail,next})=>[id,{answer,mail,next}])),needs={}
+  for(const {id} of Object.values(samples)){
+   const {item:{answer,mail,next}}=await readOnly(id)
+   if(['failed','partial','unknown'].includes(mail.state))needs[id]={answer,mail,next}
+  }
+  assert.deepEqual(entries,needs)
+  return Object.keys(needs).length
+ }
+ for(const [label,requester,cc,state] of cases)for(const later of [true,false]){
+  const name=(later?'later-':'now-')+label,id=await write(name),from=name+'@example.test',other=name+'-cc@example.test'
+  await app.ok(dashboard+'/conversations/'+id+'/participants',{token:owner.token,body:{email:other}})
+  responses.set(from,requester);responses.set(other,cc)
+  const value={...await args(id,'Your parcel is ready, '+name+'.','Check this exception.'),...(later?{send_at:new Date(Date.now()+3600000).toISOString()}:{})}
+  const {approval,request}=await call(reply,value)
+  assert.deepEqual((await view(approval)).summary.recipients,[from,other])
+  await shows(request,'pending')
+  const before=attempts.length,taken=accepted.length
+  assert.equal(await decide(approval),'executed')
+  if(later){
+   const waiting=await readOnly(id)
+   assert.deepEqual([waiting.item.answer,waiting.item.mail.state,waiting.messages.length,attempts.length],['yes_scheduled','scheduled',1,before])
+   await app.db.prepare('UPDATE workflow_schedules SET due_at=? WHERE id=?').bind(Date.now()-1,waiting.scheduled.id).run()
+   await app.scheduled()
+  }
+  const {item,messages,scheduled}=await readOnly(id)
+  assert.deepEqual(attempts.slice(before),[from,other])
+  assert.deepEqual(accepted.slice(taken),[from,other].filter(to=>['accepted','unknown'].includes(responses.get(to))))
+  assert.equal(messages.length,2)
+  assert.deepEqual([item.mail.state,item.mail.requester,item.mail.cc[cc]],[state,requester,1],name)
+  assert.equal(item.answer,state==='accepted'?'yes_sent':state==='failed'?'yes_not_sent':later&&state==='pending'?'yes_scheduled':'yes_unknown')
+  if(later)assert.equal(scheduled.state,({accepted:'sent',partial:'failed',failed:'failed',pending:'sending',unknown:'uncertain'})[state])
+  assert.match(item.next,/Do not send it again/)
+  if(state==='partial'||state==='unknown')assert.match(item.next,/check each copy/)
+  if(item.mail.copies.accepted)assert.match(item.next,/does not confirm receipt/)
+  samples[name]={id,item,value,message:messages[1].id}
+ }
+ const size=async()=>[attempts.length,accepted.length,(await app.first('SELECT count(*) n FROM agent_door_approvals')).n,(await app.first('SELECT count(*) n FROM messages')).n]
+ const before=await size()
+ assert.deepEqual(before,[24,14,12,24])
+ await app.configure({})
+ for(const {id,item} of Object.values(samples))assert.deepEqual((await readOnly(id)).item,item)
+ assert.equal(await queued(),8)
+ assert.deepEqual(await size(),before)
+ // Receipt by a server and a bounce are later evidence, separate from acceptance.
+ const both=samples['now-both'],primary='message:'+both.message+':notification'
+ const {contact_id}=await app.first('SELECT contact_id FROM conversation_participants WHERE conversation_id=?',both.id)
+ for(const [id,state] of [[primary,'delivered'],[primary+':contact:'+contact_id,'bounced']]){
+  await app.db.prepare('INSERT INTO resend_reply_events(event_hash,delivery_id,state,occurred_at) VALUES(?,?,?,?)').bind(randomUUID(),id,state,Date.now()).run()
+ }
+ const reported=(await readOnly(both.id)).item
+ assert.deepEqual([reported.mail.copies.accepted,reported.mail.requester_delivery,reported.mail.delivered_to_server,reported.mail.bounced],[2,'delivered',1,1])
+ assert.match(reported.next,/receiving mail servers.*does not confirm receipt.*Do not send it again/)
+ // A new projection must leave original and fresh key decisions alone.
+ const one=samples['now-one'],two=samples['now-two']
+ for(const sample of [one,two,samples['later-one'],samples['later-two']]){
+  const original=await call(reply,sample.value)
+  assert.ok(original.content?.message||original.content?.scheduled)
+  assert.equal((await call(reply,{...sample.value,idempotency_key:randomUUID()})).error.code,'revision_conflict')
+ }
+ assert.deepEqual(await size(),before)
+ // Missing historical evidence never promotes the primary slot to requester or a single failure to total failure.
+ await app.db.prepare("DELETE FROM notification_publications WHERE kind='message' AND work_id=?").bind(one.message).run()
+ const legacy=(await readOnly(one.id)).item
+ assert.deepEqual([legacy.answer,legacy.mail.requester,legacy.mail.cc,legacy.mail.copies.accepted],['yes_unknown','unknown',null,1])
+ await app.db.prepare("DELETE FROM email_deliveries WHERE id>?1 AND id<?1||';'").bind('message:'+two.message+':notification').run()
+ const gap=(await readOnly(two.id)).item
+ assert.deepEqual([gap.answer,gap.mail.copies.unknown],['yes_unknown',1])
+ assert.match(gap.next,/Do not send it again/)
+ assert.equal(await queued(),8)
+ const cancelled=await write('cancelled')
+ const later={...await args(cancelled,'Your parcel will be ready tomorrow.','Check this exception.'),send_at:new Date(Date.now()+3600000).toISOString()}
+ const {approval}=await call(reply,later)
+ assert.equal(await decide(approval),'executed')
+ const {scheduled}=await readOnly(cancelled)
+ await app.ok(dashboard+'/workflow-schedules/'+scheduled.id,{method:'PATCH',token:owner.token,body:{action:'cancel'}})
+ const stoppedSchedule=await readOnly(cancelled)
+ assert.deepEqual([stoppedSchedule.item.answer,stoppedSchedule.item.mail.state,stoppedSchedule.messages.length],['yes_not_sent','cancelled',1])
+ assert.match(stoppedSchedule.item.next,/cancelled/i)
+ // A stored reason can itself advise another reply. The mark takes precedence.
+ await app.db.prepare("UPDATE workflow_schedules SET reason='Review the requester and recipients, check prior deliveries and compose a new reply if needed.' WHERE id=?").bind(scheduled.id).run()
+ assert.ok((await call(leave,{id:stoppedSchedule.requester,do_not_write:true,message_id:later.last_message_id,idempotency_key:randomUUID()})).content)
+ const quietCancellation=(await readOnly(cancelled)).item
+ assert.match(quietCancellation.next,/cancelled.*Do not write to them/)
+ assert.doesNotMatch(quietCancellation.next,/compose a new reply/)
+ await app.db.prepare('DELETE FROM workflow_schedules WHERE id=?').bind(scheduled.id).run()
+ const missing=(await readOnly(cancelled)).item
+ assert.deepEqual([missing.answer,missing.mail.state],['yes_unknown','unknown'])
+ assert.match(missing.next,/Do not write to them/)
+ const marked=samples['later-two']
+ assert.ok((await call(leave,{id:(await readOnly(marked.id)).requester,do_not_write:true,message_id:marked.value.last_message_id,idempotency_key:randomUUID()})).content)
+ const stopped=(await readOnly(marked.id)).item
+ assert.deepEqual(stopped.mail,marked.item.mail)
+ assert.match(stopped.next,/Do not write to them/)
+ assert.doesNotMatch(stopped.next,/Ask the owner|write to the customer again/)
+ assert.deepEqual(await size(),[before[0],before[1],before[2]+1,before[3]+1])
+
+ // The primary copy can belong to a participant when the requester opted out.
+ const quiet=await write('quiet'),participant='reader@example.test'
+ await app.ok(dashboard+'/conversations/'+quiet+'/participants',{token:owner.token,body:{email:participant}})
+ await app.db.prepare("UPDATE contacts SET metadata_json=json_set(coalesce(metadata_json,'{}'),'$.portal_notification_emails',0) WHERE id=(SELECT contact_id FROM conversations WHERE id=?)").bind(quiet).run()
+ const held=await call(reply,await args(quiet,'Your parcel is at reception.','Check the location.'))
+ assert.deepEqual((await view(held.approval)).summary.recipients,[participant])
+ assert.equal(await decide(held.approval),'executed')
+ const {item:{mail}}=await readOnly(quiet)
+ assert.deepEqual([mail.requester,mail.cc.accepted,attempts.slice(before[0])],['excluded',1,[participant]])
 }

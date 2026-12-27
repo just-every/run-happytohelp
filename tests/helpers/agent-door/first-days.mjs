@@ -5,6 +5,7 @@ import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-doo
 
 const reply='happytohelp.conversations.reply',list='happytohelp.conversations.list',read='happytohelp.conversations.read'
 const integrations='happytohelp.integrations.read',operations='happytohelp.operations.read'
+const leave='happytohelp.people.do_not_write',setStatus='happytohelp.conversations.status'
 const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'
 const minute=60000,hour=60*minute
 
@@ -13,14 +14,24 @@ const minute=60000,hour=60*minute
 export async function firstDaysJourney(t){
  let refusing=false
  const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,
-  outbound:request=>request.url===resend&&refusing?Response.json({name:'internal_server_error'},{status:500}):Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
+  outbound:(request,{body})=>{
+   if(request.url!==resend)return Response.json({Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})
+   const {text,to}=JSON.parse(body)
+   if(refusing)return Response.json({name:'internal_server_error'},{status:500})
+   if(text.includes('Decision for unclear'))return new Response('{') // acknowledgement cut short
+   if(text.includes('Decision for pending'))return Response.json({},{status:429})
+   if(text.includes('Decision for failed')||text.includes('Decision for mixed')&&to.includes('mixed@example.test'))return Response.json({},{status:422})
+   return Response.json({id:'fixture-'+randomUUID()})
+  }})
  const {app,owner,context}=f
  t.after(()=>app.close())
  await f.connect();await f.adopt()
- const rpc=async(method,params={},name)=>{
-  const version='2026-07-28',token=await f.boundBearer([list,read,reply,integrations,operations],context.consent)
-  return (await app.call('/mcp',{token,headers:{'Mcp-Method':method,...(name&&{'Mcp-Name':name}),'MCP-Protocol-Version':version,Accept:'application/json, text/event-stream'},
-   body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})).data.result
+ const rpc=async(method,params={},name,meter)=>{
+  const version='2026-07-28',token=await f.boundBearer([list,read,reply,integrations,operations,...(name===leave||name===setStatus?[name]:[])],context.consent)
+  const response=await app.call('/mcp',{token,headers:{...(meter&&{'x-test-meter-d1':'1'}),'Mcp-Method':method,...(name&&{'Mcp-Name':name}),'MCP-Protocol-Version':version,Accept:'application/json, text/event-stream'},
+   body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})
+  if(meter)for(const key of ['statements','rows-read'])meter[key]=Number(response.headers.get('x-test-d1-'+key))
+  return response.data.result
  }
  const call=async(name,args={})=>{
   const result=await rpc('tools/call',{name,arguments:args},name),meta=result._meta
@@ -153,6 +164,8 @@ export async function firstDaysJourney(t){
  refusing=false;await answer(bo,'Here it is once more.');await settle()
  assert.equal((await call(integrations)).content.email.not_leaving,undefined)
 
+ await ownerMailQueue({t,app,f,rpc,call,write,decide,settle,mail,answer,ann})
+
  // A reply held for approval: the owner says no, and nothing was sent. (When the owner is mailed about a customer
  // who waits is the journey in helpers/notify/agent-answers.)
  for(const row of (await person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at))await person('/agents/api/standing/'+row.id+'/take-back',{})
@@ -170,4 +183,68 @@ export async function firstDaysJourney(t){
  const single=await answer(dan,'We ship to Perth every week.')
  assert.match(single.words.covers,/one call only/)
  assert.match(single.words.how_to_allow_replies,/own-ask/)
+}
+
+// A message is in the ticket even when its email failed. Returning managers find it beside the waiting turns.
+async function ownerMailQueue({t,app,f,rpc,call,write,decide,settle,mail,answer,ann}){
+ const queue=async meter=>(await rpc('tools/call',{name:list,arguments:{needs_reply:true}},list,meter)).structuredContent
+ const cases={}
+ for(const name of ['failed','unclear','mixed','pending','accepted','widget','cancelled','declined']){
+  const id=name==='widget'?(await f.intake('Where is my order?')).id:await write(name+'@example.test','Order '+name,'Where is my order?')
+  if(name==='mixed')await app.sql("INSERT INTO conversation_participants(id,conversation_id,contact_id,created_at,joined_via) SELECT ?,?,contact_id,?,'operator' FROM conversations WHERE id=?",randomUUID(),id,Date.now(),ann)
+  const {ticket:{revision,last_message_id}}=(await call(read,{id})).content
+  const schedule=name==='cancelled'?{send_at:new Date(Date.now()+hour).toISOString()}:{}
+  const {approval}=await call(reply,{id,revision,last_message_id,...schedule,content:'Decision for '+name+'.',ask_owner:'Please check this.',money:'none',idempotency_key:randomUUID()})
+  assert.ok(approval,name)
+  const no=name==='declined'
+  assert.equal(await decide(approval,no?'reject':'approve'),no?'rejected':'executed')
+  if(schedule.send_at){
+   const [{id:scheduled_id,state}]=(await call(read,{id})).content.ticket.scheduled_replies
+   assert.equal(state,'waiting')
+   assert.equal((await call('happytohelp.conversations.unschedule',{id,scheduled_id,idempotency_key:randomUUID()})).content.ticket.state,'cancelled')
+  }
+  cases[name]=id
+ }
+ await settle()
+ const {failed,unclear,mixed,declined}=cases
+ const evidence=async()=>[mail().length,await app.first('SELECT count(*) approvals,(SELECT count(*) FROM messages) messages,(SELECT count(*) FROM email_deliveries) deliveries FROM agent_door_approvals')]
+ const before=await evidence(),cost={}
+ const check=async()=>{
+  const {conversations,owner_answers}=await queue(cost)
+  assert.deepEqual(conversations.filter(row=>Object.values(cases).includes(row.id)).map(row=>row.id).sort(),[declined,cases.cancelled].sort())
+  assert.deepEqual(owner_answers.tickets.map(row=>[row.id,row.answer]).sort(),[[declined,'no'],[failed,'yes_not_sent'],[unclear,'yes_unknown'],[mixed,'yes_unknown']].sort())
+  assert.deepEqual(owner_answers.tickets.filter(row=>row.mail).map(row=>[row.id,row.mail.state]).sort(),[[failed,'failed'],[unclear,'unknown'],[mixed,'partial']].sort())
+  assert.match(owner_answers.meaning,/Never send such a reply again/)
+  assert.doesNotMatch(JSON.stringify(owner_answers),/Decision for|@example.test|Provider HTTP/)
+ }
+ await check()
+ await app.configure({})
+ await check()
+ for(const [name,state,accepted] of [['failed','failed'],['unclear','uncertain'],['pending','sending'],['accepted','sent',1],['mixed','failed',1],['widget','not_recorded']]){
+  const {messages}=(await call(read,{id:cases[name]})).content
+  const status=messages.at(-1).email_status
+  assert.deepEqual([status.state,status.accepted_copies],[state,accepted],name)
+ }
+ assert.equal((await call(list,{needs_reply:true,q:'Order'})).content.owner_answers,undefined)
+ assert.deepEqual(await evidence(),before)
+ // Even with failed mail, a do-not-write mark stands until the customer writes again.
+ const again=text=>app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},
+  body:{from:'failed@example.test',to:inbound,messageId:'<'+randomUUID()+'@example.test>',subject:'Re: Order failed',text,conversationId:failed}})
+ await again('Please do not write to me again.')
+ const {ticket}=(await call(read,{id:failed})).content
+ assert.ok((await call(leave,{id:ticket.contact_id,do_not_write:true,message_id:ticket.last_message_id,idempotency_key:randomUUID()})).content)
+ const listed=async()=>(await queue()).owner_answers.tickets.map(row=>row.id).sort()
+ assert.deepEqual(await listed(),[unclear,mixed,declined].sort())
+ await again('One more question, did you check it?')
+ assert.deepEqual(await listed(),[failed,unclear,mixed,declined].sort())
+ assert.ok((await answer(failed,'We checked the order today.')).content.message.id)
+ assert.deepEqual(await listed(),[unclear,mixed,declined].sort())
+ for(const id of [unclear,mixed,declined]){
+  const {ticket_version:version}=(await call(read,{id})).content.ticket
+  assert.ok((await call(setStatus,{id,version,status_id:'solved',idempotency_key:randomUUID()})).content)
+ }
+ const empty={}
+ assert.equal((await queue(empty)).owner_answers,undefined)
+ t.diagnostic('Signed needs_reply with four owner answers and with none '+JSON.stringify({cost,empty}))
+ assert.ok(empty.statements>0&&cost.statements===empty.statements,JSON.stringify({cost,empty}))
 }

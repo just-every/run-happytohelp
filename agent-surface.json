@@ -1656,7 +1656,7 @@
                   "items": {
                     "type": "object"
                   },
-                  "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent, or every mail with them was refused), yes_unknown (he said yes, and HappyToHelp cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+                  "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent, or every mail with them failed), yes_unknown (he said yes, and not every copy is known to be accepted: mail.state says whether only some were, one is still pending or nobody knows), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. mail comes with a yes that was carried out: state for the whole, requester for the requester’s own copy, cc for the copies of everybody else, null when they cannot be told apart, and copies for all together. accepted means that the mail provider took a copy, not that anybody received it. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
                 },
                 "facts": {
                   "type": "array",
@@ -2505,6 +2505,27 @@
                     "answered_at": {
                       "type": "string"
                     },
+                    "mail": {
+                      "type": "object",
+                      "description": "Only for a reply that he approved and that was carried out: the same as mail under ticket.asked_owner.",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "failed",
+                            "partial",
+                            "unknown"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ]
+                    },
+                    "next": {
+                      "type": "string",
+                      "description": "With mail: what became of it and what to do. The same as under ticket.asked_owner."
+                    },
                     "owner_note": {
                       "type": "string",
                       "description": "Why he said no. For you, never for a customer."
@@ -2525,7 +2546,7 @@
               "tickets"
             ],
             "additionalProperties": false,
-            "description": "Only with needs_reply, on its first page: tickets where the owner said no to an ask_owner reply, or said yes to words that were not sent or may not have been, and the customer has had no reply since. These need you although the queue may not list them."
+            "description": "Only with needs_reply, on its first page: tickets where the owner said no to an ask_owner reply, or said yes to words whose mail failed, was accepted only for some or is unconfirmed, or that were not sent, and the customer has had no other reply since. These need you although the queue may not list them."
           },
           "older_waiting": {
             "type": "object",
@@ -2989,7 +3010,7 @@
                 "items": {
                   "type": "object"
                 },
-                "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent, or every mail with them was refused), yes_unknown (he said yes, and HappyToHelp cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+                "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent, or every mail with them failed), yes_unknown (he said yes, and not every copy is known to be accepted: mail.state says whether only some were, one is still pending or nobody knows), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. mail comes with a yes that was carried out: state for the whole, requester for the requester’s own copy, cc for the copies of everybody else, null when they cannot be told apart, and copies for all together. accepted means that the mail provider took a copy, not that anybody received it. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
               },
               "scheduled_replies": {
                 "type": "array",

@@ -30,8 +30,8 @@ export const whyNotSent=(reason:string|null)=>reason?reasons[reason]??reason:'It
 const next:Readonly<Record<string,string>>={
  waiting:'Nothing more is needed. It goes out by itself at its time.',
  cancelled:'Nothing was sent. Read the ticket as it is now. If the customer still needs an answer, write one that fits.',
- failed:'The words are on the ticket, but their email did not go out. Read email_status of the message before you write again.',
- uncertain:'Nobody knows whether it reached the customer, and it is not sent again by itself. Look for the message and its email_status, and ask a teammate before you send the same words.',
+ failed:'At least one copy of its email did not go out, and others may have. Read email_status of the message before you write again. If the owner had approved it, do what ticket.asked_owner says instead.',
+ uncertain:'Nobody knows whether it reached the customer, and it is not sent again by itself. Do not send the same words again. Look for the message and its email_status, and tell a teammate, who can check with the mail provider. If the owner had approved it, do what ticket.asked_owner says.',
 }
 
 /** The replies scheduled on a ticket, and what became of them. Connected applications do not get it. */

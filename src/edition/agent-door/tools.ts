@@ -121,7 +121,7 @@ export function happyTools(env:Env):ToolDefinition[]{
  const reportCutoffs=new WeakMap<object,number>()
  const tools:ToolDefinition[]=[
   read('conversations.list','Find support tickets, the latest customer message awaiting a reply, or replies whose email stopped after a requester change',['CONVERSATION-001','IDENTITY-001'],
-   schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a),'An empty queue also says under mail_arrival whether customer mail reaches HappyToHelp at all. With needs_reply, owner_answers names tickets where the owner said no to your ask_owner reply, or said yes to words that were not sent, and the customer still has no reply. '),
+   schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a),'An empty queue also says under mail_arrival whether customer mail reaches HappyToHelp at all. With needs_reply, owner_answers names tickets where the owner said no to your ask_owner reply, or said yes to words that were not sent or whose mail failed, went out only for some or is unconfirmed, and the customer has had no other reply. '),
   read('conversations.read','Read a support transcript, the exact waiting turn or one stopped reply',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
    const seen=async<T extends {ticket:object}>(read:T)=>{
     const full=await withWaitingDraft(env,c,a.id,await withScheduledReplies(env,c,a.id,await withOwnerAnswers(env,c,a.id,await withCustomerFacts(env,c,a.id,await withOtherDesk(env,c,a.id,await withRequesterProof(env,c,a.id,read))))))
@@ -136,7 +136,7 @@ export function happyTools(env:Env):ToolDefinition[]{
     if(a.needs_reply_message_id!==undefined)return seen(await waitingTurnRead(env,c,a.id,a.needs_reply_message_id,a.q))
     if(a.q!==undefined)throw invalidArgument('q','only together with needs_reply_message_id. To find tickets by subject, use happytohelp.conversations.list with q')
     return seen(await conversationRead(env,c,a.id,{history:a.include_history===true}))
-  },'Pass include_history for the ticket\'s change history. A reply marked with ask_owner shows here under ticket.asked_owner, with the owner\'s answer and what to do next. A reply scheduled with send_at shows under ticket.scheduled_replies, and so does what became of it. ticket.draft_waiting says that an unsent draft is saved, which your reply would delete. '),
+  },'Pass include_history for the ticket\'s change history. A reply marked with ask_owner shows here under ticket.asked_owner, with the owner\'s answer, what became of the mail for the requester and for everybody else, and what to do next. A reply scheduled with send_at shows under ticket.scheduled_replies, and so does what became of it. ticket.draft_waiting says that an unsent draft is saved, which your reply would delete. '),
   read('saved_replies.list','Find native saved replies',['MACRO-001','IDENTITY-001'],schema({q:{type:'string',maxLength:500},page:{type:'integer',minimum:1,maximum:1000000},limit:{type:'integer',minimum:1,maximum:100}},[]),(a,c)=>savedReplies(env,c,a)),
   read('saved_replies.read','Read a native saved reply',['MACRO-001','IDENTITY-001'],schema({id:string}),(a,c)=>savedReply(env,c,a.id)),
   read('notices.read','Inspect request_received and ticket_solved effective scopes, published workflow actions, survey eligibility, independent hold revisions, routing, claims, the AI reply mode, which no hold covers, and every message HappyToHelp can send a customer by itself, on or off, with what stops it',noticeClauses,schema(),(_,ctx)=>readNotices(env,ctx)),

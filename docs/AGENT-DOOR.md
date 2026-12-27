@@ -776,13 +776,27 @@ reason, the words, his `answer` and what to do `next`:
 | `answer` | What to do |
 | --- | --- |
 | `waiting` | Nothing. Do not ask again. You may tell the customer that you have asked. Once the hour in `runs_out_at` has passed, `next` asks you to [write it again](#after-the-hour-in-runs_out_at). |
-| `yes_sent` | It was sent by itself. `next` says so when its mail still waits for the mail provider. With several recipients, `email_status` of the message says whether one was refused. If `next` says that the customer wrote in between, check that their message is answered too. |
+| `yes_sent` | It was sent by itself, and the mail provider accepted every copy, or no email was addressed. If `next` says that the customer wrote in between, check that their message is answered too. |
 | `yes_scheduled` | He said yes to a reply with `send_at`. Do not send it again. `ticket.scheduled_replies` says how it stands. |
-| `yes_not_sent` | He said yes, but the customer did not get the words. `next` says which of two it is. **The words could no longer be sent,** for example because the ticket was closed or somebody else would now receive them: do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. **The mail provider refused every mail with the reply:** the reply is in the ticket, `email_status` says why its mail did not leave, and nothing is sent again by itself. His yes is used. Write again only if the customer still needs it. For what needed his yes, set `ask_owner` again, also with the same words. |
-| `yes_unknown` | He said yes, and HappyToHelp cannot tell whether the reply went out. Never send it again, also not with a new key. `next` says which of two it is. **The mail provider did not confirm the mail:** the reply is in the ticket, but that does not show that it was sent. Tell him, so that he can look for it at the mail provider. **HappyToHelp was [interrupted](#when-a-yes-is-interrupted):** read the ticket. If the reply is there, its `email_status` says how the mail stands. If the reply is not there, ask him. |
+| `yes_not_sent` | He said yes, but the customer did not get the words. `next` says which of two it is. **The words could no longer be sent,** for example because the ticket was closed or somebody else would now receive them: do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. **Every mail with the reply failed:** the reply is in the ticket, `email_status` says why its mail did not leave, and nothing is sent again by itself. His yes is used, so do not send it again. Check whether the customer can read the reply on the ticket. Take it up with the owner only if they still need it, and leave what happens next to him. |
+| `yes_unknown` | He said yes, and not every copy is known to be accepted. Never send it again, also not with a new key: somebody may have it. `next` says which it is. **Only some copies were accepted** (`mail.state` is `partial`), or **the outcome is not known** (`unknown`): the reply is in the ticket, but that does not show who was sent it. Ask him to check each copy at the mail provider. **A copy is still on its way** (`pending`): look again later. **HappyToHelp was [interrupted](#when-a-yes-is-interrupted):** read the ticket. If the reply is there, its `email_status` says how the mail stands. If the reply is not there, ask him. |
 | `no` | Do not send it and do not ask the same again. Answer the customer without it. `owner_note` holds his reason, when he gave one. Keep to it, also for other customers it plainly fits. It is for you: never quote or mention it to a customer. |
 | `no_answer` | He did not answer, and the request ran out or a yes can no longer send its words, for example because the ticket was closed or somebody else would now receive them. It has left his Today. Read the ticket and ask again with a reply that fits it, if it still matters. |
 | `withdrawn` | You took it back before he answered. Nothing was sent. You may ask again with a reply that fits the ticket. |
+
+**What became of the mail.** When his yes was carried out, `mail` stands beside `answer`:
+
+| Field | Meaning |
+| --- | --- |
+| `state` | `accepted`: the mail provider took every copy. `partial`: it took some and the others failed. `failed`: every copy failed. `pending`: a copy is still on its way. `unknown`: for at least one copy nobody knows. `not_addressed`: no email was due. `scheduled` and `cancelled` are for a reply with `send_at` that is not on the ticket |
+| `requester` | what became of the copy for the person who was requester when the reply was sent: `accepted`, `failed`, `pending`, `unknown`, or `excluded` when none was addressed to them |
+| `cc` | how many copies for everybody else were `accepted`, `failed`, `pending` or `unknown`. `null` when they cannot be told from the requester's |
+| `copies` | the same count for all copies together. A copy that he approved and that has no record counts as `unknown` |
+
+`accepted` means that the mail provider took the copy, not that anybody received it. When the
+provider reports more, `requester_delivery`, `delivered_to_server` and `bounced` say what the
+receiving mail servers answered. No address is shown. A reply that opened a follow-up is on
+that ticket, and `next` names it.
 
 If the customer is marked `do_not_write` and has written nothing on the ticket since they
 asked, `next` says so in place of all this: do not write to them, whatever he answered.
@@ -821,12 +835,16 @@ own sponsor and to whoever may answer the request, and to nobody else.
 answered and no longer waits in `needs_reply`. So the first page of
 `happytohelp.conversations.list` with `{"needs_reply":true}`, without another filter, names
 under `owner_answers` each ticket where he said no, with his reason in `owner_note`, or said yes and nothing
-was sent, and the customer has had no reply since. Read that ticket and answer the customer. The ticket
+was sent, or the mail failed, was accepted only for some or is unconfirmed, and the customer has had no other
+reply since. Read that ticket: `ticket.asked_owner` says what to do. For a reply that was carried out the entry has
+the same `mail` and `next` as the ticket: do not send that reply again, and do not write only to clear the list. The ticket
 leaves the list when you reply, also as a follow-up of a closed ticket, or solve it, and at
 the latest 30 days after his answer. A ticket that was solved before he answered leaves it
 when you set it to solved again or add a private note. The ticket of a customer who is
 marked `do_not_write` is not listed until they write again. The list looks at the newest 500 approval requests of
-the workspace. A yes that was sent is not listed.
+the workspace and names at most 20 tickets, the newest answers first. A yes whose every copy was accepted, or whose mail is
+still on its way, is not listed. Neither is a scheduled reply that was cancelled: `{"scheduled_reply":"not_sent"}`
+finds it, unless you or a teammate took it back.
 
 **What the owner sees.** Above Approve, his page shows what has been said on the ticket
 since the reply was written. His yes sends the exact words once, onto the ticket as he was
@@ -1659,14 +1677,15 @@ is sent by itself. Calling again with the same words, before the customer writes
 returns that reply with `already_sent` and sends nothing. `email_status` in it says
 whether the mail has gone or still waits for the mail provider. A repeat marks
 no fact as told: if it names `tells` that are still untold, `already_sent` says so. A
-reply whose email failed or bounced is not a repeat and can be sent again. A reply with
+reply whose email failed or bounced is not a repeat and can be sent again. If the owner
+had approved it through `ask_owner`, do what `ticket.asked_owner` says instead. A reply with
 the same files, by name and content, is a repeat too.
 
 When the mail provider did not confirm the first email, nobody knows whether the
 customer has it. The same words are then refused with `reply_unconfirmed` and
 `uncertain: true`. Do not send them again. Tell the owner, who can look for the email
 at the mail provider. If the owner had said yes to that reply, `ticket.asked_owner`
-answers `yes_unknown`, and `next` says the same.
+answers `yes_unknown`, `mail` says which copies are unclear, and `next` says the same.
 
 An answer made without an argument the tool does not know names it in
 `arguments_not_used`, with the arguments it accepts: a second text, and

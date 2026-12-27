@@ -1,4 +1,4 @@
-import type {Env} from '../../platform/env'
+import type {Env,Actor} from '../../platform/env'
 import {ticketUrl} from '../../modules/api-integrations/ticket-link'
 import {answeredThereToo} from '../../modules/move-in/other-desk'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
@@ -7,7 +7,7 @@ import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.
 import {canReadApproval,type ApprovalMark,type ApprovalRecord,type SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
 import type {CallResult,Runtime} from '../../vendor/agent-base/modules/agent-door/types'
 import {askReason,asksOwner,toolHold} from './ask-owner'
-import {redacted} from './read'
+import {actorFor,redacted} from './read'
 import {markedIsOver} from './marked-read'
 import {keepUnused,UNKNOWN} from '../../vendor/agent-base/modules/agent-door/interrupted'
 import {unproven} from '../../vendor/agent-base/modules/agent-door/person-proof'
@@ -18,6 +18,7 @@ import {WITHDRAW_TOOL,WITHDRAWN,withdrawnNext} from './withdraw-reply'
 import {whyNotSent as whyNotScheduled} from './scheduled-read'
 import {mailChanged} from '../../modules/integrations/email-sender'
 import {mailNow} from './mail-now'
+import {alone,nextAfterMail,readOwnerAnswerMail} from './owner-answer-mail'
 import {hasRunOut,runOutNext,runsOutAt} from './runs-out'
 import {passedUnread,withTimePassed} from './runs-out-page'
 
@@ -28,7 +29,7 @@ interface Marked extends ApprovalRecord {asked_at:string|null;scheduled?:string|
 type Reader=Pick<ToolContext,'person'|'origin'>
 type Answer='waiting'|'yes_scheduled'|'yes_sent'|'yes_not_sent'|'yes_unknown'|'no'|'no_answer'|'withdrawn'
 
-export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent, or every mail with them was refused), yes_unknown (he said yes, and HappyToHelp cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
+export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent, or every mail with them failed), yes_unknown (he said yes, and not every copy is known to be accepted: mail.state says whether only some were, one is still pending or nobody knows), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. mail comes with a yes that was carried out: state for the whole, requester for the requester’s own copy, cc for the copies of everybody else, null when they cannot be told apart, and copies for all together. accepted means that the mail provider took a copy, not that anybody received it. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
 const latest=5
 
 /** May this caller read the request: the sponsor of the agent that asked, or somebody who decides it. */
@@ -79,7 +80,6 @@ async function answerNow(env:Env,ctx:Pick<ToolContext,'origin'|'now'>,asked:Aske
  return answer==='waiting'&&asked.row.state==='pending'&&(await closedSince(env,asked.saved)||await markedIsOver(env,ctx.origin,asked.saved))?'no_answer':answer
 }
 
-const alone='His yes covers nothing else.'
 const stopped:Readonly<Record<string,string>>={
  ticket_closed_followup_required:'the ticket was closed in the meantime',
  revision_conflict:'something new had arrived on the ticket',
@@ -128,15 +128,28 @@ async function nextFor(env:Env,asked:Asked,answer:Answer){
  return `${before} ${leaveAlone}${asked.row.state==='pending'?` Withdraw the question with ${WITHDRAW_TOOL} and its approval_id.`:''}`
 }
 
+/** Keep the ticket projection separate from the answer used to decide repeated calls. */
+async function ticketAnswer(env:Env,ctx:ToolContext,actor:Actor,ticketId:string,item:Asked){
+ if(item.row.state!=='executed'){
+  const answer=await answerNow(env,ctx,item),note=answer==='no'?ownerNote(item.result):undefined
+  return {answer,...(note?{owner_note:note}:{}),next:await nextFor(env,item,answer)+(note?' '+notePrivate:'')}
+ }
+ const said=await readOwnerAnswerMail(env,actor,ticketId,item.saved,item.result?.result),{answer,mail}=said
+ // A cancellation reason can include advice to compose a new reply.
+ if(await leftAlone(env,ticketId))return {answer,mail,next:said.detail+' '+leaveAlone}
+ const since=answer==='yes_sent'&&await wroteBefore(env,item)?' The customer wrote after you asked and before it went out. Check that their message is answered too.':''
+ return {answer,mail,next:nextAfterMail(said)+since}
+}
+
 /** What the owner was asked about this ticket and what he said, inside the ticket. Connected applications do not get it. */
 export async function withOwnerAnswers<T extends {ticket:object}>(env:Env,ctx:ToolContext,ticketId:string,read:T){
  if(ctx.clientId?.startsWith('edition:'))return read
  const asked=(await markedReplies(env,ctx,ticketId)).slice(0,latest)
  if(!asked.length)return read
- const entries=await Promise.all(asked.map(async item=>{
-  const answer=await answerNow(env,ctx,item),{args}=item.saved,note=answer==='no'?ownerNote(item.result):undefined
-  return {approval_id:item.row.id,asked_at:item.row.asked_at,reason:askReason(args),words:args.content,answer,...(runsOutAt(args)===null?{}:{runs_out_at:new Date(runsOutAt(args)!).toISOString()}),...(item.marks.length?{answered_at:item.marks.at(-1)!.at}:{}),...(note?{owner_note:note}:{}),
-   next:await nextFor(env,item,answer)+(note?' '+notePrivate:'')+(answer==='yes_sent'&&!await leftAlone(env,ticketId)&&await wroteBefore(env,item)?' The customer wrote after you asked and before it went out. Check that their message is answered too.':'')}
+ const actor=await actorFor(env,ctx),entries=await Promise.all(asked.map(async item=>{
+  const {args}=item.saved
+  return {approval_id:item.row.id,asked_at:item.row.asked_at,reason:askReason(args),words:args.content,...(runsOutAt(args)===null?{}:{runs_out_at:new Date(runsOutAt(args)!).toISOString()}),...(item.marks.length?{answered_at:item.marks.at(-1)!.at}:{}),
+   ...await ticketAnswer(env,ctx,actor,ticketId,item)}
  }))
  return {...read,ticket:{...read.ticket,asked_owner:redacted(entries)}}
 }

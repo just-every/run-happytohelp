@@ -804,7 +804,7 @@ export async function keptAnswerJourney(t){
 /** One approved reply, one transcript turn, but each recipient gets a separate provider decision. */
 async function answeredCopies(t){
  const attempts=[],accepted=[],responses=new Map()
- const {app,owner,write,call,args,decide,view,shows,f,context}=await shop(t,undefined,{mailFixture:async request=>{
+ const {app,owner,write,call,args,decide,answer,view,shows,f,context}=await shop(t,undefined,{mailFixture:async request=>{
   const {to:[to]}=await request.json()
   attempts.push(to)
   if(responses.get(to)==='failed')return Response.json({message:'Refused'},{status:422})
@@ -882,12 +882,18 @@ async function answeredCopies(t){
  const reported=(await readOnly(both.id)).item
  assert.deepEqual([reported.mail.copies.accepted,reported.mail.requester_delivery,reported.mail.delivered_to_server,reported.mail.bounced],[2,'delivered',1,1])
  assert.match(reported.next,/receiving mail servers.*does not confirm receipt.*Do not send it again/)
- // A new projection must leave original and fresh key decisions alone.
+ // Each key keeps its own result. A new key on the ticket as it is now, marked or not and now or later, sends nothing twice.
  const one=samples['now-one'],two=samples['now-two']
  for(const sample of [one,two,samples['later-one'],samples['later-two']]){
   const original=await call(reply,sample.value)
   assert.ok(original.content?.message||original.content?.scheduled)
-  assert.equal((await call(reply,{...sample.value,idempotency_key:randomUUID()})).error.code,'revision_conflict')
+  const {content}=sample.value,fresh=await args(sample.id,content)
+  for(const value of [{...sample.value,idempotency_key:randomUUID()},fresh,await args(sample.id,content,'Check this exception.'),{...fresh,idempotency_key:randomUUID(),send_at:new Date(Date.now()+3600000).toISOString()}]){
+   const {error,approval}=await call(reply,value)
+   assert.deepEqual([error.code,error.uncertain,error.message.id,error.message.email_status.accepted_copies,approval],['reply_unconfirmed',true,sample.message,1,undefined])
+   assert.match(error.next,/Do not send these words again.*Ask the owner to check each copy/)
+   assert.doesNotMatch(JSON.stringify(error),/@example\.test|already went|nothing more needs/)
+  }
  }
  assert.deepEqual(await size(),before)
  // Missing historical evidence never promotes the primary slot to requester or a single failure to total failure.
@@ -935,4 +941,21 @@ async function answeredCopies(t){
  assert.equal(await decide(held.approval),'executed')
  const {item:{mail}}=await readOnly(quiet)
  assert.deepEqual([mail.requester,mail.cc.accepted,attempts.slice(before[0])],['excluded',1,[participant]])
+
+ // Two requests with the same words can wait at once. After the first was accepted only for some, a yes to the second sends nothing.
+ const pair=await write('pair'),mates=['pair@example.test','pair-cc@example.test'],words='Your parcel left the depot.'
+ await app.ok(dashboard+'/conversations/'+pair+'/participants',{token:owner.token,body:{email:mates[1]}})
+ responses.set(mates[1],'failed')
+ const [second,plain]=[await call(reply,await args(pair,words,'Check the date.')),await call(reply,await args(pair,words))],start=attempts.length
+ assert.equal(await decide(plain.approval),'executed')
+ assert.equal((await answer(second.approval,{seen:(await view(second.approval)).ticket_since.seen})).data.approval.state,'refused')
+ assert.deepEqual(attempts.slice(start),mates)
+ const {item:stoppedPair,messages:said}=await readOnly(pair)
+ assert.equal(said.length,2)
+ assert.match(stoppedPair.next,/were not sent.*Do not send these words again.*Ask the owner to check each copy/)
+ // The customer writes again: the same words are a new answer.
+ await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},
+  body:{from:mates[0],to:inbound,messageId:`<${randomUUID()}@example.test>`,subject:'Re: Order of pair',text:'Has it left?',conversationId:pair}})
+ assert.ok((await call(reply,await args(pair,words))).content.message.id)
+ assert.deepEqual(attempts.slice(start),[...mates,...mates])
 }

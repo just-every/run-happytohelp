@@ -10,6 +10,10 @@ import {requesterCopyCte,requesterCopySql,requesterCopy,type RequesterEvidence} 
 export const mailNotSentSql=(message:string)=>`EXISTS(SELECT 1 FROM email_deliveries copy WHERE copy.id>='message:'||${message}||':notification' AND copy.id<'message:'||${message}||':notification;'
  AND (copy.state='failed' OR (SELECT e.state FROM resend_reply_events e WHERE e.delivery_id=copy.id ORDER BY e.occurred_at DESC,e.state LIMIT 1)='bounced'))`
 
+/** The provider accepted a copy that has not bounced, whatever became of the others. Somebody may have the words. */
+export const mailAcceptedSql=(message:string)=>`EXISTS(SELECT 1 FROM email_deliveries copy WHERE copy.id>='message:'||${message}||':notification' AND copy.id<'message:'||${message}||':notification;'
+ AND copy.state='sent' AND (SELECT e.state FROM resend_reply_events e WHERE e.delivery_id=copy.id ORDER BY e.occurred_at DESC,e.state LIMIT 1) IS NOT 'bounced')`
+
 /** Whether a copy of that message arrived is not known, or not yet. The same words sent again could reach somebody twice. */
 export const mailUnclearSql=(message:string)=>`EXISTS(SELECT 1 FROM email_deliveries copy WHERE copy.id>='message:'||${message}||':notification' AND copy.id<'message:'||${message}||':notification;'
  AND copy.state IN ('uncertain','sending'))`

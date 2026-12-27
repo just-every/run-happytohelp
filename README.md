@@ -42,6 +42,9 @@ you choose what starts it:
 
 Either way, an agent with a **Look and work** key leaves private notes only: a person on your team sends every answer.
 
+With Freshdesk, HappyToHelp can run on your own computer for this, without a Cloudflare plan. Customer data still leaves
+that computer: see [what leaves it, what stays and who could do what](docs/keep-your-desk.md#on-your-own-computer-without-a-cloudflare-plan).
+
 HappyToHelp is an open-source support workspace with a customer chat widget,
 shared inbox, AI-assisted replies, help centers, customer context and optional
 work delegated to your own Codex or Claude. It works with human replies without
@@ -127,14 +130,22 @@ To try the customer flow, [install the widget on a local page](docs/INSTALLER.md
 send a visitor message and reply from **Inbox**. Set that page's exact origin in
 **Settings → Chat widget → Settings**; the app's own origin remains allowed. A visitor's
 entered email can receive operator replies even when their identity is labelled
-**Unverified**. Local visitor and teammate mail is suppressed without storage or
-external sending. With a hosted sender,
+**Unverified**. On your own computer, the mail HappyToHelp would send to visitors and
+teammates is suppressed, without storage or external sending. Nothing else is held back.
+In a [help desk you connect](docs/keep-your-desk.md#on-your-own-computer-without-a-cloudflare-plan)
+the tickets and your agent's notes are real, and an answer your team sends there reaches
+the customer. With a hosted sender,
 **Email sent to provider · delivery not confirmed** on a reply means acceptance, not confirmed inbox delivery.
 
 ## Choose how to run it
 
-Local dev is a loopback trial on your computer. An online installation in your
-own Cloudflare account lets the widget on your website reach the workspace.
+**On your own computer,** HappyToHelp answers only that computer, so the widget on your
+website cannot reach it. Use it to try HappyToHelp out, or to
+[keep Freshdesk with your own agent](docs/keep-your-desk.md#on-your-own-computer-without-a-cloudflare-plan).
+The second works with real customer data, and we have not yet tried it with a real
+Freshdesk. **An online installation** in your own Cloudflare account lets the widget on your
+website reach the workspace, and runs while your computer is off.
+[Personal data](docs/PRIVACY.md) says for both what is stored and what is sent.
 Both use the same rer commands. An independently managed project may select its
 own operating contract; this seed's CLI is not a platform admission requirement.
 
@@ -150,9 +161,9 @@ own operating contract; this seed's CLI is not a platform admission requirement.
 For a **new** installation, select the latest published release after installing
 `rer` as shown above. These commands work from the folder where you ran the local
 quick start, or from inside its checkout: they create a separate
-`run-happytohelp-release` folder, leaving the local trial available. Run them
+`run-happytohelp-release` folder, leaving the local copy available. Run them
 once in a folder without an existing `run-happytohelp-release` directory.
-Git and curl are needed, as for the quick start. Stop your local trial before
+Git and curl are needed, as for the quick start. Stop your local copy before
 building or deploying. For an existing hosted installation, use
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md) instead.
 
@@ -256,8 +267,9 @@ Export anything you need before removal.
 ## What you need and what it costs
 
 HappyToHelp is MIT licensed with no seats or subscription fees. Your Cloudflare,
-email and optional AI providers bill your own accounts. Use Cloudflare's **Workers
-Paid** plan: from US$5 a month for the whole account, as
+email and optional AI providers bill your own accounts. On your own computer HappyToHelp
+needs no Cloudflare plan. For an online installation, use Cloudflare's **Workers Paid**
+plan: from US$5 a month for the whole account, as
 [its price page](https://developers.cloudflare.com/workers/platform/pricing/) said on
 24 December 2026. HappyToHelp is made for it and untried on the free plan, which ends a
 request after 10 milliseconds of processor time. Agent calls, moving in, a kept help
@@ -421,7 +433,7 @@ their observed status. New workspaces created from the dashboard lead with the w
 snippet, with secrets and verification controls under **Advanced**. Empty
 inboxes offer widget installation, a link to Setup and a demo. Workspace
 headers follow the selected workspace; visitors intentionally see the operator's
-display name. Local development suppresses email without storing messages.
+display name. Local development suppresses HappyToHelp's own email without storing it.
 
 
 

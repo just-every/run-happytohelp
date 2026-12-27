@@ -1825,7 +1825,7 @@
       "executable": false
     },
     "docs/PRIVACY.md": {
-      "sha256": "47781a546680988e88e124f85aff68e5aaf6f08bbb79d2a2d82f8b2e5765a1b0",
+      "sha256": "6388c0e54782f8090222919fa45f20acfdc434dc28395f8af8bb99d929dc67b9",
       "executable": false
     },
     "docs/PUBLIC-LIMITS.md": {
@@ -3221,7 +3221,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "b5bac15d6b84186fff18beea116f679e26a76f6660dde351c42951f35904c7ed",
+      "sha256": "569550dd76056bef520d07b46b2c86e665ad5e9a9ccec1a15bce98faf953cc11",
       "executable": false
     },
     "RELEASE.json": {

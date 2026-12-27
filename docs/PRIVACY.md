@@ -15,20 +15,24 @@ workspace's team (the dashboard shows the operator role as **Agent**).
 
 ## The short version
 
-- Everything is stored in your own Cloudflare account. HappyToHelp has no central
-  service that receives your customers' data.
-- Data leaves your account only through the providers you configure, such as an
-  AI model or an email service.
+- Everything is stored where you run HappyToHelp: in your own Cloudflare account, or
+  [on your own computer](#on-your-own-computer). HappyToHelp has no central service that
+  receives your customers' data.
+- Data leaves it through what you set up: providers such as an AI model or an email
+  service, a help desk you connect, and any agent you let in. Such an agent sends what
+  it reads to whoever runs its model, also when it runs on your own computer.
 - Customer data is kept until someone erases it. Nothing deletes it on a schedule,
   apart from the few exceptions in [How long data is kept](#how-long-data-is-kept).
 - To remove a customer's personal data, use **Erase personal data…**, not
   **Delete**. **Delete** only hides and blocks the contact.
-- Erase contacts **before** you delete a workspace. Once a workspace is deleted,
-  nobody can sign in to erase them.
+- Erase contacts and disconnect a help desk you keep **before** you delete a workspace.
+  Once a workspace is deleted, nobody can sign in to do it.
 
 ## Where your data is stored
 
-Everything on this page is stored in the installation's own Cloudflare account, in
+### In your Cloudflare account
+
+An online installation stores everything on this page in its own Cloudflare account, in
 two places:
 
 - **D1**, Cloudflare's database (the Worker reaches it through the `DB` binding):
@@ -41,6 +45,17 @@ two places:
 
 Your own accounts, and those of your teammates, are stored in the same database:
 name, email, password hash, sessions and settings.
+
+### On your own computer
+
+A copy that you [run on your own computer](../README.md#run-it-on-your-computer) keeps the
+same tables and files on that computer's disk, in the folder you start it from. D1 and R2
+on this page then mean the local ones in `.wrangler/state`. The settings and keys are in
+`.dev.vars`, also the one that opens the encrypted key to a help desk. Whoever can read
+that folder can read all of it, and a backup or sync of the folder copies it.
+
+For Freshdesk with your own agent, the guide says
+[what leaves the computer, what stays and who could do what](keep-your-desk.md#on-your-own-computer-without-a-cloudflare-plan).
 
 ## What HappyToHelp stores about each customer
 
@@ -128,8 +143,9 @@ contact, and those waiting under its address, with
 
 ## What is sent to outside services
 
-Nothing is sent to a provider unless you set its credentials. Each provider keeps
-what it receives under its own terms.
+Customer data goes to a service only after you set its credentials, connect it or let it
+in. Each one keeps what it receives under its own terms. This list is the same for a copy
+on your own computer, except for email.
 
 - **AI models** (OpenAI, Anthropic, Google, DeepSeek, xAI or OpenRouter, chosen per
   AI profile): to draft replies and suggestions, HappyToHelp sends the conversation
@@ -150,6 +166,16 @@ what it receives under its own terms.
 
   Inbound email arrives through the mailbox you configure. See
   [Email and integrations](../src/modules/integrations/README.md).
+
+  On your own computer, as the README sets it up, HappyToHelp sends none of this mail and
+  keeps no copy of it. That holds back its own mail only, and nothing else in this list.
+- **A help desk you keep** ([Zendesk or Freshdesk](keep-your-desk.md)): the key to it, which
+  tickets are asked for, and the notes and answers written there. A public answer there
+  goes to the customer from that desk, also when HappyToHelp's own email is off.
+- **An agent you let in**, with [a key you make](AGENT-DOOR.md#let-your-own-agent-in-with-a-key)
+  or through a Business: what it reads, such as messages, names, email addresses and
+  private notes, here and in a help desk you keep. The agent sends that to whoever runs its
+  model, such as Anthropic or OpenAI, and may keep its own record of it.
 - **Paired computers**: when an operator delegates a conversation, HappyToHelp sends
   the transcript, the contact's name and email, and internal notes to that
   operator's own paired computer. The agent running there may pass it on to its own
@@ -166,12 +192,16 @@ owner or admin erases them. There are four exceptions:
 - Raw widget activity is replaced by summaries once a context model has analysed it.
 - Widget sessions stop working after 30 days. The session row stays until the
   contact is erased.
-- What is kept of a ticket in [a help desk you keep](keep-your-desk.md) is deleted 7 days
-  after nobody waits for your answer there.
+- What is kept of a ticket in [a help desk you keep](keep-your-desk.md#what-is-kept-and-how-long)
+  is deleted 7 days after nobody waits for your answer there, or when HappyToHelp could not
+  look at that desk for 7 days.
 - A file that an agent handed over is deleted after a day when it goes with no mail.
   While a request that names it waits for your yes, it stays.
 
 Request counters are also short-lived; see the table above.
+
+HappyToHelp deletes only while it runs. On your own computer, what falls due while it is
+stopped stays on the disk until after the next start.
 
 ## Before you delete a contact or a workspace
 
@@ -183,7 +213,14 @@ hides and blocks it. It does not remove any personal data. To remove personal da
 (HappyToHelp calls this "retained history"), blocks its contacts and removes every
 membership. After that, nobody can sign in to erase those contacts. If you have
 already deleted the workspace, you have to remove the data directly from your D1
-database and R2 bucket.
+database and R2 bucket. On your own computer, [`rer reset --yes`](../RUN-LOCALLY.md) deletes
+everything HappyToHelp stores in that folder, every workspace included. Your exports and
+backups stay.
+
+**Disconnect a help desk you keep before you delete its workspace, too.** Deleting the
+workspace ends the looks there, and what is kept of the tickets goes after 7 days. The
+encrypted key to that desk, your rules and the counts stay stored. [Disconnect](keep-your-desk.md#disconnect)
+deletes them. A Freshdesk key also has to be ended in Freshdesk.
 
 ## Erase a contact's personal data
 
@@ -240,6 +277,9 @@ Erasure works only inside the contact's own workspace. It removes:
 - files that an agent handed over to send to it, also those that never left
 - page visits, widget activity, evidence, profiles, insights, summaries, context
   jobs and their provider logs
+- what is kept here of tickets under its email address in
+  [a help desk you keep](keep-your-desk.md#what-is-kept-and-how-long), with your agent's
+  notes and answers. The ticket's number stays, so that the ticket is not read again.
 - facts from other tools about it, also those still waiting under its address. A
   hashed reference is kept, so the same fact sent again does not bring them back.
 - internal notes on its conversations, and its participant and read records
@@ -306,9 +346,15 @@ is the one shown.
 
 ### What erasure cannot reach
 
-- Cloudflare's own backups: D1 Time Travel keeps up to 30 days of history.
-- Anything already sent to a provider, an email inbox or a paired computer. Only
-  webhooks receive a deletion request they can act on, as described above.
+- Backups. In Cloudflare, D1 Time Travel keeps up to 30 days of history. On your own
+  computer, these are your backups and synced copies of the folder. Exports stay as well.
+- Anything already sent to a provider, an email inbox or a paired computer, or read by an
+  agent you let in. Only webhooks receive a deletion request they can act on, as described
+  above.
+- The tickets in a help desk you keep, with the notes and answers written there. Erase them
+  in that desk. Somebody who only writes there is no contact here, so there is nobody to
+  erase: what is kept of a ticket goes [7 days after nobody waits](#how-long-data-is-kept) on
+  it, or when you [disconnect](keep-your-desk.md#disconnect) the desk.
 
 ## Give a customer a copy of their data
 
@@ -332,4 +378,5 @@ Two other ways to get the data:
   private copy with `node scripts/export-d1.mjs --remote --output private-backup.sql`.
   Follow [Back up your data](INDEPENDENT-RELEASE.md#back-up-your-data) to select
   the database/configuration and stop writers throughout the export and search
-  rebuild. This copy contains every workspace's data; keep it private.
+  rebuild. On your own computer, stop HappyToHelp first and use `--local` in place of
+  `--remote`. This copy contains every workspace's data; keep it private.

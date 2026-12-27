@@ -3,6 +3,7 @@ import {randomBytes,randomUUID} from 'node:crypto'
 import {issueGrant} from '../../scripts/hosted-signin/grant.mjs'
 import {startApp} from '../journeys/kit/app.mjs'
 import {deskWatch} from './desk-watch.mjs'
+import {deskWatchStatusJourney} from './desk-watch-status.mjs'
 import {playedFreshdesk} from './played-freshdesk.mjs'
 
 /** A firm keeps its desk, has no Business and sends no mail: from the first one-time link to the private note of the owner's own agent. */
@@ -47,6 +48,7 @@ export async function ownKeyKeptDeskJourney(){
   assert.deepEqual(played.ticket(number).comments.map(row=>row.public),[true,false]);assert.deepEqual(await heard(),[])
   assert.match(played.ticket(number).comments[1].text,/^Written by the agent “Desk helper”, not by the person whose name is on this note\.\n\nDraft/)
   await watch.run('look');assert.equal(await watch.started(),1);assert.equal((await watch.run('off')).code,0);assert.ok(!/desk-watch/.test(await watch.timer()));assert.equal(await watch.left(),false)
+  deskWatchStatusJourney()
 
   // A key from before keys opened a kept desk goes on as it was made.
   await app.sql("UPDATE agent_door_installer_grants SET scopes=(SELECT json_group_array(value) FROM json_each(scopes) WHERE value NOT LIKE '%outside_desk%') WHERE id=?",look.id)

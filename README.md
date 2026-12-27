@@ -32,7 +32,15 @@
 # HappyToHelp
 
 Staying with Zendesk or Freshdesk? Start with [Keep your help desk](docs/keep-your-desk.md): your team
-goes on working there, and your agent leaves drafts as private notes.
+goes on working there, and your agent leaves drafts as private notes. With a key that you make yourself,
+you choose what starts it:
+
+- **Ask your agent to look** whenever you want.
+- **Or let your computer start it when a customer writes.** This is optional and off until you
+  [turn the timer on](docs/keep-your-desk.md#start-your-agent-only-when-a-customer-waits). One start can leave several
+  notes, also on older tickets, or none. Each start uses some of your Claude or Codex plan. While the computer sleeps, nothing starts.
+
+Either way, an agent with a **Look and work** key leaves private notes only: a person on your team sends every answer.
 
 HappyToHelp is an open-source support workspace with a customer chat widget,
 shared inbox, AI-assisted replies, help centers, customer context and optional

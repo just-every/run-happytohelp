@@ -1,5 +1,8 @@
 # HappyToHelp operations
 
+Do you keep Zendesk or Freshdesk, and use your own agent with a key you made? You can ask it to look yourself, or
+[let your computer start it when a customer writes](#start-your-agent-when-a-customer-writes).
+
 ## Run it on your computer
 
 Use the [getting-started guide](docs/getting-started.md) to install the published release.
@@ -604,6 +607,32 @@ if the deploy could not claim the owner (for example the claim step was interrup
 before it removed the token). Keep the token out of URLs, logs and recordings. Claim
 closes permanently and never bypasses tenant authority. See
 [First-run setup](docs/SETUP-WORKFLOW.md).
+
+### Start your agent when a customer writes
+
+This is for a Zendesk or Freshdesk that you keep and an agent with
+[a key that you made](docs/keep-your-desk.md#with-your-own-key-without-a-business). You can always ask that agent to look
+yourself. If it should also start without you, turn on the timer that comes with HappyToHelp, on the computer where your
+agent runs. It is off until you do. It works on a Mac or Linux, with Claude Code or Codex, and needs Node 20 or newer.
+Ask your agent to look once yourself first. Then, in the folder you deployed from:
+
+```sh
+node scripts/desk-watch/main.mjs on        # for Codex: on --agent codex
+node scripts/desk-watch/main.mjs status    # what it did last, and what is wrong
+node scripts/desk-watch/main.mjs off       # takes the timer away again
+```
+
+- **What starts it.** A customer's message that HappyToHelp learnt of in the last 7 days and that has neither an answer nor a
+  note. Each starts your agent once, and again only if that start failed. Who already waited when you connected the desk
+  starts nobody until they write again.
+- **What it then works on can be more.** The usual words send your agent through the list of who waits, older tickets too:
+  up to 100 that the person who connected the desk can see. One start can leave several notes or none. The guide says
+  [how to narrow that](docs/keep-your-desk.md#start-your-agent-only-when-a-customer-waits).
+- **What it costs.** Each start uses some of your Claude or Codex plan. A look that finds no new message starts nobody.
+- **When nothing starts.** While the computer is off or asleep, or while you **Pause agents** on `/agents`.
+- **What it cannot do.** A **Look and work** key leaves private notes only. A person on your team sends every answer.
+
+After an update of HappyToHelp, run `on` again with the same options.
 
 ### Remove a deployment
 

@@ -13,6 +13,13 @@ Your agent gets in by one of two ways:
 | What starts it | You, a timer, or [a program that comes with HappyToHelp](#start-your-agent-only-when-a-customer-waits) | The helper of your Business, if it [hears your desk](#how-soon-it-sees-a-new-message) |
 | Who can let an agent in | You alone, here | You, in your Business |
 
+**With a key you make, you choose what starts your agent:**
+
+- **Ask it to look** whenever you want. The [words are below](#what-your-agent-does).
+- **Or let your computer start it when a customer writes,** with [the timer that comes with HappyToHelp](#start-your-agent-only-when-a-customer-waits).
+  This is optional and off until you turn it on. One start can leave several notes, also on older tickets, or none. Each
+  start uses some of your Claude or Codex plan. While the computer sleeps, nothing starts.
+
 If you want to leave your old help desk instead, [move in](moving-in.md).
 
 ## What you get
@@ -75,8 +82,9 @@ You do all of this yourself, and nobody has to invite you.
    Codex. **Look only** reads and leaves no note.
 6. **Ask your agent to look**, with the [words below](#what-your-agent-does). Then open a ticket in your
    desk and read the note it left.
-7. **Decide when it looks by itself.** With one round each morning, a question from six in the evening waits until the
-   next day. [One command](#start-your-agent-only-when-a-customer-waits) starts it when a customer writes, evenings and weekends too.
+7. **Choose whether it also starts without you.** You can go on asking it yourself. Or
+   [turn on the timer](#start-your-agent-only-when-a-customer-waits), and your computer starts it when a customer writes,
+   evenings and weekends too, as long as it is awake.
 
 **What the key opens in your desk**
 

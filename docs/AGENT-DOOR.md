@@ -2162,8 +2162,13 @@ above. It sends nothing and saves nothing, so call it as often as you like.
 
 It returns `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`, `examples`,
 `not_compared` and `url`. `measures` says how many of your replies would go out without
-a yes under the policy in force, and how many would wait. A message you `hold` counts as an answer that waits
-only when you wrote its `reply`. Without one it counts as handed to a person, never as answered. A reply that names a sum which is
+a yes under the policy in force, and how many would wait. A hold counts as a waiting answer
+only when you proposed a `reply`. On held messages, `switch_on.read` returns `manager.hold`
+with three independent flags. Only `needs` sets `owner`, an action or reason sets `action`,
+and a proposed reply sets `draft`. The report and replay count one message even when both
+reasons are present. If both are absent, the reason is unknown. A hold records no handoff or approval.
+
+A reply that names a sum which is
 in no published help article counts as waiting, and so does every mention of money where the
 company's policy holds those. A rule of the owner's that lets small sums go is not applied. What
 you would say in `money` is not recorded, so `not_compared` says how many of the replies that go

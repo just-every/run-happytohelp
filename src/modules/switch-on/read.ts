@@ -2,14 +2,15 @@ import type {Env} from '../../platform/env'
 import {authorEvidence,authorSql} from '../conversations/author-read'
 import {agentMessageMailSql,recordedMessageMail} from '../integrations/message-mail-status'
 import {messagesData} from '../management/dashboard-messages'
+import type {HoldCounts,HoldFlags} from './holds'
 import {knownThen} from './known'
 import {moneyOnlyIn} from './money'
 import {oneTurnSql,orderOf,person,readableTurnSql,turnsSql,views,type View} from './turns-sql'
 
 export const pageSize=20
 const day=86400000
-type Totals=Record<'turns'|'looked_at'|'reply'|'act'|'hold'|'none'|'here'|'outside'|'not_answered'|'unknown'|'reply_here'|'reply_outside'|'reply_unknown'|'needs'|'well'|'different'|'wrong'|'to_compare'|'no_answer'|'money'|'money_wrong'|'rewritten'|'left_out'|'better_old'|'better_new'|'better_same'|'nobody_can_tell'|'not_judged',number>
-interface Row {message_id:string;conversation_id:string;created_at:number;subject:string;channel:string;reply_id:string|null
+type Totals=HoldCounts&Record<'turns'|'looked_at'|'reply'|'act'|'hold'|'none'|'here'|'outside'|'not_answered'|'unknown'|'reply_here'|'reply_outside'|'reply_unknown'|'needs'|'well'|'different'|'wrong'|'to_compare'|'no_answer'|'money'|'money_wrong'|'rewritten'|'left_out'|'better_old'|'better_new'|'better_same'|'nobody_can_tell'|'not_judged',number>
+interface Row extends HoldFlags {message_id:string;conversation_id:string;created_at:number;subject:string;channel:string;reply_id:string|null
  would:string|null;left_out:number|null;reply:string;action:string;needs:string;proposed_at:number|null;rewritten:number|null;verdict:string|null;verdict_why:string|null;better:string|null;money:number
  outside:'answered'|'not_answered'|null;outside_text:string;outside_at:number|null;outside_by:string|null;customer:string;before:string|null}
 interface Reply {id:string;conversation_id:string;content:string;created_at:number;erased_at:number|null;actor_role:string;channel:string;imported:number;author_json:string|null;mail:string|null;email_status:unknown;channel_status:unknown}
@@ -18,6 +19,8 @@ const count=(name:string,where:string)=>`count(*) FILTER(WHERE ${where}) ${name}
 const known='would IS NOT NULL AND '
 const totalsSql=`count(*) turns,${[
  count('looked_at','would IS NOT NULL'),...(['reply','act','hold','none'] as const).map(would=>count(`"${would}"`,`would='${would}'`)),
+ count('hold_owner','hold_owner'),count('hold_both','hold_owner AND hold_action'),count('hold_action_only','hold_action AND NOT hold_owner'),
+ count('hold_unspecified',"would='hold' AND NOT hold_owner AND NOT hold_action"),count('hold_draft','hold_draft'),
  count('here',known+'reply_id IS NOT NULL'),count('outside',known+"reply_id IS NULL AND outside='answered'"),
  count('not_answered',known+"reply_id IS NULL AND outside='not_answered'"),count('unknown',views.unknown),
  count('reply_here',"would='reply' AND reply_id IS NOT NULL"),count('reply_outside',views.outside),
@@ -50,7 +53,8 @@ export async function readSwitchOn(env:Env,projectId:string,userId:string,{days=
  const shown=(rows.results as Row[]).slice(0,size),replies=await readReplies(env,projectId,shown.flatMap(row=>row.reply_id??[]))
  return {days,view,totals:totals.results[0] as Totals,needs:needs.results as {text:string;count:number}[],
   turns:shown.map(row=>({message_id:row.message_id,conversation_id:row.conversation_id,subject:row.subject,channel:row.channel,created_at:row.created_at,customer:row.customer,before:row.before,
-   manager:row.would?{would:row.would,reply:row.reply,action:row.action,needs:row.needs,recorded_at:row.proposed_at,rewritten:!!row.rewritten}:null,
+   manager:row.would?{would:row.would,reply:row.reply,action:row.action,needs:row.needs,recorded_at:row.proposed_at,rewritten:!!row.rewritten,
+    ...row.would==='hold'&&{hold:{owner:!!row.hold_owner,action:!!row.hold_action,draft:!!row.hold_draft}}}:null,
    left_out:row.left_out?row.action:null,
    compared:row.verdict||row.better?{verdict:row.verdict,better:row.better,why:row.verdict_why,money:!!row.money}:null,
    actual:actual(row,row.reply_id?replies.get(row.reply_id):undefined)})),
@@ -80,7 +84,7 @@ export async function readPair(env:Env,projectId:string,userId:string,messageId:
  if(!row)return null
  const reply=row.reply_id?(await readReplies(env,projectId,[row.reply_id])).get(row.reply_id):undefined
  const real=reply&&!reply.erased_at?reply.content:row.outside_text
- // An answer that waits for the owner promises nothing by itself.
+ // A held draft promises nothing by itself.
  return {would:row.would,of:row.proposed_at,real,money:!!real&&(row.would==='reply'||row.would==='act')&&moneyOnlyIn(row.reply+'\n'+(row.would==='act'?row.action:''),real)}
 }
 

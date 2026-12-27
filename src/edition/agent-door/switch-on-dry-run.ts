@@ -2,6 +2,7 @@ import type {Env} from '../../platform/env'
 import {ToolRefusal,type JsonSchema,type JsonSchemaObject,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {duration} from '../../modules/switch-on/duration'
 import {handlingTotals,readHandling,turnIds} from '../../modules/switch-on/handling/index'
+import {holdMeasures,holdWords} from '../../modules/switch-on/holds'
 import {readSwitchOn} from '../../modules/switch-on/read'
 import {readSwitchedOn} from '../../modules/switch-on/switched-on'
 import {readClasses,readable,redacted} from './read'
@@ -17,7 +18,7 @@ const day=86400000,most=12
 const order=['better_old','wrong','nobody_can_tell','different','better_new','better_same','well'] as const
 const better={well:'same',different:null,wrong:'old'} as const
 const happened={answered_here:'Answered by the team',answered_outside:'Answered in another place',not_answered:'Nobody answered',unknown:'No answer is known here'} as const
-const sides={reply:'Would have replied',act:'Would have done something without replying',hold:'Would have handed it to a person',none:'Would have left it alone'} as const
+const sides={reply:'Would have replied',act:'Would have done something without replying',none:'Would have left it alone'} as const
 const today:Record<string,string>={
  allowed:'',allowed_with_review:'A person looks at each reply after it has gone out.',
  first_reply_asks:'The first reply waits for the owner. The count of replies that go out without a yes is for the time after it.',
@@ -43,8 +44,9 @@ export function dryRunTool(env:Env):ToolDefinition{
     {label:`Nobody can tell who served better, of ${judged} judged`,old:String(open_ended),new:String(open_ended),better:null}]:[],
    {label:'Has an answer, from the old service or written by the manager',old:String(totals.here+totals.outside),new:String(on.by_itself+on.waits),better:null},
    {label:'Replies that go out without a yes',old:null,new:String(on.by_itself),better:null},
-   {label:'Answers that wait for the owner',old:null,new:String(on.waits),better:null},
-   {label:'Handed to a person, with no answer written',old:null,new:String(on.handed),better:null},
+   {label:'Answers that wait, including held drafts',old:null,new:String(on.waits),better:null},
+   {label:'Holds without a proposed reply',old:null,new:String(on.hold_without_draft),better:null},
+   ...totals.hold?holdMeasures(on).map(([label,value])=>({label,old:null,new:String(value),better:null})):[],
    ...compared?[
     {label:`As good as the old answer, of ${compared}`,old:null,new:String(totals.well),better:null},
     {label:`Different from the old answer, of ${compared}`,old:null,new:String(totals.different),better:null},
@@ -63,7 +65,7 @@ export function dryRunTool(env:Env):ToolDefinition{
   const found=new Map(pages.flatMap(({view,turns})=>turns.map(turn=>[turn.message_id,{view,turn}] as const)).reverse()),shown=pages.flatMap(({turns})=>turns.map(turn=>turn.message_id))
   const examples=[...new Set(shown)].slice(0,most).map(id=>{
    const {view,turn}=found.get(id)!,{verdict,better:served,why}=turn.compared!,at=new Date(turn.created_at).toISOString()
-   return {at,title:`Customer message of ${at.slice(0,16).replace('T',' ')} (UTC)`,old:happened[turn.actual.state as keyof typeof happened],new:turn.manager!.would==='hold'&&turn.manager!.reply?'Would have written an answer that waits for the owner':sides[turn.manager!.would as keyof typeof sides],
+   return {at,title:`Customer message of ${at.slice(0,16).replace('T',' ')} (UTC)`,old:happened[turn.actual.state as keyof typeof happened],new:turn.manager!.hold?holdWords(turn.manager!.hold):sides[turn.manager!.would as keyof typeof sides],
     better:served==='unknown'?null:served as 'old'|'new'|'same'|null??better[verdict as keyof typeof better],note:`${served==='unknown'?'Nobody can tell: ':''}${why}`.slice(0,500),url:`${url}&view=${view}#turn-${encodeURIComponent(turn.message_id)}`}
   })
   const wording=`${compared} of your manager’s answers could be compared with the old one: ${totals.well} as good, ${totals.different} different and ${totals.wrong} wrong.`
@@ -85,7 +87,7 @@ export function dryRunTool(env:Env):ToolDefinition{
  }
  return {
   name:'happytohelp.switch_on.dry_run',scope:'happytohelp.conversations.read',title:'Sum up what would have happened with HappyToHelp switched on',readOnly:true,untrusted:true,classes:['standard','sensitive'],clauses:['CONVERSATION-001','IDENTITY-001'],
-  description:'For an owner who still runs another support service: the Before you switch on page as one comparison of the old service with HappyToHelp. It reads the answers and verdicts you recorded with happytohelp.switch_on.propose and happytohelp.switch_on.compare, and counts which replies would go out without a yes under the policy in force and which would wait for the owner. For imported messages it also counts what HappyToHelp itself would have done: set aside, joined, solved, warned about and mailed. '
+  description:'For an owner who still runs another support service: the Before you switch on page as one comparison of the old service with HappyToHelp. It reads the answers and verdicts you recorded with happytohelp.switch_on.propose and happytohelp.switch_on.compare, and counts which replies would go out without a yes under the policy in force and which would wait. For holds it counts owner needs, other recorded reasons and proposed replies separately. For imported messages it also counts what HappyToHelp itself would have done: set aside, joined, solved, warned about and mailed. '
    +'Record and compare first. It sends nothing, saves nothing and changes no ticket. No customer\'s words are in the answer: note is your own sentence, and url opens the pair on the page.',
   inputSchema:{...object({days:{enum:[7,14,30,90],description:'How far back, default 14. The page offers the same periods.'}}),required:[]},
   outputSchema:object({basis:{enum:['replay']},period:object({from:{type:'string'},to:{type:'string'}}),ran_at:{type:'string'},cases:{type:'integer',description:'How many customer messages you looked at.'},headline:{type:'string'},

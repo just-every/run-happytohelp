@@ -73,6 +73,7 @@ export async function switchOnJourney(){
 
   const report=await native(base),turn=target=>report.turns.find(row=>row.message_id===target.message_id)
   assert.deepEqual(report.totals,{turns:3,looked_at:3,reply:2,act:0,hold:1,none:0,here:1,outside:1,not_answered:0,unknown:1,reply_here:1,reply_outside:1,reply_unknown:0,needs:1,
+   hold_owner:1,hold_both:0,hold_action_only:0,hold_unspecified:0,hold_draft:1,
    well:0,different:0,wrong:0,to_compare:2,money:0,money_wrong:0,no_answer:0,rewritten:0,left_out:0,better_old:0,better_new:0,better_same:0,nobody_can_tell:0,not_judged:3})
   assert.deepEqual(report.needs,[{text:need,count:1}])
   assert.deepEqual([turn(answered).actual.state,turn(answered).actual.reply.text,turn(answered).actual.reply.by],['answered_here',reply,'staff'])
@@ -159,7 +160,7 @@ export async function switchOnJourney(){
   // One already written can be left out later. Back in, it still counts as written again.
   const people=await f.bearer([read,'happytohelp.people.read']),written=(await call(page,{},people)).turns.find(row=>row.message_id===answered.message_id)
   assert.deepEqual([written.manager.would,typeof written.requester.id],['reply','string'])
-  for(const [would,more] of [['left_out',{action:'Not in the list.'}],['reply',{reply:'It is on its way.'}]])assert.ok((await record(propose,{id:answered.id,message_id:answered.message_id,would,...more})).recorded)
+  for(const [would,more] of [['left_out',{action:'Not in the list.'}],['reply',{reply:'It is on its way.',action:'Check the parcel with staff.'}]])assert.ok((await record(propose,{id:answered.id,message_id:answered.message_id,would,...more})).recorded)
   assert.equal((await native(base)).turns.find(row=>row.message_id===answered.message_id).manager.rewritten,true)
   const without=await native(base+'?view=not_looked')
   assert.deepEqual([without.turns.length,without.totals.left_out,without.totals.none],[2,1,0])
@@ -205,7 +206,7 @@ export async function switchOnJourney(){
   assert.deepEqual([served.totals.better_old,served.totals.better_same,served.totals.better_new,served.totals.not_judged,served.totals.well],[1,1,0,served.totals.looked_at-2,1])
   assert.deepEqual([served.turns[0].message_id,first.map(row=>[row.message_id,row.compared])],['old-parcel-1',[['old-parcel-1',{verdict:null,better:'old',why:'The parcel leaves while the ticket reads solved.',money:false}]]])
   const whole=await call(dryRun,{days:14},await f.bearer([read]))
-  assert.deepEqual([whole.examples[0].better,whole.examples[0].note,whole.examples[0].new],['old','The parcel leaves while the ticket reads solved.','Would have handed it to a person'])
+  assert.deepEqual([whole.examples[0].better,whole.examples[0].note,whole.examples[0].new],['old','The parcel leaves while the ticket reads solved.','Would have held the message for owner input. No reply drafted.'])
   assert.ok(whole.headline.includes('Mail the old service had set aside as spam is not among them.'),whole.headline)
   // What nobody can know is an answer of its own, never a guess or a silence.
   await record(propose,{id:'old-parcel',message_id:'old-parcel-3',would:'hold'})
@@ -213,10 +214,57 @@ export async function switchOnJourney(){
   const unsure=await call(dryRun,{days:14},await f.bearer([read]))
   assert.deepEqual([unsure.examples[1].better,unsure.examples[1].note],[null,'Nobody can tell: It hangs on how soon somebody looks in Suspended mail.'])
   assert.ok(unsure.headline.includes('the old service served 1 better, for 1 nobody can tell, HappyToHelp would have served 0 better'),unsure.headline)
-  // Handing a message to a person without a word for the customer answers nobody, and waits for no yes.
+  // A hold with neither reason nor draft identifies nobody. Neither hold without a draft adds an answer.
+  assert.equal(unsure.examples[1].new,'Would have held the message with no reason recorded. No reply drafted.')
   const {handed,waits,by_itself}=await native(base+'/on?days=14'),counted=start=>unsure.measures.find(item=>item.label.startsWith(start)).new
-  assert.deepEqual([handed,counted('Handed to a person'),counted('Answers that wait'),counted('Has an answer')],[2,'2',String(waits),String(waits+by_itself)])
+  assert.deepEqual([handed,counted('Holds without a proposed reply'),counted('Answers that wait'),counted('Has an answer')],[2,'2',String(waits),String(waits+by_itself)])
   assert.deepEqual((await call(page,{view:'nobody_can_tell'})).turns.map(row=>row.message_id),['old-parcel-3'])
+  // The proposed words and a private question identify no decision maker. Only needs does.
+  await app.takeJobs() // Discard jobs from the earlier ticket activity.
+  const action='Ask staff privately about the owner of parcel Q7.',draftText='We can check parcel Q7.'
+  const held=({id,message_id},fields)=>record(propose,{id,message_id,would:'hold',...fields})
+  assert.ok((await record(outside,{id:quiet.id,message_id:quiet.message_id,state:'answered',text:'We checked.'})).recorded)
+  for(const [fields,flags] of [[{reply:draftText},{owner:false,action:false,draft:true}],[{action},{owner:false,action:true,draft:false}]]){
+   assert.ok((await held(quiet,fields)).recorded)
+   assert.deepEqual((await native(base+'?view=hold')).turns.find(row=>row.message_id===quiet.message_id).manager.hold,flags)
+  }
+  assert.ok((await held(quiet,{action,reply:draftText})).recorded)
+  assert.equal((await judge(quiet,'well')).refused,'nothing_to_compare')
+  assert.ok((await serve(quiet.id,quiet.message_id,'same')).recorded)
+  for(const fields of [{needs:need,action},{action,needs:need}]){
+   assert.ok((await held(burst,{...fields,reply:draftText})).recorded)
+   const mixed=(await call(page,{view:'needs'})).turns.find(row=>row.message_id===burst.message_id).manager
+   assert.deepEqual([mixed.needs,mixed.action,mixed.hold],[need,action,{owner:true,action:true,draft:true}])
+  }
+  assert.ok((await serve(burst.id,burst.message_id,'same')).recorded)
+  const saved=()=>app.sql('SELECT * FROM switch_on_turns ORDER BY message_id'),proposals=await saved()
+  assert.equal((await held({id:burst.id,message_id:quiet.message_id},{needs:need})).refused,'not_recorded')
+  assert.deepEqual(await app.takeJobs(),[])
+  await app.configure({})
+  const ownerHolds=await native(base+'?view=hold'),agentHolds=await call(page,{view:'hold'},await f.bearer([read]))
+  const on=await native(base+'/on'),replay=await call(dryRun,{},await f.bearer([read]))
+  const counts=t=>[t.hold_owner,t.hold_both,t.hold_action_only,t.hold_unspecified,t.hold_draft]
+  for(const report of [ownerHolds,agentHolds]){
+   assert.equal(report.turns.length,4)
+   assert.deepEqual([report.totals.hold,report.totals.reply,report.totals.to_compare,report.needs],[4,1,0,[{text:need,count:2}]])
+   assert.deepEqual(counts(report.totals),[2,1,1,1,2])
+   assert.deepEqual(Object.fromEntries(report.turns.map(row=>[row.message_id,row.manager.hold])),{
+    [quiet.message_id]:{owner:false,action:true,draft:true},[burst.message_id]:{owner:true,action:true,draft:true},
+    'old-parcel-1':{owner:true,action:false,draft:false},'old-parcel-3':{owner:false,action:false,draft:false}})
+  }
+  assert.deepEqual((await call(page,{view:'needs'})).turns.map(row=>row.message_id).sort(),[burst.message_id,'old-parcel-1'].sort())
+  assert.deepEqual(counts(on),[2,1,1,1,2])
+  assert.equal(on.hold_without_draft,on.handed)
+  assert.deepEqual([on.by_itself,on.waits,on.handed,on.no_reply,replay.cases,replay.examples.length],[1,2,2,0,5,5])
+  const example=target=>replay.examples.find(item=>item.url.endsWith('#turn-'+target.message_id)).new
+  assert.equal(example(answered),'Would have replied')
+  assert.equal(example(quiet),'Would have held the message with an action or reason recorded. Proposed reply included.')
+  assert.equal(example(burst),'Would have held the message for owner input, with an action or reason also recorded. Proposed reply included.')
+  assert.deepEqual(['Holds needing owner','Of those, also','Holds with an action','Holds with no reason','Holds with a proposed'].map(start=>replay.measures.find(item=>item.label.startsWith(start)).new),['2','1','1','1','2'])
+  const visitor=await app.ok(`/api/conversations/${quiet.id}/messages`,{token:quiet.token})
+  for(const text of [need,action,draftText])assert.ok(!JSON.stringify([replay,on,visitor]).includes(text))
+  assert.deepEqual(await app.takeJobs(),[])
+  assert.deepEqual(await saved(),proposals,'a refused replacement and replay leave every proposal and judgement intact')
   assert.deepEqual(await stored(),untouched,'working it out changes no ticket, queue, notification or message')
   assert.equal(app.requests.length,reached2)
 

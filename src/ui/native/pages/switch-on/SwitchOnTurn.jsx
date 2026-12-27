@@ -4,7 +4,7 @@ import MessageMailStatus from '../../../dashboard/components/MessageMailStatus';
 import MessageChannelStatus from '../../../../modules/support-channels/MessageChannelStatus';
 import DraftSources from './DraftSources';
 
-const would = {reply: 'Replied', act: 'Done this without replying', hold: 'Handed it to a person', none: 'Left it alone'};
+const would = {reply: 'Replied', act: 'Done this without replying', hold: 'Held the message', none: 'Left it alone'};
 const verdicts = {wrong: 'Wrong', different: 'Different', well: 'As good'};
 const served = {old: 'What you had served this customer better.', new: 'HappyToHelp would have served this customer better.', same: 'Both serve this customer as well as each other.', unknown: 'Nobody can tell who served this customer better.'};
 const authors = {assistant: 'The AI assistant', sponsored: 'Your manager', staff: 'Your team', imported_staff: 'Your team, in your old service'};
@@ -19,11 +19,13 @@ export default function SwitchOnTurn({projectId, turn, onMark}) {
             <section><h3>The customer wrote</h3><Words text={turn.customer}/>
                 {turn.before && <details><summary className="switch-on-link">What your team had told them before</summary><Words text={turn.before} quoted/></details>}</section>
             <section><h3>Your manager would have</h3>
-                {manager ? <><p className={`switch-on-state is-${manager.would}`}>{manager.would === 'hold' && manager.reply ? 'Waited for you' : would[manager.would]}</p>
-                    {manager.action && <p>{manager.action}</p>}
-                    {manager.reply && <>{manager.would !== 'reply' && <p className="switch-on-note">Its reply, if you agree:</p>}<Words text={manager.reply} quoted/><DraftSources projectId={projectId} turn={turn}/></>}
-                    {manager.rewritten && <p className="switch-on-note">Written again after its first try.</p>}
-                    {manager.needs && <p className="switch-on-need"><strong>Needs from you:</strong> {manager.needs}</p>}</>
+                {manager ? <><p className={`switch-on-state is-${manager.would}`}>{manager.hold?.owner ? 'Held for your input' : would[manager.would]}</p>
+                    {manager.action && <p>{manager.hold && <strong>Action or reason: </strong>}{manager.action}</p>}
+                    {manager.needs && <p className="switch-on-need"><strong>Needs from you:</strong> {manager.needs}</p>}
+                    {manager.hold && !manager.hold.owner && !manager.hold.action && <p className="switch-on-note">No reason recorded.</p>}
+                    {manager.hold && !manager.hold.draft && <p className="switch-on-note">No reply drafted.</p>}
+                    {manager.reply && <>{manager.would !== 'reply' && <p className="switch-on-note">Proposed reply:</p>}<Words text={manager.reply} quoted/><DraftSources projectId={projectId} turn={turn}/></>}
+                    {manager.rewritten && <p className="switch-on-note">Written again after its first try.</p>}</>
                     : <p className="switch-on-note">{turn.left_out ? `Left out. ${turn.left_out}` : 'Not looked at yet.'}</p>}
             </section>
             <section><h3>What happened</h3><Actual actual={actual}/><Mark turn={turn} onMark={onMark}/></section>

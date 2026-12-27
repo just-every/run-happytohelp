@@ -17,7 +17,7 @@ const views = [
     ['different', 'It would have answered differently'],
     ['well', 'It would have answered well'],
     ['reply', 'It would have replied'],
-    ['hold', 'It would have waited for you or your team'],
+    ['hold', 'It would have held the message'],
     ['needs', 'It needs something from you'],
     ['outside', 'It would have sent a second reply'],
     ['unknown', 'We don’t know what happened'],

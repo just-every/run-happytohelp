@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "b71fa796ba4166b647f0ad6710bfb31405475e365550a6591a91ff3165fb10f4",
+      "sha256": "70e5ab53c2983d561dc48473b830e9f223967454f23c706bf4c030d6fc65efea",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -1837,7 +1837,7 @@
       "executable": false
     },
     "docs/reports.md": {
-      "sha256": "d4c0299e3778dfa7ed878fcf4a2e9bb851c46db2a94f5a57495c7adaffbac0f6",
+      "sha256": "184a8dd1c799bb55061f86cb5a56001767633aa36bb19937fa1e7937755376b5",
       "executable": false
     },
     "docs/request-forms.md": {
@@ -5477,11 +5477,11 @@
       "executable": false
     },
     "src/edition/agent-door/switch-on-dry-run.ts": {
-      "sha256": "14186dd3b2ad0cf9fb86af208de1d9e814167b35ed08acbe2852abc10aab14a1",
+      "sha256": "18eb097c512fb9c7de6c8b5fd1befe5cca3e19f7f3a9ba4742a618f58402a9c3",
       "executable": false
     },
     "src/edition/agent-door/switch-on.ts": {
-      "sha256": "9923b0e51a461daaf91fc134b267f3c915e2ef5a39c22383b1104e78a87664a3",
+      "sha256": "6c9f83e702b047516b946d6128863ac8463d2069a639f801d4cfecfd9febca06",
       "executable": false
     },
     "src/edition/agent-door/take-out.ts": {
@@ -12132,6 +12132,10 @@
       "sha256": "1dc05b134fd27de110d985d330b24c8711b3b257c8ecc1d5f3302729dad47cf5",
       "executable": false
     },
+    "src/modules/switch-on/holds.ts": {
+      "sha256": "2026256c5d160cd5f62f850831b8e56be99254739a545439cda2f334d8501d14",
+      "executable": false
+    },
     "src/modules/switch-on/known.ts": {
       "sha256": "1dda6cb57a8fe7638747c9fc7bf3fa75a9300f4fe110f81c113fb60b9921140a",
       "executable": false
@@ -12141,7 +12145,7 @@
       "executable": false
     },
     "src/modules/switch-on/read.ts": {
-      "sha256": "0dd4b64e04fbe53db4f7bcb9a2533fe195670701b6a3e16f4247b603b50021ba",
+      "sha256": "acc0d9e45b43c33ece3fd8f378a84465d4085e8f73ce10b6e5924b8b971640f0",
       "executable": false
     },
     "src/modules/switch-on/routes.ts": {
@@ -12153,11 +12157,11 @@
       "executable": false
     },
     "src/modules/switch-on/switched-on.ts": {
-      "sha256": "47b00751680e0bee0cb23e648d32bab04038166a94e46fbe704b58ba8dacbd7e",
+      "sha256": "18f49fc87db4077b173f7ddac0e0dc377d4458301aa8e8812ceef357ee050372",
       "executable": false
     },
     "src/modules/switch-on/turns-sql.ts": {
-      "sha256": "d4d6678b60ba259ecb813165895fc3ad113602da414de974a581332706b59742",
+      "sha256": "ff8052c42bee0b26205500b59227533891b3203bbaf2f65f66a268e55ef1af71",
       "executable": false
     },
     "src/modules/switch-on/write.ts": {
@@ -16345,19 +16349,19 @@
       "executable": false
     },
     "src/ui/native/pages/switch-on/SwitchedOn.jsx": {
-      "sha256": "d368163cb979ce80208aae53dbfb12f90b48ac5187dc321a8041978cbaddd80e",
+      "sha256": "d0b06fa889f0bed3e46dab4389cc7c3631203562afedac96df3c60524ef11869",
       "executable": false
     },
     "src/ui/native/pages/switch-on/SwitchOnPage.jsx": {
-      "sha256": "74a903f8badfebd1bf2beef3ba3489d7da68922f675280e0bf637e273fd5f9df",
+      "sha256": "cb220293f83ef1b98935e86101715289b2ea39115c5492348e1f62af2a7ee032",
       "executable": false
     },
     "src/ui/native/pages/switch-on/SwitchOnSummary.jsx": {
-      "sha256": "a6eb1adab8bda48fbbc46ada16e092dda9102b448fcf7985482b7d1224011124",
+      "sha256": "4b605d42a785649cb349fea1971d6eb4d1ce104f074f41b698f4d316c7573882",
       "executable": false
     },
     "src/ui/native/pages/switch-on/SwitchOnTurn.jsx": {
-      "sha256": "43d7c3d688c848810f1257eaa8a42d33ff9accdf15bddc356996331b6eb4dd65",
+      "sha256": "073ccbf68cf2ec4b92c94a50bc4780929dac5467b00dbfa6306965d07e6b77b1",
       "executable": false
     },
     "src/ui/native/pages/terminal-prompts.js": {
@@ -19397,7 +19401,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/switch-on.mjs": {
-      "sha256": "ada5ea6587ecb4157b7c69fd8522eaf803e73a73635469ad942eb7f2dfe37db8",
+      "sha256": "b664e0342350d0f8579ce8b01808cbc0aeb5303969990221e239a9b88f43b0d9",
       "executable": false
     },
     "tests/helpers/agent-door/ticket-scope.mjs": {

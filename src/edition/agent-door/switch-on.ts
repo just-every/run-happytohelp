@@ -55,6 +55,7 @@ function readTool(env:Env):ToolDefinition{
  return {
   name,scope:readScope,title:'Read the Before you switch on page',readOnly:true,untrusted:true,clauses,
   description:'Reads the page the owner opens before turning support sending on: recent customer messages, what you recorded you would have done, what actually happened, how the two compare, and totals. '
+   +'On a hold, manager.hold says whether you recorded a need from the owner (owner), an action or reason (action) and a proposed reply (draft). Only needs identifies the owner. '
    +'Several messages in a row from a customer count once, under the last one. Use view not_looked for the messages you have not recorded yet, oldest first and without their words; each one leaves that list once recorded, so read page 1 again until it is empty. '
    +'Then pass one message_id alone: it returns that conversation only up to that message, without the answer that followed, and in known what your company knew by then. Nothing in it is later than the message, so your proposal is your own. Read the other views once you have finished recording: they show the real answers.',
   inputSchema:object({days:{type:'integer',minimum:1,maximum:90,description:'How far back, default 14.'},view:{enum:Object.keys(views),description:'looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. left_out: you left it out, because the writer is not a customer today. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. better_old, better_new, better_same: which service you found better. nobody_can_tell: you judged that nobody can know. not_judged: recorded, and you have not said yet which service served better. money: your answer speaks of money in a way the real one does not. With the happytohelp.people.read scope each message has its requester.'},page:{type:'integer',minimum:1,maximum:10000},message_id:targetId},[]),
@@ -138,7 +139,7 @@ export const switchOnTools=(env:Env):ToolDefinition[]=>[readTool(env),dryRunTool
   async record(actor,args,guard){
    const pair=await readPair(env,actor.projectId,actor.id,String(args.message_id))
    if(!pair?.would||pair.of===null)throw new ToolRefusal('nothing_to_compare','nothing_to_compare',{reason:'record what you would have done with this message first'})
-   if(args.verdict&&(pair.would==='hold'||!pair.real))throw new ToolRefusal('nothing_to_compare','nothing_to_compare',{reason:'a verdict needs an answer of yours that would not have waited for the owner, and an answer the customer really got. better needs neither'})
+   if(args.verdict&&(pair.would==='hold'||!pair.real))throw new ToolRefusal('nothing_to_compare','nothing_to_compare',{reason:'a verdict needs a proposal other than a hold, and an answer the customer really got. better needs neither'})
    return recordVerdict(env,turnOf(actor,args),{verdict:args.verdict as Verdict['verdict']??null,better:args.better as Verdict['better']??null,why:String(args.why),money:pair.money,of:pair.of},guard)
   },
  })]

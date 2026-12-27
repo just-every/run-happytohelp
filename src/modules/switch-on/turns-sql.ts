@@ -23,7 +23,7 @@ export const views={
 } as const
 export type View=keyof typeof views
 /** Everything looked at comes worst first: a wrong promise about money, then what else was wrong, then where the old service served
- * better, then money that a kinder verdict would hide, then what nobody can tell. What was not compared, such as what waits for the owner, stands
+ * better, then money that a kinder verdict would hide, then what nobody can tell. What was not compared, such as a hold, stands
  * before what went as well or better. */
 export const orderOf=(view:View)=>`ORDER BY ${view==='looked'?"CASE WHEN verdict='wrong' THEN 1-money WHEN better='old' THEN 2 WHEN money=1 THEN 3 WHEN better='unknown' THEN 4 WHEN verdict='different' THEN 5 WHEN verdict='well' OR better IS NOT NULL THEN 7 ELSE 6 END,":''}created_at ${view==='not_looked'||view==='left_out'?'':'DESC'},message_id`
 
@@ -46,6 +46,7 @@ const judged=`CASE WHEN json_valid(s.verdict_why) THEN json_type(s.verdict_why,'
  */
 const turns=(among:string)=>`turns AS MATERIALIZED (SELECT m.id message_id,m.conversation_id,m.revision,m.created_at,c.subject,c.channel,
  CASE WHEN s.left_out=1 THEN NULL ELSE s.would END would,s.left_out,s.reply,s.action,coalesce(s.needs,'') needs,s.proposed_at,s.rewritten,
+ s.would='hold' AND s.needs<>'' hold_owner,s.would='hold' AND s.action<>'' hold_action,s.would='hold' AND s.reply<>'' hold_draft,
  CASE WHEN s.verdict_of=s.proposed_at THEN s.verdict END verdict,CASE WHEN ${judged} THEN json_extract(s.verdict_why,'$.why') ELSE s.verdict_why END verdict_why,
  CASE WHEN s.verdict_of=s.proposed_at AND ${judged} THEN json_extract(s.verdict_why,'$.better') END better,CASE WHEN s.verdict_of=s.proposed_at THEN s.money ELSE 0 END money,s.outside,s.outside_text,s.outside_at,s.outside_by,
  coalesce((SELECT r.id FROM messages r WHERE r.conversation_id=m.conversation_id AND r.revision>m.revision AND r.created_at>=m.created_at AND ${answered} ORDER BY r.revision LIMIT 1),

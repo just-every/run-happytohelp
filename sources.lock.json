@@ -20785,7 +20785,7 @@
       "executable": false
     },
     "tests/helpers/recovery/journal.mjs": {
-      "sha256": "3150a4754f3b5db77d8f040000d89c93eeea4f51f8f5b314fee43f8c66a171fd",
+      "sha256": "9fa102138068a3f5f088a988793c23a7fff8d013fc484d23f603b219473762a2",
       "executable": false
     },
     "tests/helpers/recovery/journey.mjs": {
@@ -21241,7 +21241,7 @@
       "executable": false
     },
     "tests/journeys/restore.mjs": {
-      "sha256": "ab4c6b36bccc56c260b111ea3dbc80ea2cffd845dd5594bcd897f2cbf022253c",
+      "sha256": "991fabe39ec910664463c61bbe07efff3fead11ddbbcd3a6a3ef5bdf780e0aa1",
       "executable": false
     },
     "tests/journeys/runtime.mjs": {

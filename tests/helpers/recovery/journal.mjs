@@ -9,7 +9,7 @@ import {run} from '../rer-command.mjs'
 
 // The same message number on the same ticket is not enough. Exercise the
 // installed command on real exports, before a destination database exists.
-export async function journalRequest(){
+export async function journalRequest(rebuilt){
  const app=await startApp({captureQueue:true})
  try{
   const root=join(app.directory,'target')
@@ -27,7 +27,9 @@ export async function journalRequest(){
   await backup('other-author')
   await app.sql("UPDATE messages SET actor_id='fern' WHERE id='request'")
   await app.call('/api/management/projects/'+p+'/contacts/fern/do-not-write',{token:tokens.owner,method:'PUT',body:{message_id:'request'},status:200})
-  await backup('held')
+  const held=await backup('held')
+  const archived=new Set(held.tables.map(table=>table.name))
+  for(const table of rebuilt)assert.ok(!archived.has(table),table+' must be rebuilt from the restored source rows')
   for(const name of ['missing','other-author']){
    const result=await run(root,['import','--input','exports/'+name+'.rer','--journal','exports/held.rer','--yes'],4)
    const error=result.events.find(event=>event.event==='error')

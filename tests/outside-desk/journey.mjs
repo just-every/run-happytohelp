@@ -5,7 +5,7 @@ import {playedFreshdesk} from './played-freshdesk.mjs'
 import {playedZendesk} from './played-zendesk.mjs'
 import {autonomousPolicy} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
-const nothing={answers:[],rules:[]},notes=(played,number)=>played.ticket(number).comments.filter(row=>!row.public&&/^Written by the agent .*\n\n(Open question: .*\n\n)?Draft from HappyToHelp/.test(row.text)),said=(played,number)=>played.ticket(number).comments.filter(row=>row.public)
+const nothing={answers:[],rules:[]},notes=(played,number)=>played.ticket(number).comments.filter(row=>!row.public&&/^Team only\. HappyToHelp agent “Agent door conformance” wrote this using the account shown\.[^]*\n\nDraft reply:\n/.test(row.text)),said=(played,number)=>played.ticket(number).comments.filter(row=>row.public)
 
 /** The owner says yes to one kind of answer in the desk the company keeps: that kind goes out, everything else still asks. */
 export async function oneKindThereJourney(){
@@ -100,7 +100,7 @@ export async function keptDeskJourney(options={}){
   const key=randomUUID(),draft={id:first.id,last_message_id:first.last_message_id,revision:first.revision,content:'Hello, here is how it works.',rests_on:{answers:[answers[0].number],rules:[{id:rule.id,part:rule.rule},{id:outage.id,part:'We refund the whole month'}]}},left=await tool('draft',draft,key)
   assert.equal(left.draft?.state,'written',JSON.stringify(left));assert.deepEqual(await tool('draft',draft,key),left);assert.equal((await tool('draft',draft)).draft.state,'written')
   // The note shows the words of a rule that were used, not its beginning, and only words that stand there.
-  assert.equal(notes(played,plain).length,1);const [note]=notes(played,plain);assert.ok(note.text.includes(`Rests on ticket #${answers[0].number} and the rules “Always offer to call back.” and “…We refund the whole month…”. The customer`),note.text)
+  assert.equal(notes(played,plain).length,1);const [note]=notes(played,plain);assert.ok(note.text.includes(`Rests on ticket #${answers[0].number} and the rules “Always offer to call back.” and “…We refund the whole month…”.\n\nDraft reply:\nHello, here is how it works.`),note.text)
   const made=await tool('draft',{...draft,content:'Another.',rests_on:{answers:[],rules:[{id:rule.id,part:'free of charge'}]}});assert.equal(made.refused.code,'invalid_arguments');assert.ok(made.refused.reason.includes('Always offer to call back.'))
   await write('draft',changed,'Please send the lamp back and we refund you.');assert.match(notes(played,changed)[0].text,/No earlier answer behind this: check it\./)
 
@@ -160,6 +160,9 @@ export async function keptDeskJourney(options={}){
   assert.deepEqual([...played.readClosed()].filter(id=>!answers.some(answer=>answer.number===String(id))).length<=3,true)
   // An earlier ticket shows every answer the team gave there, not only the farewell, and what colleagues wrote there comes apart from them.
   const past=played.customerOpens('Zephyrine lamp flickers','Why does it flicker?');played.staffAnswers(past,'Turn the dimmer up to full once.',{author:colleague.id});played.staffAnswers(past,'A word among colleagues.',{public:false});played.customerWrites(past,'Thank you!');played.staffAnswers(past,'You are welcome.',{author:played.staff[0].id,solve:true})
+  // Notes left before this connection have no local write record. Neither layout is a colleague's guidance.
+  played.staffAnswers(past,note.text,{public:false})
+  played.staffAnswers(past,'Draft from HappyToHelp:\nTry a new bulb.\n\n---\nNo earlier answer behind this: check it. The customer does not see this note.',{public:false})
   const {answers:[whole],private_notes:among}=await tool('earlier',{id:first.id,words:['Zephyrine']});assert.deepEqual(among.notes.filter(row=>row.number===String(past)).map(row=>row.note),['A word among colleagues.']);assert.deepEqual([whole.number,whole.question,whole.answer,whole.older_answers],[String(past),'Why does it flicker?','You are welcome.',false])
   assert.deepEqual(whole.all_answers.map(({asked,answer,author,cut})=>[asked,answer,author,cut]),[['Why does it flicker?','Turn the dimmer up to full once.',colleague.name,false],['Thank you!','You are welcome.',played.staff[0].name,false]])
 
@@ -178,12 +181,12 @@ export async function keptDeskJourney(options={}){
   const seen=await reads(decide),where={id:seen.id,last_message_id:seen.last_message_id,revision:seen.revision}
   assert.equal((await tool('draft',where)).refused.code,'invalid_arguments')
   const single={...where,question:asked40+'\n',content:'I am asking a colleague and write to you today.',rests_on:nothing};for(const call of [single,single,{...where,question:asked40}])assert.equal((await tool('draft',call)).draft.state,'written')
-  const {comments}=played.ticket(decide);assert.equal(comments.length,3);assert.equal(comments.at(-1).text,`Written by the agent “Agent door conformance”, not by the person whose name is on this note.\n\nOpen question: ${asked40}\n\nDraft from HappyToHelp:\nI am asking a colleague and write to you today.\n\n---\nNo earlier answer behind this: check it. The customer does not see this note.`)
+  const {comments}=played.ticket(decide);assert.equal(comments.length,3);assert.equal(comments.at(-1).text,`Team only. HappyToHelp agent “Agent door conformance” wrote this using the account shown.\nOpen question: ${asked40}\nNo earlier answer behind this: check it.\n\nDraft reply:\nI am asking a colleague and write to you today.`)
   const stands=async()=>(await tool('read',{id:seen.id})).questions.map(row=>row.state),of=async()=>(await tool('report')).questions;assert.deepEqual([await stands(),(await f.waiting())[decide].question_stands],[['stands'],true])
   // A look does not end it. A colleague's word does.
   await f.look();assert.equal((await of()).stands,counted.questions.stands+1);played.staffAnswers(decide,'Yes, take it back.',{public:false,author:colleague.id});assert.deepEqual(await stands(),['answered']);await f.look();assert.equal((await of()).answered,counted.questions.answered+1)
   // Zendesk cannot take a note away, so the next reply says that the last one no longer counts.
-  assert.equal((await write('draft',decide,'Yes, please send the lamp back.')).draft.state,'written');assert.match(notes(played,decide).at(-1).text,/\n\nDraft from HappyToHelp, in place of the earlier one:/);assert.ok(!notes(played,decide).at(-1).text.includes(asked40))
+  assert.equal((await write('draft',decide,'Yes, please send the lamp back.')).draft.state,'written');assert.match(notes(played,decide).at(-1).text,/\nReplaces earlier drafts\.\nNo earlier answer behind this: check it\.\n\nDraft reply:\nYes, please send the lamp back\.$/);assert.ok(!notes(played,decide).at(-1).text.includes(asked40))
   ahead+=1000
   played.staffAnswers(decide,'Yes, please send the lamp back.');await f.look();const chosen=(await tool('report')).drafts;assert.deepEqual([chosen.sent_as_written-counted.drafts.sent_as_written,chosen.replaced-counted.drafts.replaced,chosen.written-counted.drafts.written],[1,1,2],JSON.stringify(chosen))
 

@@ -812,16 +812,13 @@ For developers: [Answer in the desk the company keeps](AGENT-DOOR.md#answer-in-t
 A ticket gets one short note, made to be read in a glance at a busy counter:
 
 ```
-Written by the agent “Claude”, not by the person whose name is on this note.
-
+Team only. HappyToHelp agent “Claude” wrote this using the account shown.
 Open question: Ask Grace: does order 8471 go with today’s pickup?
+Rests on ticket #2172.
 
-Draft from HappyToHelp:
+Draft reply:
 Hello Clara, I am checking whether your parcel leaves today and write to you this afternoon.
 From the day it leaves, Abu Dhabi takes one or two working days.
-
----
-Rests on ticket #2172. The customer does not see this note.
 ```
 
 **The first line** is there because your desk shows the note under the name of whoever connected. It names your agent as you named its key at
@@ -835,11 +832,15 @@ This answers just that question. With [desktop notices on](#get-a-desktop-notice
 draft. For an unnumbered question an ordinary note still counts. You can also reply to the customer yourself.
 A newer draft carries an open question along unless your agent takes it back.
 
-**The draft** is one reply. Your agent is told to write it so that it is true if you send it now, also while
+**To copy the draft**, check the latest messages, open questions and sources first. In a note like the one above,
+select from the first word below **Draft reply** through the end of that note. Check the pasted text before
+sending. Older notes can have staff instructions below the reply.
+
+Your agent is told to write one reply that is true if you send it now, also while
 the question is open. No name stands under it: whoever sends it signs it. If you want it otherwise, say so in
 [a rule of your own](#your-own-rules), such as “Sign with The counter team”. Your rule goes first.
 
-**The last line** says what the reply rests on:
+**Above the draft** you can see what the reply rests on:
 
 - **an earlier answer of yours,** by its ticket number. “(not finished yet)” says that the other ticket was still open
   or pending when your agent read it, so look whether that answer still holds. “(private note)” says that nobody has answered a customer there, and that the reply
@@ -855,7 +856,7 @@ checks that the words stand in the rule. It cannot judge whether the reply follo
 rule stands in HappyToHelp, on the page **Your help desk** under **Rules for the answers**.
 
 **When your agent asks before it writes a reply,** for example because you told it to, the question is a note
-of its own, “Question to the team from HappyToHelp”. The draft that follows does not repeat it. It
+of its own, “Question to the team (no draft)”. The draft that follows does not repeat it. It
 says “The question in the other note is still open.”
 
 **You find one current reply.** When your agent writes a new one, for example because the customer wrote

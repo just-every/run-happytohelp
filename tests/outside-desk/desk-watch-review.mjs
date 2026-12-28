@@ -15,7 +15,14 @@ export async function deskReview({watch,played,look,work,call,sync,pause}){
   const {ticket:{id,last_message_id,revision}}=await read()
   const result=await tool('draft',{id,last_message_id,revision,rests_on:{answers:[],rules:[]},idempotency_key:randomUUID(),...fields})
   assert.equal(result.draft?.state,'written',JSON.stringify(result))
-  return played.ticket(number).comments.at(-1).text.match(/Q[0-9A-F]{6}(?=:)/)?.[0]
+  const {text}=played.ticket(number).comments.at(-1)
+  if(fields.question){
+   assert.ok(text.includes(fields.question))
+   assert.match(text,/Start a new private note with Q[0-9A-F]{6}: and add the fact\. With desk notices on, this requests a fresh draft\./)
+  }
+  if(fields.content)assert.deepEqual(text.split('\n\nDraft reply:\n').slice(1),[fields.content])
+  else{assert.match(text,/Question to the team \(no draft\):/);assert.doesNotMatch(text,/Draft reply:/)}
+  return text.match(/Q[0-9A-F]{6}(?=:)/)?.[0]
  }
  const first=await draft({question:'Ask Lee about the locker.'})
  const second=await draft({question:'Ask Toni about Tuesday.',content:'We are checking the pickup time.'})

@@ -84,7 +84,7 @@ export async function ownKeyKeptDeskJourney(){
   assert.equal((await call(look,'outside_desk.draft',note)).refused,'insufficient_scope');assert.equal((await call(work,'outside_desk.answer',{...note,money:'none'})).refused,'insufficient_scope')
   assert.equal((await call(work,'outside_desk.draft',note)).draft.state,'written')
   assert.deepEqual(played.ticket(number).comments.map(row=>row.public),[true,false]);assert.deepEqual(await heard(),[])
-  assert.match(played.ticket(number).comments[1].text,/^Written by the agent “Desk helper”, not by the person whose name is on this note\.\n\nDraft/)
+  assert.equal(played.ticket(number).comments[1].text,'Team only. HappyToHelp agent “Desk helper” wrote this using the account shown.\nNo earlier answer behind this: check it.\n\nDraft reply:\nYes, until 17.')
   await watch.run('look');assert.equal(await watch.started(),1);assert.equal((await watch.run('off')).code,0);assert.ok(!/desk-watch/.test(await watch.timer()));assert.equal(await watch.left(),false)
   // The saved event can outlive a public reply. It must neither start the agent
   // nor turn a good start into a failure when the reply comes during work.

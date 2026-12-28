@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "de52fca2bf01f48680f5a63389b099aca2997160ef00151a81d487c068719d5d",
+      "sha256": "58538b80faa7f31ae9c12e7c8dd7d64b5a74ab2c57c018982aeb19cd0dce2ae3",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -5237,7 +5237,7 @@
       "executable": false
     },
     "src/edition/agent-door/outside-desk-note.ts": {
-      "sha256": "d1251029d9330750c934bf08b88ad5fb83a2bf61ccf56320521709cf5c89ea30",
+      "sha256": "09ce58aec38923c594b8d1209e15fd0b2f8e601924acb92f1803faa20c0e8444",
       "executable": false
     },
     "src/edition/agent-door/outside-desk-reads.ts": {
@@ -11673,7 +11673,7 @@
       "executable": false
     },
     "src/modules/outside-desk/their-notes.ts": {
-      "sha256": "0e49434b9504037a746d33452632295b54ec56a0e715439f751238b8b53ba8af",
+      "sha256": "328b39adf46d3f2e78d244609d6f4349b75af698b00c474dde7be958b4698541",
       "executable": false
     },
     "src/modules/outside-desk/thread.ts": {
@@ -21781,7 +21781,7 @@
       "executable": false
     },
     "tests/outside-desk/desk-watch-review.mjs": {
-      "sha256": "51ff2968bbbefc1947ee7007fa9fd812a0e889e39091f3e8858951e74a6c97a4",
+      "sha256": "ab211a4a836380ac194303bea06050a695e635f67c63f78a1da2b2a34159d108",
       "executable": false
     },
     "tests/outside-desk/desk-watch-status.mjs": {
@@ -21801,7 +21801,7 @@
       "executable": false
     },
     "tests/outside-desk/journey.mjs": {
-      "sha256": "b6f2374541534e94def12347728aab2d44fdfb67bc6ac84034bb63a639847c36",
+      "sha256": "ab1aadbfef52efb28d94c4782f4ceefd9f361d902c267a846868be72310cb4da",
       "executable": false
     },
     "tests/outside-desk/kept-desk.mjs": {
@@ -21813,11 +21813,11 @@
       "executable": false
     },
     "tests/outside-desk/own-key.mjs": {
-      "sha256": "ceb11235912622b07de67cb2271616133320790286d59f6f2552f227cf6eee1b",
+      "sha256": "cae3370358ec62b0d4560341c46eb7f49da2d3269ae9d43a24671c5188e50011",
       "executable": false
     },
     "tests/outside-desk/plain-key.mjs": {
-      "sha256": "af019c883f4f29966d00fa3872915b91962b71dc3e7ea80b85858f645f4a608c",
+      "sha256": "3d77a06af88f22be316a377c6c884c9b59eabddc70cebb4bfcf02038934e6103",
       "executable": false
     },
     "tests/outside-desk/played-freshdesk.mjs": {
@@ -21829,7 +21829,7 @@
       "executable": false
     },
     "tests/outside-desk/second-desk.mjs": {
-      "sha256": "c25b95fefeffe8f546fcbdc8c4227337a72ec860bd348714359075fe5e9c0bf6",
+      "sha256": "a713f058cebd19c1e39d38a536c8b73f6cf3c78d3792c37e62deb21ff09a7ade",
       "executable": false
     },
     "tests/provider-helpers/claude.mjs": {

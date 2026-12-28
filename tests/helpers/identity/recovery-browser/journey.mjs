@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
 import {createServer} from 'node:net'
 import {createRuntime} from '../../emitted-runtime.mjs'
-import {evidence,viewports,auditPage} from '../../../journeys/kit/browser.mjs'
+import {evidence,viewports,auditPage,listening} from '../../../journeys/kit/browser.mjs'
 import {totp} from '../two-factor.mjs'
 const root='/api/identity/owner-recovery',password='synthetic-browser-recovery-password',key=randomBytes(32).toString('hex')
 export async function recoveryBrowserJourney(browser){
@@ -26,7 +26,7 @@ export async function recoveryBrowserJourney(browser){
   const target=await api('/api/identity/login',{email:'taylor@support.test',password})
   await useFactor(target.token)
   await runtime.execute(`INSERT INTO memberships VALUES('${second.projectId}','${target.actor.id}','operator')`)
-  await page.goto(origin+'/owner-recovery');await page.getByRole('heading',{name:'Recover account access'}).waitFor();await proof('initial-choice')
+  await page.goto(origin+'/owner-recovery');await listening(page);await page.getByRole('heading',{name:'Recover account access'}).waitFor();await proof('initial-choice')
   await page.getByRole('button',{name:'Recover installation owner',exact:true}).click();await page.getByRole('alert').waitFor();await proof('platform-unavailable')
   await page.getByRole('button',{name:'Recover a shared account',exact:true}).click();await proof('shared-primary')
   await page.getByRole('button',{name:'Use an emailed sign-in link'}).click();await proof('mail-primary');await page.getByRole('button',{name:'Use my password'}).click()
@@ -35,13 +35,14 @@ export async function recoveryBrowserJourney(browser){
   const requestId=await page.locator('.recovery-request').innerText(),capability=await page.evaluate(()=>sessionStorage.getItem('h2h-owner-recovery'))
   assert.equal((await fetch(origin+'/api/identity/session',{headers:{'X-Recovery-Capability':capability}})).status,401)
   approver=await browser.newContext({viewport:viewports.desktop});await approver.addCookies([{name:'h2h_session',value:owner.token,url:origin}])
-  const review=await approver.newPage();await review.goto(origin+'/owner-recovery');await review.getByRole('button',{name:'Approve a workspace request'}).click();await review.getByText('Confirm your second factor',{exact:true}).click();await review.getByLabel('Code from your authenticator app',{exact:true}).fill(totp(ownerFactor.secret,1));await review.getByRole('button',{name:'Confirm second factor',exact:true}).click();await review.getByRole('status').filter({hasText:'Second factor confirmed'}).waitFor();await auditPage(review,shot('approver-factor-confirmed-1440.png'));await review.setViewportSize(viewports.mobile);await auditPage(review,shot('approver-factor-confirmed-390.png'));await review.setViewportSize(viewports.desktop);await review.getByText('Confirm your second factor',{exact:true}).click();await review.getByLabel('Recovery request ID').fill(requestId);await review.getByRole('button',{name:'Review request',exact:true}).click();await review.getByRole('button',{name:'Approve for this workspace'}).waitFor()
+  const review=await approver.newPage();await review.goto(origin+'/owner-recovery');await listening(review);await review.getByRole('button',{name:'Approve a workspace request'}).click();await review.getByText('Confirm your second factor',{exact:true}).click();await review.getByLabel('Code from your authenticator app',{exact:true}).fill(totp(ownerFactor.secret,1));await review.getByRole('button',{name:'Confirm second factor',exact:true}).click();await review.getByRole('status').filter({hasText:'Second factor confirmed'}).waitFor();await auditPage(review,shot('approver-factor-confirmed-1440.png'));await review.setViewportSize(viewports.mobile);await auditPage(review,shot('approver-factor-confirmed-390.png'));await review.setViewportSize(viewports.desktop);await review.getByText('Confirm your second factor',{exact:true}).click();await review.getByLabel('Recovery request ID').fill(requestId);await review.getByRole('button',{name:'Review request',exact:true}).click();await review.getByRole('button',{name:'Approve for this workspace'}).waitFor()
   await auditPage(review,shot('local-owner-review-1440.png'));await review.setViewportSize(viewports.mobile);await auditPage(review,shot('local-owner-review-390.png'));await review.setViewportSize(viewports.desktop)
   assert.equal((await review.locator('body').innerText()).includes('Harbour support'),false)
   await review.getByRole('button',{name:'Approve for this workspace'}).click();await review.getByRole('heading',{name:'Workspace consent recorded'}).waitFor();await auditPage(review,shot('local-consent-recorded-1440.png'));await review.setViewportSize(viewports.mobile);await auditPage(review,shot('local-consent-recorded-390.png'))
   await page.getByRole('button',{name:'Refresh status',exact:true}).click();await page.getByText('1 of 2 approved',{exact:true}).waitFor();await proof('one-consent')
   await api(root+'/account/approve',{requestId},second.token)
-  await page.getByRole('button',{name:'Refresh status',exact:true}).click();await page.getByRole('heading',{name:'Prove your replacement factor'}).waitFor();await proof('replacement-choice')
+  // The page also asks by itself every five seconds. Once it has, the button is gone and the next step stands there.
+  const proveFactor=page.getByRole('heading',{name:'Prove your replacement factor'});await page.getByRole('button',{name:'Refresh status',exact:true}).or(proveFactor).click();await proveFactor.waitFor();await proof('replacement-choice')
   await page.getByRole('button',{name:'Set up an authenticator app',exact:true}).click();await page.getByTestId('recovery-secret').waitFor();await proof('replacement-totp')
   const secret=await page.getByTestId('recovery-secret').innerText();await page.getByLabel('Code from your authenticator app',{exact:true}).fill(totp(secret));await page.getByRole('button',{name:'Complete recovery',exact:true}).click();await page.getByRole('heading',{name:'Save your new recovery codes'}).waitFor();await proof('new-codes')
   const codes=await page.locator('.recovery-codes li').allTextContents()
@@ -49,12 +50,12 @@ export async function recoveryBrowserJourney(browser){
   const cookie=(await context.cookies(origin)).find(c=>c.name==='h2h_session');assert.ok(cookie)
   await api('/api/identity/two-factor/verify',{recoveryCode:await page.locator('.recovery-codes li').first().innerText()},cookie.value)
   assert.equal((await api('/api/identity/session',undefined,cookie.value)).id,target.actor.id)
-  await context.clearCookies();await page.goto(origin+'/login');await page.getByLabel('Email',{exact:true}).fill('taylor@support.test');await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Login',exact:true}).click();await page.waitForURL(url=>url.pathname==='/two-factor');await proof('ordinary-new-factor-signin')
+  await context.clearCookies();await page.goto(origin+'/login');await listening(page);await page.getByLabel('Email',{exact:true}).fill('taylor@support.test');await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Login',exact:true}).click();await page.waitForURL(url=>url.pathname==='/two-factor');await proof('ordinary-new-factor-signin')
   await page.getByLabel('Code from your authenticator app',{exact:true}).fill(totp(secret,1));await page.getByRole('button',{name:/Confirm|Verify|Continue|Sign in/}).first().click()
   // The public API observes real access after the ordinary factor-confirmed login.
   await page.waitForURL(url=>url.pathname.startsWith('/projects/')||url.pathname==='/users/profile');assert.equal((await browserRequest(context,'get',origin+'/api/identity/session')).status(),200)
   const targetSession=(await context.cookies(origin)).find(c=>c.name==='h2h_session').value
-  await context.clearCookies();await page.goto(origin+'/owner-recovery');await page.getByRole('heading',{name:'Recover account access',exact:true}).waitFor()
+  await context.clearCookies();await page.goto(origin+'/owner-recovery');await listening(page);await page.getByRole('heading',{name:'Recover account access',exact:true}).waitFor()
   await page.getByRole('button',{name:'Recover a shared account',exact:true}).click();await page.getByLabel('Account email',{exact:true}).fill('taylor@support.test');await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Continue recovery',exact:true}).click();await page.getByRole('heading',{name:'Waiting for workspace owners'}).waitFor();await page.getByRole('button',{name:'Cancel recovery',exact:true}).click();await page.getByRole('heading',{name:'Recovery cancelled'}).waitFor();await proof('cancelled')
   await page.getByRole('button',{name:'Start a new recovery',exact:true}).click();await page.getByText('Separately controlled installation',{exact:true}).click();await page.getByRole('button',{name:'Use an installation key',exact:true}).click();await proof('manual-primary')
   await page.getByLabel('Account email',{exact:true}).fill('casey@lantern.test');await page.getByLabel('Password',{exact:true}).fill(password);await page.getByLabel('Installation recovery key',{exact:true}).fill(key)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {startApp} from '../../../journeys/kit/app.mjs'
-import {auditPage,viewports} from '../../../journeys/kit/browser.mjs'
+import {auditPage,listening,viewports} from '../../../journeys/kit/browser.mjs'
 import {bindings,bind,envelope,random,root} from '../recovery-authority/kit.mjs'
 export async function managedBrowserStates({browser,runtime,shot}){
  const app=await startApp({bindings:{...bindings,OWNER_EMAIL:'managed-owner@lantern.test'}})
@@ -28,7 +28,7 @@ export async function managedBrowserStates({browser,runtime,shot}){
    await route.fulfill({contentType:'text/html',body:`<!doctype html><html lang="en"><title>Synthetic external platform proof</title><body><button id="proof">Prove platform ownership</button><script>let challenge;addEventListener('message',event=>{if(event.origin!=='https://app.example'||event.source!==opener||event.data.type!=='h2h-owner-recovery-challenge')return;challenge=event.data.challenge;fetch('/challenge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(challenge)})});opener.postMessage({type:'h2h-owner-recovery-ready',installationId:'${bindings.RER_INSTALLATION_ID}'},'https://app.example');document.getElementById('proof').onclick=async()=>{const response=await fetch('/proof',{method:'POST'});const data=await response.json();opener.postMessage({type:'h2h-owner-recovery-authorized',installationId:'${bindings.RER_INSTALLATION_ID}',challengeId:data.challengeId},'https://app.example')}</script></body></html>`})
   })
   await context.route('https://platform.example/challenge',async route=>{held=route.request().postDataJSON();await route.fulfill({json:{accepted:true}})})
-  await page.goto('https://app.example/owner-recovery')
+  await page.goto('https://app.example/owner-recovery');await listening(page)
   const opened=page.waitForEvent('popup');await page.getByRole('button',{name:'Recover installation owner',exact:true}).click();const popup=await opened
   await page.getByRole('heading',{name:'Confirm ownership in Managed settings'}).waitFor();await proof('managed-proof-required')
   await popup.getByRole('button',{name:'Prove platform ownership'}).waitFor();await app.until(()=>held)
@@ -38,7 +38,7 @@ export async function managedBrowserStates({browser,runtime,shot}){
   await page.getByRole('button',{name:'Use a new passkey'}).click();await page.getByRole('heading',{name:'Save your new recovery codes'}).waitFor();await proof('managed-completed')
   await popup.close()
   await app.configure({H2H_OWNER_RECOVERY_KEY:undefined})
-  await page.evaluate(()=>sessionStorage.removeItem('h2h-owner-recovery'));await page.reload()
+  await page.evaluate(()=>sessionStorage.removeItem('h2h-owner-recovery'));await page.reload();await listening(page)
   await page.getByText('Separately controlled installation',{exact:true}).click();await page.getByRole('button',{name:'Use an installation key',exact:true}).click()
   await page.getByLabel('Account email',{exact:true}).fill('managed-owner@lantern.test');await page.getByLabel('Password',{exact:true}).fill('managed-replacement-owner-password');await page.getByLabel('Installation recovery key',{exact:true}).fill('synthetic-unavailable-installation-key')
   await page.getByRole('button',{name:'Continue recovery',exact:true}).click();await page.getByRole('alert').waitFor();await proof('missing-key')

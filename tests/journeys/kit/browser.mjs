@@ -9,6 +9,9 @@ export const viewports={desktop:{width:1440,height:900},mobile:{width:390,height
 // Screenshots and receipts go to the CI evidence directory, or test-results locally.
 export async function evidence(name){const directory=resolve(process.env.H2H_EVIDENCE_DIR||'test-results',name);await mkdir(directory,{recursive:true});return file=>join(directory,file)}
 
+// The server shows a page before React listens to it, and a press in that moment is lost. After a fresh load, wait until a button is attached.
+export const listening=page=>page.waitForFunction(()=>[...document.querySelectorAll('button')].some(button=>Object.keys(button).some(key=>key.startsWith('__reactProps'))))
+
 // Audit the screens a surviving journey actually uses; no generated viewport matrix.
 export async function auditPage(page,path){
  await page.addScriptTag({path:resolve('node_modules/axe-core/axe.min.js')})

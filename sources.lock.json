@@ -3209,7 +3209,7 @@
       "executable": false
     },
     "public/site-assets/help_center/navigation.js": {
-      "sha256": "99569741c12f41a2467cd7c6d022f600e45079c67601299b1aceecdde694e144",
+      "sha256": "398e598e4136b0d4d527ad3d152e33f8954e516482f8aa2b16361c1acf532c51",
       "executable": false
     },
     "public/site-assets/help_center/request-forms.css": {
@@ -20812,6 +20812,10 @@
       "sha256": "caa3105a476aee18edad3d4891cb03138e239666ec89f267e0658420c9ae6ddb",
       "executable": false
     },
+    "tests/helpers/public-site/reader-return.mjs": {
+      "sha256": "97b422be941f07973f528f1f6bf17e5ab17a567b2fa248c08bd005872675abbf",
+      "executable": false
+    },
     "tests/helpers/r4/notifications.mjs": {
       "sha256": "05e4085c20ee2c434b71f3d195b4aaf6422f313d12bf8eb423afa5431d078689",
       "executable": false
@@ -21265,7 +21269,7 @@
       "executable": false
     },
     "tests/journeys/public-browser.mjs": {
-      "sha256": "e1e29994eaaa3aff7421c0e36c2f08bc65165853951aab2e491256bacc96f684",
+      "sha256": "f9f657f19d99a7a59a2b5bb46194a9875eec9e1a806bb1170c1b6ca907e19cd9",
       "executable": false
     },
     "tests/journeys/public.mjs": {

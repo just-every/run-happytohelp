@@ -8,7 +8,7 @@
   node.hidden = false; node.replaceChildren(document.createTextNode(message));
   if (retry) {
    const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Try again';
-   button.addEventListener('click', () => navigate(pending || location.href)); node.append(' ', button);
+   button.addEventListener('click', () => navigate(pending?.href ?? location.href, pending?.push ?? false)); node.append(' ', button);
   }
  };
  const clear = () => { if (status()) status().hidden = true; };
@@ -16,7 +16,9 @@
  const requestPage = url => /\/requests(?:\/|$)/.test(url.pathname);
  const eligible = url => !requestPage(url) && document.body.dataset.helpBase !== '/' && url.origin === location.origin && (url.pathname === document.body.dataset.helpBase || url.pathname.startsWith(document.body.dataset.helpBase + '/'));
  async function navigate(destination, push = true) {
-  const url = new URL(destination, location.href); pending = url.href;
+  const url = new URL(destination, location.href);
+  // A retry of Back or Forward must keep the entries on either side.
+  pending = {href:url.href, push};
   controller?.abort(); const request = new AbortController(); controller = request;
   if (!navigator.onLine) { show('You’re offline. The last loaded page is still available.', true); return; }
   show('Loading Help Center…');
@@ -30,10 +32,14 @@
    document.querySelector('main').replaceWith(main); document.querySelector('[data-help-center-nav]').replaceWith(nav);
    document.body.dataset.helpBase = doc.body.dataset.helpBase; document.body.style.cssText = doc.body.style.cssText;
    document.documentElement.lang = doc.documentElement.lang;
-   document.title = doc.title; if (push) history.pushState(null, '', url.href);
+   document.title = doc.title;
+   // Follow a renamed article to the same address as a direct visit.
+   const href = response.redirected ? response.url + url.hash : url.href;
+   if (push) history.pushState(null, '', href);
+   else if (response.redirected) history.replaceState(history.state, '', href);
    pending = null; clear(); main.tabIndex = -1; main.focus(); window.scrollTo(0, 0);
   } catch (error) {
-   if (error.name === 'AbortError') return;
+   if (controller !== request || error.name === 'AbortError') return;
    show(navigator.onLine ? 'Help Center could not load. Your last loaded page is still available.' : 'You’re offline. The last loaded page is still available.', true);
   }
  }

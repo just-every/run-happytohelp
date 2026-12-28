@@ -3,6 +3,7 @@ import {randomBytes,randomUUID} from 'node:crypto'
 import {issueGrant} from '../../scripts/hosted-signin/grant.mjs'
 import {startApp} from '../journeys/kit/app.mjs'
 import {deskWatch} from './desk-watch.mjs'
+import {deskReview} from './desk-watch-review.mjs'
 import {deskWatchReturnJourney} from './desk-watch-return.mjs'
 import {deskWatchStatusJourney} from './desk-watch-status.mjs'
 import {playedFreshdesk} from './played-freshdesk.mjs'
@@ -49,6 +50,7 @@ export async function ownKeyKeptDeskJourney(){
   assert.deepEqual(played.ticket(number).comments.map(row=>row.public),[true,false]);assert.deepEqual(await heard(),[])
   assert.match(played.ticket(number).comments[1].text,/^Written by the agent “Desk helper”, not by the person whose name is on this note\.\n\nDraft/)
   await watch.run('look');assert.equal(await watch.started(),1);assert.equal((await watch.run('off')).code,0);assert.ok(!/desk-watch/.test(await watch.timer()));assert.equal(await watch.left(),false)
+  await deskReview({watch,played,look,work,call,sync:async()=>{await owner(desks+'/look',undefined,'POST');await settle()},pause:paused=>owner('/agents/api/pause',{paused})})
   deskWatchStatusJourney();await deskWatchReturnJourney()
 
   // A key from before keys opened a kept desk goes on as it was made.

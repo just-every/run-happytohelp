@@ -60,6 +60,14 @@ that folder can read all of it, and a backup or sync of the folder copies it.
 For Freshdesk with your own agent, the guide says
 [what leaves the computer, what stays and who could do what](keep-your-desk.md#on-your-own-computer-without-a-cloudflare-plan).
 
+With [Freshdesk notices](keep-your-desk.md#get-a-desktop-notice-for-freshdesk), the timer asks the signed-in desktop to
+show that a private draft or question is ready. The notice contains no ticket link, name, reference or message.
+Anyone looking at that screen or its notification history may see it. The timer keeps a connection fingerprint,
+work identifiers, times and the last notice command result under `~/.config/happytohelp/desk-watch`.
+Its last agent output may include private information. `off` removes the timer's files. It cannot clear desktop
+history or your agent's records. An answer with a question reference can start your agent again. Its model
+provider may then see ticket details and private notes just as on other starts.
+
 ## What HappyToHelp stores about each customer
 
 HappyToHelp calls each customer a **contact**. The tables below list everything it
@@ -126,7 +134,7 @@ contact, and those waiting under its address, with
 | --- | --- | --- |
 | The connection | `outside_desks` (the account, the encrypted key, the name answers go out in and the times to the first answer), `outside_desk_authorizations` (a Zendesk sign-in that is under way) | When an owner or admin [connects Zendesk or Freshdesk](keep-your-desk.md). |
 | Open tickets there | `outside_tickets` (number, address, subject, the customer's name, a SHA-256 hash of the customer's email address, the last message's number there and when HappyToHelp learnt of it and, while they wait, one line of that message) | At each look. Never the conversation. |
-| Notes and answers | `outside_writes` (what your agent wrote there, and what a person sent instead) | When your agent writes in that desk. |
+| Notes and answers | `outside_writes` (what your agent wrote there, what a person sent instead and, for a numbered question, its reference and the number of the private note that answered it) | When your agent writes in that desk and when HappyToHelp checks what followed. |
 | Rules for the answers | `outside_rules` | When you write one, or your agent keeps one from a correction. |
 
 ### Kinds of answer your agent names

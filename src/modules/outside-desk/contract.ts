@@ -24,6 +24,8 @@ export interface DeskMessage {
  public:boolean
  text:string
  at:number
+ /** Freshdesk positively identified a private staff note. Neither a name nor the note text establishes this. */
+ staffNote?:boolean
  /** Somebody changed it after it was written. Absent where the desk does not say so or lets nobody do it. */
  edited?:boolean
 }

@@ -2,6 +2,7 @@ import {setTimeout as rest} from 'node:timers/promises';
 import {connection,start} from './agents.mjs';
 import {Stopped,bringBack} from './app.mjs';
 import {Paused,checkDesk,waiting} from './desk.mjs';
+import {instructions,notify,review,sameConnection} from './review.mjs';
 import {Trouble,Unanswered,keep,lock,paths,settings as chosen,state,write} from './store.mjs';
 import {tell} from './timer.mjs';
 
@@ -22,11 +23,11 @@ export function lastQueue({queue,looked_at,waits,paused,stopped}){
 }
 
 /** Writes down how a start ended, and whether and when these messages are tried again. */
-function ended(seen,{at,ids,count,until},{ok,how,after}){
- const over=ok||count>=tries;
+function ended(seen,{at,ids,count,until,answers},{ok,how,after}){
+ const over=ok||count>=tries||answers===ids.length;
  if(over)seen.done=[...seen.done,...ids].slice(-2000);
- seen.retry=over?undefined:{ids,count,at:until??Date.now()+pause(count)};
- seen.starts=[...seen.starts,{at,for:ids.length,how,after}].slice(-20);
+ seen.retry=over?undefined:{ids:answers?ids.slice(0,-answers):ids,count,at:until??Date.now()+pause(count)};
+ seen.starts=[...seen.starts,{at,for:ids.length,answers,how,after}].slice(-20);
  seen.running=undefined;
  return over;
 }
@@ -68,11 +69,23 @@ async function once(settings,{timed,held,still,returnedAddress}){
  // The look that started this one is gone: the computer went off, or somebody ended it. It counts as a start that failed.
  if(running)ended(seen,{...running,until:running.until??running.at+pause(running.count)},{ok:false,how:'was cut off, and how it ended is not known'});
  seen.queue=lastQueue(seen);
- let ids,desk,brought=false;
+ let ids,desk,brought=false,answers=[];
+ const targets=new Map();
+ const queue=async(checking=[])=>{
+  targets.clear();
+  const customers=await waiting(desk,settings.notify?targets:undefined);
+  if(!settings.notify)return customers;
+  const result=await review(desk,settings.notify,seen,targets,checking);
+  if(!still()||!sameConnection(settings,desk))throw new Stopped('The timer or connection was changed meanwhile.');
+  seen.checked_at=Date.now();
+  notify(seen,result.notes,save);
+  answers=result.answers;
+  return [...customers.filter(id=>result.messages.has(id)),...answers.map(item=>item.id)];
+ };
  try{
   desk=connection(settings);
   if(returnedAddress&&desk.address!==returnedAddress)return {says:'The connection was changed meanwhile.'};
-  try{ids=await waiting(desk);seen.app=undefined;}
+  try{ids=await queue();seen.app=undefined;}
   catch(error){
    if(error instanceof Paused)seen.app=undefined;
    if(!timed||!settings.app||!(error instanceof Unanswered))throw error;
@@ -82,7 +95,7 @@ async function once(settings,{timed,held,still,returnedAddress}){
     seen.app=tried;save(seen);
    });
    if(!still())return {says:'The timer was changed meanwhile.'};
-   held.renew();ids=await waiting(desk);if(brought)seen.brought_at=Date.now();
+   held.renew();ids=await queue();if(brought)seen.brought_at=Date.now();
   }
   seen.queue={at:Date.now(),waits:ids.length};
   if(now-(seen.checked_at??0)>=checkEvery){await checkDesk(desk);seen.checked_at=now;}
@@ -91,7 +104,7 @@ async function once(settings,{timed,held,still,returnedAddress}){
   if(!(error instanceof Trouble))throw error;
   const trouble={since:now,...seen.trouble,last_at:now,looks:(seen.trouble?.looks??0)+1,what:error.message};
   // A computer that wakes up has no network for a moment.
-  if(timed&&!trouble.told&&trouble.looks>2&&now-trouble.since>=tellAfter){tell(error.message);trouble.told=true;}
+  if(timed&&still()&&!trouble.told&&trouble.looks>2&&now-trouble.since>=tellAfter){tell(settings.notify?'The timer needs attention. Check status.':error.message);trouble.told=true;}
   save({...seen,stopped:undefined,trouble});return {says:error.message,failed:true};
  }
  Object.assign(seen,{looked_at:now,trouble:undefined,paused:undefined,stopped:undefined,waits:ids.length});
@@ -104,15 +117,24 @@ async function once(settings,{timed,held,still,returnedAddress}){
  if(deferred){save(seen);return {says:`${people(fresh.length)} waits. The last start failed, and the next try is at ${new Date(retry.at).toLocaleString()}.`};}
  // A new message is tried at once, and that try does not use up one of the later ones.
  const begun={at:now,ids:fresh,count:early?retry.count:(retry?.count??0)+1,until:early?retry.at:undefined};
+ let work=settings;
+ if(settings.notify){
+  if(!sameConnection(settings,desk))return {says:'The connection was changed meanwhile.'};
+  const extra=answers.filter(item=>fresh.includes(item.id));
+  // A private answer asks for one attempt, even if the computer goes off before its result comes back.
+  if(extra.length){begun.answers=extra.length;seen.handled.push(...extra.map(({id,at})=>({id,at})));}
+  work={...settings,words:instructions(settings.words,fresh,targets,extra)};
+ }
  if(!still())return {says:'The timer was changed meanwhile.'};
  // Written down before the start, so that a restart of the computer in the middle starts nobody twice at once.
  save({...seen,running:begun});
- const {ok,how,said}=await start(settings,longestRun);
+ const {ok,how,said}=await start(work,longestRun);
  // `off` forgets everything, also what this start said.
  if(!held.mine())return {says:'The timer was taken away meanwhile.'};
  write(paths.said,said);
  // An agent that never reached HappyToHelp can end as if all were well. Null: nobody could be asked.
- const remaining=ok?await waiting(desk).catch(()=>null):null;
+ const checked=(ok||settings.notify)&&still()?await queue(fresh).catch(()=>null):null;
+ const remaining=ok?checked:null;
  if(!held.mine())return {says:'The timer was taken away meanwhile.'};
  const left=remaining?fresh.filter(id=>remaining.includes(id)).length:null;
  const after=ok?{at:Date.now(),left}:undefined;
@@ -120,7 +142,7 @@ async function once(settings,{timed,held,still,returnedAddress}){
  const end=how+(left?`, but ${left===1?'1 still waits':`${left} still wait`} without a note`:'');
  const over=ended(seen,begun,{ok,how:end,after});
  save(seen);
- if(timed&&!ok&&!early&&(begun.count===2||begun.count===tries))tell(`Customers wait. Your agent was started ${begun.count} times and ${how}.${over?' It is not tried again for them.':''}`);
- if(timed&&left===fresh.length)tell(`Your agent was started and left no note. What it said is in ${paths.said}`);
+ if(timed&&still()&&!ok&&!early&&(!settings.notify||checked?.length)&&(begun.count===2||begun.count===tries))tell(settings.notify?'The timer needs attention. Check status.':`Customers wait. Your agent was started ${begun.count} times and ${how}.${over?' It is not tried again for them.':''}`);
+ if(timed&&still()&&left===fresh.length)tell(settings.notify?'No new note confirmed. Check Freshdesk.':`Your agent was started and left no note. What it said is in ${paths.said}`);
  return {ok,more:!!remaining?.some(id=>!seen.done.includes(id)),says:`${people(fresh.length)} waited. Your agent was started and ${end}. What it said is in ${paths.said}`,failed:!ok||left===fresh.length};
 }

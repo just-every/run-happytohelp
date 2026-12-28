@@ -43,5 +43,5 @@ export function timer(){
 /** One line on the screen of whoever sits there. Without a screen there is only status. */
 export function tell(text){
  const [command,args]=process.platform==='darwin'?['osascript',['-e','on run argv','-e','display notification (item 1 of argv) with title "HappyToHelp"','-e','end run',text]]:['notify-send',['HappyToHelp',text]];
- try{execFileSync(command,args,{stdio:'ignore',timeout:10_000});}catch{/* No screen here. */}
+ try{execFileSync(command,args,{stdio:'ignore',timeout:10_000});return true;}catch{return false;}
 }

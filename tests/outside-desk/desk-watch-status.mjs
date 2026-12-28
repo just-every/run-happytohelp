@@ -13,7 +13,7 @@ const time=minutes=>new Date(noon+minutes*minute).toLocaleString('en-US',{timeZo
 function watcher(homes,{history,every=5}={}){
  const home=mkdtempSync(join(tmpdir(),'desk-watch-'))
  homes.push(home)
- for(const name of ['main.mjs','look.mjs','store.mjs','app.mjs'])copyFileSync(new URL('../../scripts/desk-watch/'+name,import.meta.url),join(home,name))
+ for(const name of ['main.mjs','look.mjs','store.mjs','app.mjs','review.mjs'])copyFileSync(new URL('../../scripts/desk-watch/'+name,import.meta.url),join(home,name))
  const put=(name,source)=>writeFileSync(join(home,name),source)
  for(const name of ['agents.mjs','desk.mjs','timer.mjs'])put(name,"export * from './inputs.mjs'")
  put('inputs.mjs',`

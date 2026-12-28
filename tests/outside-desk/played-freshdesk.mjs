@@ -96,7 +96,7 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   secrets:()=>[key,adminKey].flatMap(own=>[own,btoa(own+':X')]),
   /** The ticket goes to a group that the plain agent is not in, or comes back from it. */
   moves(id,away=true){const entry=get(id);if(away)elsewhere.add(entry.record.id);else elsewhere.delete(entry.record.id);entry.record.updated_at=iso(now());indexes(entry,now())},
-  customerOpens:(subject,text)=>opens(contacts[0],subject,text).record.id,
+  customerOpens:(subject,text,customer=0)=>opens(contacts[customer],subject,text).record.id,
   customerWrites(id,text){const entry=get(id);writes(entry,entry.record.requester_id,text,{status:numbers.open})},
   /** The same, and `updated_at` stays as it was. Freshdesk's reference does not say whether that can be. */
   customerWritesUnmoved(id,text){const entry=get(id),{updated_at}=entry.record;desk.customerWrites(id,text);entry.record.updated_at=entry.indexed.at(-1).updated_at=updated_at},

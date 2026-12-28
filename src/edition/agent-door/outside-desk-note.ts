@@ -17,11 +17,13 @@ const grounds=({answers,rules}:Named,earlier:string)=>answers.length||rules.leng
 export interface Questions {
  /** The one this note asks. */
  asks?:string;
+ reference?:string;
  /** How many stand in notes of their own. They are not repeated. */
  elsewhere:number;
  /** Those in notes of their own that need no answer any more. */
  taken:readonly string[]}
-const other=({elsewhere,taken}:Questions)=>[
+const other=({elsewhere,taken,reference}:Questions)=>[
+ ...(reference?[`To answer this question, start a new private note with ${reference}: and add the fact. With desk notices on, this asks for a fresh draft.`]:[]),
  ...(elsewhere?[elsewhere===1?'The question in the other note is still open.':'The questions in the other notes are still open.']:[]),
  // Beside one that is still open it has to be said which one is meant.
  ...(!taken.length?[]:elsewhere?taken.map(text=>`No answer is needed any more to “${text}”`):[taken.length===1?'The question in the other note needs no answer any more.':'The questions in the other notes need no answer any more.'])]

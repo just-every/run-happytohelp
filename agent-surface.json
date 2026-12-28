@@ -7166,7 +7166,7 @@
             "type": "string",
             "minLength": 5,
             "maxLength": 200,
-            "description": "Use one short line for the team, only when the reply depends on their answer. It is read by whoever watches the desk, not by the one who knows, so begin with whom to ask, such as “Ask Grace: does order 8471 leave today?”: who a rule or a private note names for it, who answered or signed the earlier answer on it, or else the work it belongs to, such as “Ask whoever packs: …”. Never a name you did not read there. No greeting, no reasons and no reply in it. A new question on a draft replaces the one above your earlier draft. If the earlier question still needs an answer, ask both in this line. Do not repeat a question that stands in a separate note."
+            "description": "Use one short line for the team, only when the reply depends on their answer. It is read by whoever watches the desk, not by the one who knows, so begin with whom to ask, such as “Ask Grace: does order 8471 leave today?”: who a rule or a private note names for it, who answered or signed the earlier answer on it, or else the work it belongs to, such as “Ask whoever packs: …”. Never a name you did not read there. No greeting, no reasons and no reply in it. A new question on a draft replaces the one above your earlier draft. If the earlier question still needs an answer, keep its text and ask both in this line. For a question with a Q reference, omit question to carry it along unchanged or use takes_back if it no longer matters. Do not repeat a question that stands in a separate note."
           },
           "rests_on": {
             "type": "object",
@@ -7790,7 +7790,24 @@
       ],
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "watch": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "since": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ticket": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "description": "Only for the optional Freshdesk timer. Returns references instead of ticket contents. Omit for the ordinary list."
+          }
+        },
         "required": [],
         "additionalProperties": false
       },
@@ -8044,6 +8061,79 @@
               ],
               "additionalProperties": false
             }
+          },
+          "watch": {
+            "type": "object",
+            "properties": {
+              "destination": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "now": {
+                "type": "integer"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "ticket": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "at": {
+                      "type": "integer"
+                    },
+                    "at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "at as an ISO time in UTC. Absent when at is null."
+                    },
+                    "kind": {
+                      "enum": [
+                        "draft",
+                        "question",
+                        "answer"
+                      ]
+                    },
+                    "reference": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "ticket",
+                    "at",
+                    "kind",
+                    "reference"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "destination",
+              "message",
+              "now",
+              "items"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -8273,7 +8363,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "What you asked the team on this ticket. stands: nobody of the team has written here since. answered: somebody has, in public or in a private note, so read it among the messages."
+            "description": "What you asked the team on this ticket. For a question with a Q reference, a private answer starts with that reference and a colon. Check the latest messages for corrections. A public answer settles all questions. Preserve every other standing question."
           },
           "rules": {
             "type": "array",

@@ -3,11 +3,12 @@ import {agentOperation,authorityAssertions,nativeAgentAuthority} from '../../pla
 import type {WriteRow} from '../../modules/outside-desk/store'
 import {DeskError} from '../../modules/outside-desk/contract'
 import {corrected} from '../../modules/outside-desk/outcome'
-import {askedIn,isPast,isQuestion,questionNow,tidyNotes,untouched,type OwnWrite} from '../../modules/outside-desk/own-notes'
+import {askedIn,isPast,isQuestion,questionNow,referenceOf,tidyNotes,untouched,type OwnWrite} from '../../modules/outside-desk/own-notes'
 import {lineOf,plainText,sameWords} from '../../modules/outside-desk/words'
 import {draftNote,questionNote} from './outside-desk-note'
 import {settleOpen,writeOnce} from './outside-desk-write'
 import {ToolRefusal,type JsonSchema,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
+import {workKey} from './outside-desk-watch'
 import {kindInput,nameKind} from './answer-kind-names'
 import {markKind} from './answer-kinds'
 import {targetId} from './input'
@@ -48,7 +49,7 @@ function noteAsked(args:Record<string,unknown>,opened:Opened){
  return {question,reply:{words:plainText(String(args.content)),grounds:namedGrounds(opened,args.rests_on)}}
 }
 const draftTool=(env:Env)=>internal(env,DRAFT,'Leave a draft or a question in the other desk',
- `Leaves one private note on the ticket there, for teammates who often read it at a busy counter. The customer never sees it. content is a reply that a teammate can send as it stands. When a fact or a decision is missing, such as whether a parcel has left, or when a teammate’s private note leaves something to the owner (“your call”), give question in the same call: it stands in one line above the reply, and the reply is ONE that is true and useful if it is sent now, before anybody answered. Never write two replies to choose from. Do so also when no earlier answer helps: the reply then says what the team will still confirm and what the customer can do until then. A ticket gets one note from you, so question without content is only for an owner who wants to be asked before a reply is written. HappyToHelp adds that you wrote it, what the reply rests on and that the customer does not see the note, so write none of these. A rule of the owner about notes goes before what is said here. A new reply takes the place of your earlier ones that nobody used: in Freshdesk they are taken off the ticket where the person who connected may do that. In Zendesk nobody can, so the new note says it. It takes their open question along, unless you give another one or take it back. A question stands until a teammate writes there or you take it back. Nothing is written when the customer wrote again, somebody answered, a private note was added or changed, or the owner’s rules changed since you read the ticket. The same note is never written twice. Learn what became of it from ${LIST} and ${REPORT}.`,
+ `Leaves one private note on the ticket there, for teammates who often read it at a busy counter. The customer never sees it. content is a reply that a teammate can send as it stands. When a fact or a decision is missing, such as whether a parcel has left, or when a teammate’s private note leaves something to the owner (“your call”), give question in the same call: it stands in one line above the reply, and the reply is ONE that is true and useful if it is sent now, before anybody answered. Never write two replies to choose from. Do so also when no earlier answer helps: the reply then says what the team will still confirm and what the customer can do until then. A ticket gets one note from you, so question without content is only for an owner who wants to be asked before a reply is written. HappyToHelp adds that you wrote it, what the reply rests on and that the customer does not see the note, so write none of these. A rule of the owner about notes goes before what is said here. A new reply takes the place of your earlier ones that nobody used: in Freshdesk they are taken off the ticket where the person who connected may do that. In Zendesk nobody can, so the new note says it. It takes their open question along, unless you give another one or take it back. A private answer to a question marked with a Q reference answers that question alone. Keep other unanswered questions. Nothing is written when the customer wrote again, somebody answered, a private note was added or changed, or the owner’s rules changed since you read the ticket. The same note is never written twice. Learn what became of it from ${LIST} and ${REPORT}.`,
  {id:outsideId,last_message_id:baseInput,revision:revisionInput},{draft:writtenOutput},args=>args.content===undefined?['Leave a question to the team as a private note on the ticket in the other desk. The customer does not see it',String(args.question)]
   :['Leave a private note on the ticket in the other desk. The customer does not see it',...(args.question===undefined?[]:['It asks the team: '+String(args.question)]),String(args.content)],
  async(args,ctx,fence)=>{
@@ -73,17 +74,25 @@ const draftTool=(env:Env)=>internal(env,DRAFT,'Leave a draft or a question in th
    await tidy(same)
    return {draft:written(same,ticket,row.vendor)}
   }
-  const past=own.some(note=>!isQuestion(note)&&isPast(thread,note)&&untouched(thread,note)),questions={asks,elsewhere:apart.length,taken:taken.filter(note=>!reply||isQuestion(note)).map(note=>askedIn(note)!.text)}
+  // A new question has its own short address even when two people share the key. Never reuse an earlier address on this ticket.
+  const local=row.vendor==='freshdesk'&&workKey(ctx)
+  if(local&&reply&&before&&referenceOf(before)&&!carried&&!question?.includes(askedIn(before)!.text))
+   throw invalidArgument('question','Keep the existing open question. Leave out question to carry it along, include its text with the new one, or use takes_back if it no longer needs an answer.')
+  let reference=local&&reply&&carried&&carried.base_id===args.last_message_id?referenceOf(carried):undefined
+  if(local&&!reference&&(!reply||asks)){
+   do{reference='Q'+crypto.randomUUID().slice(0,6).toUpperCase()}while(own.some(note=>referenceOf(note)===reference))
+  }
+  const past=own.some(note=>!isQuestion(note)&&isPast(thread,note)&&untouched(thread,note)),questions={asks,reference,elsewhere:apart.length,taken:taken.filter(note=>!reply||isQuestion(note)).map(note=>askedIn(note)!.text)}
   // Another question above the reply takes the place of the one above the reply before.
   const ends=[...ids,...(reply&&before&&!carried?[before.id]:[])],ended=ends.length?{takes_back:ends}:{}
   const words=reply?{content:reply.words,body:draftNote(ctx.agent.name,reply.words,questions,reply.grounds,ticket,past),restsOn:{...reply.grounds,...(asks?{asks:{text:asks,state:'stands',at:carried?askedIn(carried)!.at:Date.now()}}:{}),...(carried?{carries:carried.id}:{}),...ended}}
    :{content:question!,body:questionNote(ctx.agent.name,question!,questions),restsOn:{question:'stands',...ended}}
   // The note is written by the account that connected. The name the owner chose is for answers to customers.
-  const done=await writeOnce(env,ctx,authority,desk,now,null,{ticket,kind:'note',base:args.last_message_id,...words,restsOn:JSON.stringify(words.restsOn),known:own.map(note=>note.id)},markKind(env,actor.projectId,named,ctx,{write:ctx.operationId}))
+  const done=await writeOnce(env,ctx,authority,desk,now,null,{ticket,kind:'note',base:args.last_message_id,...words,restsOn:JSON.stringify({...words.restsOn,reference}),known:own.map(note=>note.id)},markKind(env,actor.projectId,named,ctx,{write:ctx.operationId}))
   if(done.state==='done')await tidy()
   return {draft:written(done,ticket,row.vendor)}
  },async(args,ctx)=>recovered(env,args,ctx,DRAFT,'draft'),{content:wordsInput('One whole reply to the customer, as a teammate can send it now without changing a word, and no longer than their message needs: a question of one line gets one to three sentences. What nobody has confirmed yet it does not claim. No name under it, neither a person’s nor yours: whoever sends it signs it. No question to the team, no second version and no remark about the draft.'),
-  question:{type:'string',minLength:5,maxLength:200,description:'Use one short line for the team, only when the reply depends on their answer. It is read by whoever watches the desk, not by the one who knows, so begin with whom to ask, such as “Ask Grace: does order 8471 leave today?”: who a rule or a private note names for it, who answered or signed the earlier answer on it, or else the work it belongs to, such as “Ask whoever packs: …”. Never a name you did not read there. No greeting, no reasons and no reply in it. A new question on a draft replaces the one above your earlier draft. If the earlier question still needs an answer, ask both in this line. Do not repeat a question that stands in a separate note.'},
+  question:{type:'string',minLength:5,maxLength:200,description:'Use one short line for the team, only when the reply depends on their answer. It is read by whoever watches the desk, not by the one who knows, so begin with whom to ask, such as “Ask Grace: does order 8471 leave today?”: who a rule or a private note names for it, who answered or signed the earlier answer on it, or else the work it belongs to, such as “Ask whoever packs: …”. Never a name you did not read there. No greeting, no reasons and no reply in it. A new question on a draft replaces the one above your earlier draft. If the earlier question still needs an answer, keep its text and ask both in this line. For a question with a Q reference, omit question to carry it along unchanged or use takes_back if it no longer matters. Do not repeat a question that stands in a separate note.'},
   rests_on:{...restsOnInput,description:'Needed with content. '+restsOnInput.description},
   takes_back:{type:'array',items:targetId,maxItems:5,uniqueItems:true,description:`Ids of your own questions from ${READ} that no longer matter, such as when the customer has settled it.`},...kindInput},
  (args,opened)=>{requireRules(opened.rules,args.revision);noteAsked(args,opened)})

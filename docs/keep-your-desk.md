@@ -19,6 +19,8 @@ Your agent gets in by one of two ways:
 - **Or let your computer start it when a customer writes,** with [the timer that comes with HappyToHelp](#start-your-agent-only-when-a-customer-waits).
   This is optional and off until you turn it on. One start can leave several notes, also on older tickets, or none. Each
   start uses some of your Claude or Codex plan. While the computer sleeps, nothing starts.
+- **In Freshdesk you can also [get a desktop notice](#get-a-desktop-notice-for-freshdesk)** and ask for one fresh draft
+  by answering your agent's question in a private note. A person still sends the reply.
 
 If you want to leave your old help desk instead, [move in](moving-in.md).
 
@@ -176,7 +178,7 @@ says so beside it. Make a new key, give it to your agent and stop the old one.
 - **A timer does**, if your agent has one: every hour, evenings and weekends too, if you want answers then. With one
   round each morning, a question that comes at six in the evening waits until the next day. Each timed look starts your
   agent and uses some of its plan, also when nobody waits.
-- **A program does**, when a customer has written, and only then. [HappyToHelp brings one](#start-your-agent-only-when-a-customer-waits),
+- **A program does**, by default when a customer has written. [HappyToHelp brings one](#start-your-agent-only-when-a-customer-waits),
   from version 0.4.142. If you write your own, [Hear when somebody outside writes](AGENT-DOOR.md#hear-when-somebody-outside-writes)
   has what it needs to know.
 - **HappyToHelp does not.** It has no way to call your agent. Neither does a new key, a new message in your
@@ -248,7 +250,7 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
   can still mean a longer wait. A quiet check on a running app ends there. A `look` by hand checks just once.
 - **If the computer goes off while your agent works,** the timer counts the interrupted start as a failure. The first retry for
   that message alone is due half an hour after the start, if the customer still waits. A new message can start the agent sooner.
-- **What it works on then can be more.** Your agent is not told which message started it. The usual words tell it to go through the
+- **What it works on then can be more.** Without `--notify` your agent is not told which message started it. The usual words tell it to go through the
   list of known waits, up to 100 tickets, the longest waiting first, and to leave a note for each that has no draft. That takes in customers who waited
   before you connected, and tickets it left without a draft earlier. So one new message can lead to several notes, and your agent may
   also leave none. To see beforehand what it may take up, ask it: “List who waits and has no draft yet. Write nothing.”
@@ -268,7 +270,7 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
 - **What it is told.** To look at who waits, leave notes and follow your rules. `--words "…"` gives it your own words instead of all
   of that, and `--folder` a folder with your own `CLAUDE.md` or `AGENTS.md`.
 - **Your key** stays where your agent keeps it. The program reads it there for each look and neither copies nor shows it. When you give
-  your agent a new key, it uses that one.
+  your agent a new key, it uses that one. With `--notify`, run `on --notify` again for the new key.
 - **When something is wrong,** for example your key has ended or HappyToHelp does not answer, `status` says so, and after half an hour the
   computer shows it once. When a start fails, for example because your plan is used up, it tries again after 30 minutes, then after
   one, two and four hours. After the fifth failure those messages do not start it again:
@@ -283,9 +285,48 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
 We tried it on a Mac with its own timer and with an invented Freshdesk, and the Linux part with a stand-in for its timer. Your own agent
 started this way we have not yet tried with a real plan, so read `status` after the first start.
 
+#### Get a desktop notice for Freshdesk
+
+If you are the person who checks drafts, set this on **one computer, on your own desktop**, with a **Look and work**
+key for Freshdesk. Keep your other options, such as `--agent codex` or `--app`. This example checks every minute.
+
+```sh
+node scripts/desk-watch/main.mjs on --notify --every 1
+```
+
+**When you see a notice**, open Freshdesk and sort open tickets by their latest update. A notice says a private
+question or draft is ready. It shows no names, ticket numbers or words from the ticket. Several notes can share
+one notice. Nobody is selected from the ticket or sent mail. Anyone who can see that screen may see the notice.
+
+**To answer a question**, copy its reference and colon into a **new private note** on the same ticket.
+For example, write `Q7AC931: Pick-up is on Wednesdays from 1.30 pm.` Use the reference on your question.
+Answer each separately. An edit or an ordinary private note does not ask for work. Your agent can still read both.
+
+**What happens next.** After HappyToHelp reads the answer, the timer can start your agent once more, even
+with a draft there and no new customer message. Each start uses your plan and can leave no draft. Answers found
+together can share a start. Even an interrupted attempt is not retried for that private answer. Check the ticket
+yourself if needed. A person checks, changes and sends the reply in Freshdesk. Your agent can find that public
+answer for a similar question later. Keep one-off decisions out of general rules.
+
+With this option the timer names only the tickets that prompted the start, even with `--words`. It asks your agent
+to check the latest notes and corrections and leave other questions open. That instruction does not narrow the key.
+In `status`, starts name how many private answers were included. Those answers count in **Waiting then** too,
+while they can still prompt work.
+
+**Limits.** Use the same key and computer. Notices and extra starts cover new notes by that key after you opt in,
+on eligible customer messages from the last seven days. Each check considers the newest 100 matching notes.
+The timer checks the ticket in Freshdesk before acting. A public reply, a new customer turn or a closed ticket
+can make the old work fall away. Slow reads, sleep and the interval between checks add time. On a Mac you must
+be signed in. Linux needs `notify-send` and access to your desktop from cron. The screen can hide notices.
+`status` shows the last attempt. Even a successful command cannot tell you whether anyone saw it.
+
+**To stop notices and extra starts**, run `on` with your other options and leave out `--notify`. This keeps the
+timer. `off` removes it and forgets its history. An agent already running may finish. **Pause agents** stops new
+work and notices. A deliberate **Stop** keeps the local app down even with `--app`. Check the desk yourself then.
+
 #### What the message counts mean
 
-**`Waiting then`** counts customer messages that had neither a public reply nor a private note at the last
+By default **`Waiting then`** counts customer messages that had neither a public reply nor a private note at the last
 successful read. Only messages HappyToHelp learnt of in the previous 7 days count, including those that
 already prompted a start. Messages already waiting when you connected the desk are left out.
 
@@ -644,9 +685,10 @@ Did you change our files yourself so that the note names your agent? Drop that c
 
 **The open question** is there only when your agent needs something that only your team knows, such as whether
 a parcel has left, or when a teammate wrote “your call”. It is one line for whoever watches the desk, and your agent is
-told to say whom to ask. Answer in a private note, or with your own reply to the customer. Your
-agent reads a private note when it next works on the ticket: the note alone does not start it. The question stands until
-somebody of your team writes on the ticket or your agent takes it back. A newer draft takes it along.
+told to say whom to ask. If you see a **Q reference**, start a new private note with that reference and colon.
+This answers just that question. With [desktop notices on](#get-a-desktop-notice-for-freshdesk), it can ask for a fresh
+draft. For an unnumbered question an ordinary note still counts. You can also reply to the customer yourself.
+A newer draft carries an open question along unless your agent takes it back.
 
 **The draft** is one reply. Your agent is told to write it so that it is true if you send it now, also while
 the question is open. No name stands under it: whoever sends it signs it. If you want it otherwise, say so in
@@ -829,7 +871,7 @@ still count under **Waiting for you now**.
 | … overtaken | The customer wrote again before anybody answered |
 | … replaced | Your agent left a newer note, or sent an answer in other words |
 | … still waiting | Nobody has acted on it |
-| Questions to your team | Private notes with a question, and how many nobody has answered yet. Somebody of your team who writes on the ticket after it, in public or in a private note, has answered it |
+| Questions to your team | Private notes with a question, and how many nobody has answered yet. A public reply answers them. For a private answer use the Q reference if shown |
 
 A note counts as sent as written also when your agent sent the same words itself afterwards.
 
@@ -891,8 +933,9 @@ asks you to connect again because the key ended, do that without disconnecting: 
   other on those tickets, and on up to three that nobody has answered yet: at most twelve notes, three of one ticket, up to 1,500
   characters of each. So “never put raw meat in the freezer” counts for the next customer who asks. They come apart from the answers, and your agent is told to go
   by them and never to quote or mention one to a customer. That is an instruction and not a lock: read its answers
-  while they wait for your yes. A note does not start your agent. Each start costs you money, and most notes are not meant for
-  it. In Freshdesk a note is found by the subject and first message of its ticket, not by its own words. What should always count belongs in [your own rules](#your-own-rules).
+  while they wait for your yes. Of these notes only a [private answer with a reference and notices on](#get-a-desktop-notice-for-freshdesk)
+  can start your agent. In Freshdesk a note is found by the subject and first message of its ticket, not by its own words.
+  What should always count belongs in [your own rules](#your-own-rules).
 - **Earlier answers.** What your team told another customer this morning counts, also when that ticket is still
   open or pending. Only public answers of your team count as answers, never a customer's words. In Zendesk, the
   search looks through the words of your tickets, and learns of a new message some minutes late. So the 100 tickets

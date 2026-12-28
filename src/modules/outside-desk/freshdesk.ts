@@ -36,7 +36,8 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
   const name=row.requester?.name??null
   return {cut:false,messages:[
    {id:'0',from:'customer' as const,author:name,author_id:row.requester_id?String(row.requester_id):null,public:true,text:String(row.description_text??''),at:time(row.created_at)},
-   ...all.map((item):DeskMessage=>({id:String(item.id),from:item.incoming?'customer':'company',author:item.incoming?name:null,author_id:item.user_id?String(item.user_id):null,public:!item.private,text:String(item.body_text??''),at:time(item.created_at),edited:Boolean(item.last_edited_at)})),
+   ...all.map((item):DeskMessage=>({id:String(item.id),from:item.incoming?'customer':'company',author:item.incoming?name:null,author_id:item.user_id?String(item.user_id):null,public:!item.private,text:String(item.body_text??''),at:time(item.created_at),edited:Boolean(item.last_edited_at),
+    staffNote:item.incoming===false&&item.private===true&&Number.isSafeInteger(item.user_id)&&item.user_id>0&&item.user_id!==row.requester_id})),
   ]}
  }
  const single=async(number:string)=>read(`tickets/${number}?include=requester`)

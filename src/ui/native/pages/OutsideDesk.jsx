@@ -68,7 +68,9 @@ function OutsideDeskWorkspace({projectId}){
   {news}
   {!desk.connected?<>{connect}<p className="settings-note">Do you want to leave your old help desk? <Link to={`/projects/${encodeURIComponent(projectId)}/move-in`}>Move in</Link> brings your history here.</p></>:<>
    <WaitingNow desk={desk}/>
-   <p className="settings-note">Without a Run Edit Run Business, your agent gets in with <a href="/agents/keys">a key that you make yourself</a>. It reads these tickets and leaves private notes. It never writes to a customer.</p>
+   <p className="settings-note">Without a Run Edit Run Business, <a href="/agents/keys">make a key for your agent</a>.
+    {' '}Choose <b>Look only</b> to read tickets{desk.vendor==='freshdesk'&&<> and <a href="/docs/keep-your-desk#try-one-freshdesk-reply-in-chat">try one reply in chat</a></>} without leaving a note.
+    {' '}<b>Look and work</b> also lets it post private notes. Neither key can send a customer reply.</p>
    {works?<OutsideDeskStatus desk={desk} busy={busy} looking={looking} act={act} onLook={look} onChanged={load}/>:connect}
    {desk.reviewer&&<FreshdeskReviewer key={[desk.reviewer.version,desk.state,desk.paused].join()} desk={desk} busy={busy} act={act} onChanged={load}/>}
    <OutsideDeskReport desk={desk}/>

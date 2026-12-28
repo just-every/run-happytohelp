@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "0e43a80e18e84b23ea4ce7b75a3ea755a2b2c5206f92313fc31ccaf46dc47527",
+      "sha256": "d62f7ffa7c51bff410c2aff91888eb61d7220038964334c65bca003ff0a1efe4",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3225,7 +3225,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "569550dd76056bef520d07b46b2c86e665ad5e9a9ccec1a15bce98faf953cc11",
+      "sha256": "17628d72add336527cc95424242a6fb8b70f2e3bde2d24fdc56432f111c1c4c9",
       "executable": false
     },
     "RELEASE.json": {
@@ -16165,11 +16165,11 @@
       "executable": false
     },
     "src/ui/native/pages/OutsideDesk.jsx": {
-      "sha256": "8ee1f02529185ec2084f6906628f0dd8cdefad98023565c9bf28627aadf463f3",
+      "sha256": "93c628d635a810bd0700626aa852818e3587f2084bd934efad5d4b3f4f0e9506",
       "executable": false
     },
     "src/ui/native/pages/OutsideDeskConnect.jsx": {
-      "sha256": "efb850075f5d9f06f1be785d25b25bdc4e0c2cdbc1414ecec6c7dcdf5831da4b",
+      "sha256": "516a57f6253418d0644017c9e1c17e5b3ec9ad8afa888109e41b7b9bc46dd38d",
       "executable": false
     },
     "src/ui/native/pages/OutsideDeskReport.jsx": {
@@ -21765,7 +21765,7 @@
       "executable": false
     },
     "tests/outside-desk/own-key.mjs": {
-      "sha256": "ef01bb6371763ab76f6fdfbb779139b399e2b3b941647fa016d7a8ddc08b5f1a",
+      "sha256": "fe24aaa44af1c2604f9cf8f67feb70ab497634da731ef62ee5d7bfbc48539194",
       "executable": false
     },
     "tests/outside-desk/plain-key.mjs": {

@@ -1,26 +1,45 @@
 import type {DeskThread} from './contract'
 import type {WriteRow} from './store'
-import {saidAfter} from './thread'
 import {likeness,sameWords} from './words'
 
-export type Outcome='sent_as_written'|'sent_changed'|'thrown_away'|'overtaken'|'replaced'
-/** What became of a draft, read from what was said in public after the message it answers. Null while nobody has done anything.
- * `sent_changed`: at least half of the words are shared. `thrown_away` with `sent`: a person answered in words of their own. Both are
- * what the agent can learn from.
- * `own`: the public answers HappyToHelp sent itself. One in other words replaced the draft, and nobody corrected anything. */
-export function draftOutcome(thread:DeskThread|null,draft:Pick<WriteRow,'base_id'|'content'>,own:ReadonlySet<string|null>):{outcome:Outcome;sent:string|null}|null{
- const ended={outcome:'thrown_away' as const,sent:null}
- if(!thread)return ended
- const next=saidAfter(thread,draft.base_id)?.[0]
- if(!next)return thread.ticket.status==='finished'?ended:null
- if(next.from==='customer')return {outcome:'overtaken',sent:null}
- const words=draft.content??''
- if(sameWords(next.text,words))return {outcome:'sent_as_written',sent:null}
- if(own.has(next.id))return {outcome:'replaced',sent:null}
- return likeness(next.text,words)>=.5?{outcome:'sent_changed',sent:next.text}:{...ended,sent:next.text}
+type Outcome='sent_as_written'|'sent_changed'|'thrown_away'|'overtaken'|'replaced'
+type Comparison='later'|'answered_first'|'unknown'|'finished'
+type Finding={outcome:Outcome|null;comparison:Comparison|null;sent:string|null}
+const unknown:Finding={outcome:null,comparison:'unknown',sent:null}
+
+/** Compare only the first public turn after the customer. A later follow-up cannot rescue
+ * a note that arrived too late. IDs identify messages, never their order within a second. */
+export function draftOutcome(thread:DeskThread|null,draft:Pick<WriteRow,'base_id'|'remote_id'|'content'|'body'>,own:ReadonlySet<string|null>):Finding|null{
+ if(!thread)return unknown
+ const {messages}=thread,base=messages.findIndex(m=>m.public&&m.id===draft.base_id)
+ if(base<0||!messages[base]!.at)return unknown
+ // Older versions could also draft against an already public company answer.
+ const replies=messages[base]!.from==='customer'?messages.slice(base+1).filter(m=>m.public):[messages[base]!]
+ const [next]=replies
+ if(!next&&thread.ticket.status!=='finished')return null
+ // A tie between public turns also leaves us unable to pick the first one.
+ if(next&&(!next.at||next.at<messages[base]!.at||replies.slice(1).some(m=>m.at<=next.at)))return unknown
+ if(next?.from==='customer')return {outcome:'overtaken',comparison:null,sent:null}
+ const position=messages.findIndex(m=>m.id===draft.remote_id),note=messages[position]
+ if(!note||note.public||note.from!=='company'||position<=base||note.at<messages[base]!.at)return unknown
+ if(!next)return {outcome:null,comparison:'finished',sent:null}
+ if(messages.indexOf(next)<position)return next.at<note.at?{outcome:null,comparison:'answered_first',sent:null}:unknown
+ if(next.at<=note.at||note.edited||next.edited||!draft.body||!sameWords(note.text,draft.body))return unknown
+ if(!draft.content||sameWords(next.text,'')||sameWords(draft.content,''))return unknown
+ const words=draft.content
+ if(sameWords(next.text,words))return {outcome:'sent_as_written',comparison:'later',sent:null}
+ if(own.has(next.id))return {outcome:'replaced',comparison:null,sent:null}
+ return {outcome:likeness(next.text,words)>=.5?'sent_changed':'thrown_away',comparison:'later',sent:next.text}
 }
-/** The drafts that the agent can learn from, as a condition on outside_writes. */
-export const corrected="outcome IN ('sent_changed','thrown_away') AND sent_text IS NOT NULL"
+
+/** outcome_at closes a check even when no comparison was possible. Keep only the category
+ * with the counts. Earlier versions saved word matches without checking the private note. */
+export const laterAnswer=(column='rests_on')=>`json_extract(${column},'$.comparison')='later'`
+export const recordedOutcome=`CASE
+ WHEN outcome IN ('overtaken','replaced') OR ${laterAnswer()} THEN outcome
+ WHEN json_extract(rests_on,'$.comparison') IN ('answered_first','finished') THEN json_extract(rests_on,'$.comparison')
+ WHEN outcome IS NOT NULL OR outcome_at IS NOT NULL OR content IS NULL THEN 'unknown' END`
+export const corrected=`${laterAnswer()} AND outcome IN ('sent_changed','thrown_away') AND sent_text IS NOT NULL`
 export function median(values:readonly number[]){
  const sorted=[...values].sort((a,b)=>a-b),middle=Math.floor(sorted.length/2)
  return !sorted.length?null:sorted.length%2?sorted[middle]!:Math.round((sorted[middle-1]!+sorted[middle]!)/2)

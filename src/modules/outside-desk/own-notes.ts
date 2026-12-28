@@ -1,6 +1,6 @@
 import type {Env} from '../../platform/env'
 import {DeskError,type DeskMessage,type DeskThread,type OutsideDesk} from './contract'
-import type {Outcome} from './outcome'
+import {recordedOutcome} from './outcome'
 import type {WriteRow} from './store'
 import {saidAfter} from './thread'
 import {sameWords} from './words'
@@ -13,7 +13,7 @@ export type QuestionState='stands'|'answered'|'taken_back'|'ended'|'carried'
  * as taken back once the note is there. `carries`: the draft whose open question this one asks on. */
 interface Kept {question?:QuestionState;asks?:{text:string;state:QuestionState;at:number};takes_back?:string[];carries?:string;reference?:string;answered_by?:string}
 export type OwnWrite=Pick<WriteRow,'id'|'ticket_id'|'kind'|'state'|'base_id'|'content'|'body'|'rests_on'|'remote_id'|'outcome'|'created_at'>
-export const ownColumns='id,ticket_id,kind,state,base_id,content,body,rests_on,remote_id,outcome,created_at'
+export const ownColumns=`id,ticket_id,kind,state,base_id,content,body,rests_on,remote_id,${recordedOutcome} outcome,created_at`
 const kept=(row:Pick<WriteRow,'rests_on'>)=>JSON.parse(row.rests_on) as Kept
 export const referenceOf=(row:Pick<WriteRow,'rests_on'>)=>kept(row).reference
 export const isQuestion=(row:Pick<WriteRow,'rests_on'>)=>kept(row).question!==undefined
@@ -65,8 +65,8 @@ export function questionNow(thread:DeskThread,row:OwnWrite,own:readonly OwnWrite
  return thread.ticket.status==='finished'||at<0&&!thread.cut&&row.created_at<Date.now()-shownWithin?'ended':'stands'
 }
 /** What an earlier draft became once a newer one is there. Null: a person answered after it, so it belongs to that answer and stays. */
-export function pastOutcome(thread:DeskThread,letter:OwnWrite):Outcome|null{
- if(letter.outcome)return letter.outcome as Outcome
+export function pastOutcome(thread:DeskThread,letter:OwnWrite){
+ if(letter.outcome)return letter.outcome
  const said=saidAfter(thread,letter.base_id)
  return !said?null:!said[0]?'replaced':said[0].from==='customer'?'overtaken':null
 }
@@ -86,7 +86,7 @@ export async function tidyNotes(env:Env,desk:OutsideDesk,projectId:string,read:r
  for(const {id,thread} of read){
   const own=results.filter(row=>row.ticket_id===id),letters=own.filter(row=>row.kind==='note'&&!isQuestion(row)&&row.body!==null),current=letters.pop()
   for(const letter of letters)if(isPast(thread,letter)){
-   if(!letter.outcome)statements.push(env.DB.prepare('UPDATE outside_writes SET outcome=?,outcome_at=? WHERE id=? AND outcome IS NULL').bind(pastOutcome(thread,letter),now,letter.id))
+   if(!letter.outcome)statements.push(env.DB.prepare('UPDATE outside_writes SET outcome=?,outcome_at=? WHERE id=? AND outcome_at IS NULL AND content IS NOT NULL').bind(pastOutcome(thread,letter),now,letter.id))
    past.push({ticket:id,thread,note:letter,by:current!})
   }
   for(const question of own.filter(askedIn)){

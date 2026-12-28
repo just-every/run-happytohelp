@@ -90,7 +90,7 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
  }
  const all=whole?await desk.waiting(readUntil-desk.dear):null,named=(JSON.parse(row.named_json) as string[]).slice(0,only?namedEach:desk.many)
  if(all)listed=all.tickets
- const {results}=await env.DB.prepare(`SELECT t.*,EXISTS(SELECT 1 FROM outside_writes w WHERE w.project_id=t.project_id AND w.ticket_id=t.id AND w.kind='note' AND w.state='done' AND w.outcome IS NULL AND w.content IS NOT NULL AND coalesce(json_extract(w.rests_on,'$.question'),'stands')='stands') drafted,
+ const {results}=await env.DB.prepare(`SELECT t.*,EXISTS(SELECT 1 FROM outside_writes w WHERE w.project_id=t.project_id AND w.ticket_id=t.id AND w.kind='note' AND w.state='done' AND w.outcome_at IS NULL AND w.content IS NOT NULL AND coalesce(json_extract(w.rests_on,'$.question'),'stands')='stands') drafted,
    t.id IN (SELECT json_extract(saved,'$.args.id') FROM agent_door_approvals WHERE state='pending' AND json_extract(saved,'$.tool')='${ANSWER_TOOL}') held
   FROM outside_tickets t WHERE t.project_id=?${whole?'':` AND (t.number IN (SELECT value FROM json_each(?))${only?'':" OR t.stamp='' AND t.state<>'erased'"})`}`).bind(row.project_id,...whole?[]:[JSON.stringify([...recent.map(({number})=>number),...named])]).all<Known>()
  const known=new Map(results.map(ticket=>[ticket.number,ticket])),followed=(ticket?:Known)=>ticket!==undefined&&ticket.state!=='erased'&&(ticket.state==='waiting'||ticket.drafted>0||ticket.held>0||ticket.stamp==='')
@@ -116,7 +116,7 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
  const statements:D1PreparedStatement[]=[],same=sameDesk(row)
  if(read.length||left.length){
   const [{results:drafts},{results:sent}]=await env.DB.batch<any>([
-   env.DB.prepare(`SELECT * FROM outside_writes WHERE project_id=? AND kind='note' AND state='done' AND (outcome IS NULL AND coalesce(json_extract(rests_on,'$.question'),'stands')='stands' OR ${askedState()}='stands')`).bind(row.project_id),
+   env.DB.prepare(`SELECT * FROM outside_writes WHERE project_id=? AND kind='note' AND state='done' AND content IS NOT NULL AND (outcome_at IS NULL AND coalesce(json_extract(rests_on,'$.question'),'stands')='stands' OR ${askedState()}='stands')`).bind(row.project_id),
    env.DB.prepare(`SELECT remote_id FROM outside_writes WHERE project_id=? AND kind='answer' AND state='done' AND content IS NOT NULL`).bind(row.project_id),
   ]) as unknown as [{results:WriteRow[]},{results:Pick<WriteRow,'remote_id'>[]}],own=new Set(sent.map(answer=>answer.remote_id))
   const again=await tidyNotes(env,desk,row.project_id,read.flatMap(({ticket,thread})=>thread&&known.has(ticket.number)?[{id:known.get(ticket.number)!.id,thread}]:[]),()=>desk.spent()<readUntil&&desk.left()>=scarce)
@@ -156,9 +156,10 @@ async function ticketStatements(env:Env,desk:DeskRow,ticket:DeskTicket|null,thre
  for(const draft of drafts)if(draft.ticket_id===known?.id){
   // What became of a question on a ticket that can be read is noted by `tidyNotes`. This one is gone.
   if(!thread&&askedIn(draft))statements.push(settleQuestion(env,draft,'ended'))
-  if(isQuestion(draft)||draft.outcome)continue
+  if(isQuestion(draft)||draft.outcome_at!==null)continue
   const found=draftOutcome(thread,draft,own)
-  if(found)statements.push(env.DB.prepare('UPDATE outside_writes SET outcome=?,sent_text=?,outcome_at=? WHERE id=? AND outcome IS NULL AND content IS NOT NULL').bind(found.outcome,found.sent,now,draft.id))
+  if(found)statements.push(env.DB.prepare(`UPDATE outside_writes SET outcome=?,sent_text=?,outcome_at=?,rests_on=json_set(rests_on,'$.comparison',?)
+   WHERE id=? AND outcome_at IS NULL AND content IS NOT NULL`).bind(found.outcome,found.sent,now,found.comparison,draft.id))
  }
  if(!thread||!ticket){
   if(known)statements.push(outOfSight(env,known,now))

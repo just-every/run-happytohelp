@@ -1,5 +1,6 @@
 import type {Env} from '../../platform/env'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
+import {laterAnswer} from '../../modules/outside-desk/outcome'
 import {ticketUrl} from '../../modules/api-integrations/ticket-link'
 import type {JsonSchema,ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {dayOf} from '../../vendor/agent-base/modules/agent-door/standing-end'
@@ -31,10 +32,10 @@ export async function markAsked(env:Env,approvalId:string){
 }
 export const markDeclined=(env:Env,approvalId:string)=>env.DB.prepare("UPDATE answer_kind_marks SET declined=1 WHERE id=? AND EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=answer_kind_marks.id AND state='rejected')").bind(approvalId).run()
 
-// A person's yes to the exact words, and a draft a person sent as it stood. HappyToHelp can send its own draft in the other desk as an
+// A person's yes to the exact words, or a later reply that matched a draft. HappyToHelp can send its own draft in the other desk as an
 // answer: that answer counts, and the draft beside it does not count a second time.
 const sent="(m.message_id IS NOT NULL OR w.kind='answer' AND w.state='done')"
-const draft=`(w.kind='note' AND NOT EXISTS(SELECT 1 FROM outside_writes own WHERE own.project_id=w.project_id AND own.ticket_id=w.ticket_id AND own.base_id=w.base_id AND own.kind='answer' AND own.state='done'))`
+const draft=`(w.kind='note' AND ${laterAnswer('w.rests_on')} AND NOT EXISTS(SELECT 1 FROM outside_writes own WHERE own.project_id=w.project_id AND own.ticket_id=w.ticket_id AND own.base_id=w.base_id AND own.kind='answer' AND own.state='done'))`
 const fate=`CASE WHEN m.declined=1 OR ${draft} AND w.outcome='thrown_away' THEN 'thrown_away' WHEN ${draft} AND w.outcome='sent_changed' THEN 'changed'
  WHEN ${sent} AND m.approved=1 OR ${draft} AND w.outcome='sent_as_written' THEN 'sent_as_written' WHEN ${sent} THEN 'sent_without_asking' END`
 const joined='answer_kind_marks m LEFT JOIN outside_writes w ON w.id=m.write_id'
@@ -63,9 +64,12 @@ function yesToKind({stood,asked}:Row,now:number){
 export const kindsShown=(rows:readonly unknown[],now=Date.now())=>(rows as Row[]).map(row=>({kind:row.name,...yesToKind(row,now),
  sent_as_written:row.sent_as_written,changed:row.changed,thrown_away:row.thrown_away,sent_without_asking:row.sent_without_asking}))
 export const kindsHere=async(env:Env)=>kindsShown((await kindsStatement(env,REPLY_TOOL,null).all()).results)
-export const kindsSchema:JsonSchema={type:'array',description:'The kinds of answer you have named here, the one used last first, with what HappyToHelp counted: sent_as_written by the owner or his team, changed before it was sent, thrown_away or declined, and sent_without_asking under a yes or the company’s policy. yes_to_kind is what the owner said to a lasting yes for the kind: stands, with until as its last day; not_asked; waiting; no; only_that_one, which is a no to later ones; taken_back; ended; or no_answer. When a kind that is not_asked was sent as written several times and hardly ever changed, offer it once with ask_for_kind on the next answer of that kind. After no, only_that_one or taken_back do not offer it again, unless he asks for it.',
+const approvals='yes_to_kind is what the owner said to a lasting yes for the kind: stands, with until as its last day; not_asked; waiting; no; only_that_one, which is a no to later ones; taken_back; ended; or no_answer. When a kind that is not_asked was sent as written several times and hardly ever changed, offer it once with ask_for_kind on the next answer of that kind. After no, only_that_one or taken_back do not offer it again, unless he asks for it.'
+export const kindsSchema:JsonSchema={type:'array',description:'The kinds of answer you have named here, the one used last first, with what HappyToHelp counted: sent_as_written by the owner or his team, changed before it was sent, thrown_away or declined, and sent_without_asking under a yes or the company’s policy. '+approvals,
  items:{type:'object',properties:{kind:{type:'string'},yes_to_kind:{enum:['not_asked','waiting','stands','no','only_that_one','taken_back','ended','no_answer']},until:{type:'string'},
   sent_as_written:{type:'integer'},changed:{type:'integer'},thrown_away:{type:'integer'},sent_without_asking:{type:'integer'}},required:['kind','yes_to_kind','sent_as_written','changed','thrown_away','sent_without_asking'],additionalProperties:false}}
+
+export const deskKindsSchema:JsonSchema={...kindsSchema,description:'Answer kinds, most recent first. For drafts, sent_as_written, changed and thrown_away compare wording with a clearly later reply. A match cannot establish who used a draft or grant permission. A declined request also counts as thrown_away. sent_without_asking counts answers sent under policy or standing approval. '+approvals}
 
 export interface KindItem {what:'sent_as_written'|'changed'|'thrown_away'|'sent_without_asking';ticket:string;url:string|null;at:string}
 /** The last answers of a kind, or those that went out under one standing yes, each with the ticket to look at. */

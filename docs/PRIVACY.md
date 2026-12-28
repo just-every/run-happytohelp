@@ -144,8 +144,10 @@ It cannot tell you who received a copy.
 | --- | --- | --- |
 | The connection | `outside_desks` (the account, the encrypted key, the name answers go out in and the times to the first answer), `outside_desk_authorizations` (a Zendesk sign-in that is under way) | When an owner or admin [connects Zendesk or Freshdesk](keep-your-desk.md). |
 | Open tickets there | `outside_tickets` (number, address, subject, the customer's name, a SHA-256 hash of the customer's email address, the last message's number there and when HappyToHelp learnt of it and, while they wait, one line of that message) | At each look. Never the conversation. |
-| Notes and answers | `outside_writes` (what your agent wrote there, what a person sent instead and, for a numbered question, its reference and the number of the private note that answered it) | When your agent writes in that desk and when HappyToHelp checks what followed. |
+| Notes and answers | `outside_writes` (what your agent wrote there, the comparison result, different words from a later public reply and, for a numbered question, its reference and the number of the private note that answered it) | When your agent writes in that desk and when HappyToHelp checks what followed. |
 | Rules for the answers | `outside_rules` | When you write one, or your agent keeps one from a correction. |
+
+Older records can still include unchecked replies until the text is deleted. Those replies no longer count as corrections.
 
 ### Kinds of answer your agent names
 

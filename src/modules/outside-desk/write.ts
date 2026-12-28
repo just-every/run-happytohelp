@@ -55,7 +55,7 @@ export async function perform(env:Env,desk:OutsideDesk,row:WriteRow,thread:DeskT
   // Something else about the ticket changed, such as a tag. The words still fit when nobody wrote in between, not even a private note.
   if(written.state==='changed'){
    const now=await desk.read(row.number)
-   if(!now||!stillFits(now,row.base_id)||!await unchanged(now))return await settle(env,row,'changed')
+   if(!now||!stillFits(now,row.base_id)||row.kind==='note'&&threadState(now)!=='waiting'||!await unchanged(now))return await settle(env,row,'changed')
    if(!await mayRepeat())return await settle(env,row,'failed')
    stamp=now.ticket.stamp
    written=await attempt()

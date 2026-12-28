@@ -3,10 +3,31 @@ import {Section} from './forms';
 import {when} from './OutsideDeskStatus';
 
 const tickets=n=>`${n} ${n===1?'ticket':'tickets'}`;
-const drafts=[
- ['sent_as_written','sent as written'],['sent_changed','sent with changes'],['thrown_away','not used'],
- ['overtaken','overtaken, because the customer wrote again first'],['replaced','replaced by a newer draft'],['waiting','still waiting for somebody to act'],
-];
+const results={
+ sent_as_written:'Later reply matched the draft',
+ sent_changed:'Later reply differed but shared at least half the words',
+ thrown_away:'Later reply shared fewer than half the words',
+ answered_first:'Public reply came first',
+ unknown:'Order or wording unverified',
+ finished:'Ticket finished without a reply',
+ overtaken:'Customer wrote again first',
+ replaced:'Agent replaced the draft',
+ waiting:'No result yet',
+};
+function Drafts({desk}){
+ const {report:{drafts},recent_drafts:recent}=desk;
+ return <>
+  <h3>How the drafts compared</h3>
+  <p className="settings-note">We compare the first public reply to the customer only when it clearly followed the note. A match cannot tell you whether anyone used the draft. Even a reply that only acknowledges receipt counts. Check for promises still due.</p>
+  <ul>{Object.entries(results).filter(([key])=>drafts[key]>0).map(([key,label])=><li key={key}><b>{drafts[key]}</b> · {label}</li>)}</ul>
+  {(drafts.unknown>0||drafts.answered_first>0)&&<p className="settings-note">Your agent cannot learn a rule from an earlier or unverified reply.{drafts.unknown>0&&' Unverified results include tied times, missing or edited messages and older comparisons that did not check the order.'}</p>}
+  {recent.length>0&&<details className="move-in-details">
+   <summary>Recent drafts by ticket</summary>
+   <p className="settings-note">Open a ticket in {desk.desk} to check its latest public messages before following up. Up to ten recent drafts are shown.</p>
+   <ul>{recent.map(row=><li key={row.note_id}><a className="btn btn-link" href={row.url}>Ticket #{row.number}</a> · {results[row.result]} <span className="settings-note">(note {row.note_id})</span></li>)}</ul>
+  </details>}
+ </>;
+}
 const span=minutes=>minutes<120?`${minutes} ${minutes===1?'minute':'minutes'}`:minutes<2880?`about ${Math.round(minutes/60)} hours`:`about ${Math.round(minutes/1440)} days`;
 const waited=measured=>typeof measured?.median_minutes==='number'?`${span(measured.median_minutes)} (${tickets(measured.tickets)})`:`not enough yet${measured?` (${tickets(measured.tickets)})`:''}`;
 
@@ -24,9 +45,10 @@ export default function OutsideDeskReport({desk}){
   <ul>
    {typeof report.open_there==='number'&&<li>Open in {desk.desk} at the last successful search: {tickets(report.open_there)}</li>}
    <li>Answers sent by your agent: {report.answers_sent}</li>
-   <li>Drafts written: {report.drafts.written}{report.drafts.written>0&&<ul>{drafts.map(([key,label])=><li key={key}>{report.drafts[key]} {label}</li>)}</ul>}</li>
+   <li>Drafts written: {report.drafts.written}</li>
    {report.questions.asked>0&&<li>Questions to your team: {report.questions.asked}, {report.questions.stands===0?'none of them open':`${report.questions.stands} still open`}</li>}
   </ul>
+  {report.drafts.written>0&&<Drafts desk={desk}/>}
   {desk.paused&&desk.looked_at&&report.drafts.waiting>0&&<p className="settings-note">Your agents are paused, so what your team sent after {when(desk.looked_at)} is not counted yet. It is counted once you resume them, if that is within {desk.keep_days} days.</p>}
   {desk.answers_of_kinds?.length>0&&<><h3>Last answers by kind</h3>
    <p className="settings-note">Your agent names the kinds and decides what belongs to each. A yes to one kind stands on the <a href="/agents">Agents</a> page, where you take it back.</p>

@@ -14,7 +14,8 @@ const keep=KEEP_DAYS*86400000
  * keeps of calls and approvals. What stays is that a draft was written and what became of it. */
 async function forgetWords(env:Env,projectId:string,ids:readonly string[]){
  return [...await outsideDoorErasure(env,projectId,ids),
-  env.DB.prepare(`UPDATE outside_writes SET content=NULL,body=NULL,sent_text=NULL,rests_on=CASE WHEN json_extract(rests_on,'$.question') IS NOT NULL THEN json_object('question',replace(${askedState()},'stands','ended')) WHEN ${askedState()} IS NOT NULL THEN json_object('asks',json_object('state',replace(${askedState()},'stands','ended'))) ELSE '{}' END,state=CASE WHEN state IN ('sending','unconfirmed') THEN 'failed' ELSE state END
+  env.DB.prepare(`UPDATE outside_writes SET content=NULL,body=NULL,sent_text=NULL,rests_on=json_patch(CASE WHEN json_extract(rests_on,'$.question') IS NOT NULL THEN json_object('question',replace(${askedState()},'stands','ended')) WHEN ${askedState()} IS NOT NULL THEN json_object('asks',json_object('state',replace(${askedState()},'stands','ended'))) ELSE '{}' END,
+   json_object('comparison',json_extract(rests_on,'$.comparison'))),state=CASE WHEN state IN ('sending','unconfirmed') THEN 'failed' ELSE state END
    WHERE project_id=? AND ticket_id IN (SELECT value FROM json_each(?))`).bind(projectId,JSON.stringify(ids))]
 }
 /** Runs with every look, also while agents are paused or the desk refuses the key. Returns whether there was anything to forget. */

@@ -13,7 +13,7 @@ import {DeskError,type Vendor} from './contract'
 import {deskHook} from './hook'
 import {disconnect,KEEP_DAYS} from './keep'
 import {DESK_JOB} from './look'
-import {deskReport} from './report'
+import {reportForSettings} from './report'
 import {changeReviewer,reviewerList,reviewerSetting} from './reviewer'
 import {activeSql,deskRow,openDesk,sameDesk,sealedGrant,vendorDesk,vendorName,type DeskRow} from './store'
 import {exchangeZendeskCode,ZENDESK_CALLBACK,ZENDESK_SCOPES,zendeskConsentUrl,type TokenGrant} from './zendesk-oauth'
@@ -75,7 +75,7 @@ outsideDeskRoutes.get(project,async c=>{
   WHERE s.value=? AND g.revoked_at IS NULL AND g.expires_at>?)`).bind(ANSWER_TOOL,Date.now()).first()
  return c.json({connected:true,paused,client_id:row.client_id,vendor:row.vendor,desk:vendorName[row.vendor],account:row.account,state:row.state,answers_as:row.author_id&&{id:row.author_id,name:row.author_name},may_answer:mayAnswer,
   ...(row.vendor==='freshdesk'?{reviewer:await reviewerSetting(c.env,row,actor.actor_id)}:{}),
-  looked_at:row.looked_at,look_error:row.look_error,hook_seen_at:row.hook_seen_at,rules,answers_of_kinds:kinds,report:await deskReport(c.env,row),keep_days:KEEP_DAYS})
+  looked_at:row.looked_at,look_error:row.look_error,hook_seen_at:row.hook_seen_at,rules,answers_of_kinds:kinds,...await reportForSettings(c.env,row),keep_days:KEEP_DAYS})
 })
 
 outsideDeskRoutes.post(`${project}/zendesk/connect`,async c=>{

@@ -69,7 +69,7 @@ export async function watchDesk(env:Env,ctx:ToolContext,row:DeskRow,{since,ticke
   FROM outside_tickets t JOIN outside_writes w ON w.project_id=t.project_id AND w.ticket_id=t.id AND w.base_id=t.last_public_id
   JOIN h2h_agent_operations o ON o.id=w.id AND o.project_id=t.project_id AND o.target_id=t.id
   WHERE ${heardSql} AND coalesce(t.customer_hash,'') NOT IN (SELECT value FROM json_each(?)) AND ${withoutApproval}
-   AND o.agent_id=? AND o.sponsor_id=? AND w.created_at>=? AND w.kind='note' AND w.state='done' AND w.remote_id IS NOT NULL AND w.content IS NOT NULL AND w.outcome IS NULL
+   AND o.agent_id=? AND o.sponsor_id=? AND w.created_at>=? AND w.kind='note' AND w.state='done' AND w.remote_id IS NOT NULL AND w.content IS NOT NULL AND w.outcome_at IS NULL
    AND (coalesce(${askedState('w.rests_on')},'stands')='stands' OR json_extract(w.rests_on,'$.answered_by') IS NOT NULL)
    AND NOT EXISTS(SELECT 1 FROM outside_writes u WHERE u.project_id=t.project_id AND u.ticket_id=t.id AND u.state IN ('sending','unconfirmed'))
    AND ${activeSql('t.project_id')} AND EXISTS(SELECT 1 FROM outside_desks WHERE ${same.sql})${ticket?' AND t.id=?':''}

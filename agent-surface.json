@@ -6968,13 +6968,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "last_message_id from happytohelp.outside_desk.read, read just before. If anybody wrote in public since, nothing is written."
+            "description": "last_message_id from happytohelp.outside_desk.read, read just before. The final check refuses a changed public message. A reply can still arrive while writing."
           },
           "revision": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "revision from the same happytohelp.outside_desk.read. It also covers the private notes there and the owner’s rules. If one of them changed since, nothing is written, and you read the ticket again."
+            "description": "revision from the same happytohelp.outside_desk.read. It also covers the private notes there and the owner’s rules. If the final check sees a change, read the ticket again."
           },
           "content": {
             "type": "string",
@@ -7148,13 +7148,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "last_message_id from happytohelp.outside_desk.read, read just before. If anybody wrote in public since, nothing is written."
+            "description": "last_message_id from happytohelp.outside_desk.read, read just before. The final check refuses a changed public message. A reply can still arrive while writing."
           },
           "revision": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "revision from the same happytohelp.outside_desk.read. It also covers the private notes there and the owner’s rules. If one of them changed since, nothing is written, and you read the ticket again."
+            "description": "revision from the same happytohelp.outside_desk.read. It also covers the private notes there and the owner’s rules. If the final check sees a change, read the ticket again."
           },
           "content": {
             "type": "string",
@@ -7865,7 +7865,7 @@
               "integer",
               "null"
             ],
-            "description": "Read coverage before reporting the oldest known wait. looks_at counts distinct tickets listed by the last open search. beyond counts additional search results. Some open tickets already have answers. Zendesk searches up to 1,000 by oldest opening and Freshdesk up to 300 with status Open in no guaranteed order. Some threads take further looks. Mention gaps and failures and ask someone to check the desk."
+            "description": "Read coverage before reporting the oldest known wait. looks_at counts distinct tickets listed by the last open search. beyond counts additional search results. A public acknowledgment can end the measured wait while a promised follow-up is still due. Keep the ticket number for a person to check. Zendesk searches up to 1,000 by oldest opening and Freshdesk up to 300 with status Open in no guaranteed order. Some threads take further looks. Mention gaps and failures and ask someone to check the desk."
           },
           "coverage": {
             "type": [
@@ -7920,7 +7920,7 @@
                 },
                 "has_draft": {
                   "type": "boolean",
-                  "description": "A reply of yours to the last message is there already, as a private note."
+                  "description": "A private draft was posted for the last known customer message. Check the live ticket before using it."
                 },
                 "question_stands": {
                   "type": "boolean",
@@ -8005,7 +8005,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "What a person sent instead of your draft, newest first. changed: your draft with other words in it. own_words: an answer of their own, which may correct you or only fit that customer. Look through these before you write to anybody. If one teaches something general, keep it with happytohelp.outside_desk.learn."
+            "description": "Different public replies clearly after a draft, newest first. changed shares at least half the words. own_words shares less. Neither proves who wrote it, use of the draft or a correction. Check the context and use happytohelp.outside_desk.learn only for a confirmed general rule."
           },
           "owner_answers": {
             "type": "array",
@@ -8016,7 +8016,7 @@
           },
           "kinds": {
             "type": "array",
-            "description": "The kinds of answer you have named here, the one used last first, with what HappyToHelp counted: sent_as_written by the owner or his team, changed before it was sent, thrown_away or declined, and sent_without_asking under a yes or the company’s policy. yes_to_kind is what the owner said to a lasting yes for the kind: stands, with until as its last day; not_asked; waiting; no; only_that_one, which is a no to later ones; taken_back; ended; or no_answer. When a kind that is not_asked was sent as written several times and hardly ever changed, offer it once with ask_for_kind on the next answer of that kind. After no, only_that_one or taken_back do not offer it again, unless he asks for it.",
+            "description": "Answer kinds, most recent first. For drafts, sent_as_written, changed and thrown_away compare wording with a clearly later reply. A match cannot establish who used a draft or grant permission. A declined request also counts as thrown_away. sent_without_asking counts answers sent under policy or standing approval. yes_to_kind is what the owner said to a lasting yes for the kind: stands, with until as its last day; not_asked; waiting; no; only_that_one, which is a no to later ones; taken_back; ended; or no_answer. When a kind that is not_asked was sent as written several times and hardly ever changed, offer it once with ask_for_kind on the next answer of that kind. After no, only_that_one or taken_back do not offer it again, unless he asks for it.",
             "items": {
               "type": "object",
               "properties": {
@@ -8233,7 +8233,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Pass it on with a draft or an answer."
+                "description": "The last public message. A current id and revision alone do not mean a customer is waiting."
               },
               "revision": {
                 "type": "string",
@@ -8363,7 +8363,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "What you asked the team on this ticket. For a question with a Q reference, a private answer starts with that reference and a colon. Check the latest messages for corrections. A public answer settles all questions. Preserve every other standing question."
+            "description": "What you asked the team on this ticket. For a question with a Q reference, a private answer starts with that reference and a colon. Check the latest messages for corrections. A subsequent public answer can settle open questions. Preserve every other standing question."
           },
           "rules": {
             "type": "array",

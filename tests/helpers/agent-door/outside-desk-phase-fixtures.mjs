@@ -32,7 +32,7 @@ export async function outsideDeskFixture({request,origin,cookie,database,fixture
  // The first of them wrote after the connection, so the agent is woken for that one. The Business need not hear of it here.
  const {heard_at}=await db.prepare('UPDATE outside_tickets SET told_id=last_public_id WHERE id=? RETURNING heard_at').bind(answer.id).first();answer.heard=new Date(heard_at).toISOString()
  await db.prepare(`INSERT INTO outside_writes(id,project_id,ticket_id,number,kind,base_id,content,body,rests_on,state,remote_id,outcome,sent_text,created_at,settled_at,outcome_at)
-  VALUES(?,?,?,?,'note',?,'We refund you.','We refund you.','{"answers":[],"rules":[]}','done','1','sent_changed','We exchange it for you.',?,?,?)`)
+  VALUES(?,?,?,?,'note',?,'We refund you.','We refund you.','{"answers":[],"rules":[],"comparison":"later"}','done','1','sent_changed','We exchange it for you.',?,?,?)`)
   .bind(randomUUID(),project,corrected.id,corrected.number,corrected.last_message_id,now,now,now).run()
  // Before the first policy nothing can wait.
  held.approval_id=phase==='initial'?randomUUID():await waitingAnswer(tool,held)

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {issueGrant} from '../../scripts/hosted-signin/grant.mjs'
 import {startApp} from '../journeys/kit/app.mjs'
+import {draftOrder} from './draft-order.mjs'
 import {deskWatch} from './desk-watch.mjs'
 import {deskReview} from './desk-watch-review.mjs'
 import {notifyColleague} from './notify-colleague.mjs'
@@ -37,7 +38,8 @@ async function firstRead({app,played,number,call,look}){
 
 /** A firm keeps its desk, has no Business and sends no mail: from the first one-time link to the private note of the owner's own agent. */
 export async function ownKeyKeptDeskJourney(){
- const origin='https://support.example.test',email='owner@support.example.test',setupToken=randomUUID(),password=randomUUID(),played=playedFreshdesk({open:2,extraAgents:['Talia Green']})
+ let providerTime
+ const origin='https://support.example.test',email='owner@support.example.test',setupToken=randomUUID(),password=randomUUID(),played=playedFreshdesk({open:2,now:()=>providerTime??Date.now(),extraAgents:['Talia Green']})
  const app=await startApp({origin,captureQueue:true,outbound:request=>request.url.startsWith(played.origin)?played.answers(request):new Response(null,{status:503}),bindings:{APP_ORIGIN:origin,H2H_SETUP_TOKEN:setupToken,H2H_SETUP_OWNER_EMAIL:email,
   SESSION_SECRET:randomBytes(32).toString('hex'),INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64')}})
  const ends=[];const signedIn=response=>{const Cookie=response.headers.getSetCookie()[0].split(';')[0];return (path,body,method)=>app.call(path,{body,...(method?{method}:{}),headers:{Origin:origin,Cookie}})}
@@ -63,6 +65,7 @@ export async function ownKeyKeptDeskJourney(){
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{}}}}});return data.result?.structuredContent??{refused:data.error?.data?.code??data.result?._meta?.['com.runeditrun/error']?.code??status}}
   await firstRead({app,played,number:sample,call,look})
   const work=await make('work')
+  await draftOrder({app,played,owner,desks,call,work,setTime:at=>{providerTime=at}})
   const heard=async()=>(await call(look,'outside.list',{since:new Date(Date.now()-60000).toISOString()})).events,time=async()=>(await call(look,'conversations.list',{needs_reply:true})).kept_waiting
   assert.deepEqual([await heard(),await time()],[[],0],'who already waited starts nobody')
 

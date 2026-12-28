@@ -9,7 +9,8 @@ const nothing={answers:[],rules:[]},notes=(played,number)=>played.ticket(number)
 
 /** The owner says yes to one kind of answer in the desk the company keeps: that kind goes out, everything else still asks. */
 export async function oneKindThereJourney(){
- const played=playedZendesk({customers:40,closed:40,open:24}),f=await keptDesk({played}),{tool,reads}=f,kind='How to reset a password',headers={Origin:f.context.origin,Cookie:'h2h_session='+f.owner.token}
+ let ahead=0
+ const played=playedZendesk({customers:40,closed:40,open:24,now:()=>Date.now()+ahead}),f=await keptDesk({played}),{tool,reads}=f,kind='How to reset a password',headers={Origin:f.context.origin,Cookie:'h2h_session='+f.owner.token}
  const write=async(name,number,content,more={kind})=>{const {id,last_message_id,revision}=await reads(number);return tool(name,{id,last_message_id,revision,content,rests_on:nothing,...(name==='answer'?{money:'none'}:{}),...more})}
  const view=async id=>(await f.app.ok('/agents/api/approvals/'+id,{headers})).approval,open=async path=>(await f.app.call(path,{headers})).data
  const decide=async(held,more={},verb='approve')=>{const {revision,summary_sha256,yes}=await view(held.refused.approval.id);const {approval}=await f.app.ok(`/agents/api/approvals/${held.refused.approval.id}/${verb}`,{headers,body:{revision,summary_sha256,yes,...more}});await f.settle();return approval.state}
@@ -26,6 +27,7 @@ export async function oneKindThereJourney(){
   // Three drafts of one kind: a person sends one as it stands, changes one, and answers one otherwise.
   const [same,other,own]=[next(),next(),next()],words='Choose “Forgot password” on the sign-in page.'
   for(const number of [same,other,own])assert.equal((await write('draft',number,words)).draft?.state,'written')
+  ahead+=1000 // Zendesk stamps a whole second. These replies are observably later.
   played.staffAnswers(same,words);played.staffAnswers(other,words+' It takes a minute.');played.staffAnswers(own,'I have called you.');await f.look()
   assert.deepEqual(await known(),{kind,yes_to_kind:'not_asked',sent_as_written:1,changed:1,thrown_away:1,sent_without_asking:0})
 
@@ -72,7 +74,7 @@ export async function oneKindThereJourney(){
 /** The company keeps its Zendesk: its agent finds who waits, drafts there, answers after a yes, and never twice or too late. */
 export async function keptDeskJourney(options={}){
  for(const play of [playedFreshdesk,playedZendesk]){await waitingOrder(play);await unmovedStamp(play)}
- let elsewhere;const played=options.played??playedZendesk({customers:40,closed:300,open:12}),f=await keptDesk({...options,played,outbound:request=>elsewhere&&new URL(request.url).host===new URL(elsewhere.origin).host?elsewhere.answers(request):options.outbound?.(request)}),{tool,reads}=f,write=async(name,number,content,more={},key=randomUUID())=>{
+ let elsewhere,ahead=0;const played=options.played??playedZendesk({customers:40,closed:300,open:12,now:()=>Date.now()+ahead}),f=await keptDesk({...options,played,outbound:request=>elsewhere&&new URL(request.url).host===new URL(elsewhere.origin).host?elsewhere.answers(request):options.outbound?.(request)}),{tool,reads}=f,write=async(name,number,content,more={},key=randomUUID())=>{
   const {id,last_message_id,revision}=await reads(number);return tool(name,{id,last_message_id,revision,content,rests_on:nothing,...(name==='answer'?{money:'none'}:{}),...more},key)}
  try{
   assert.equal((await tool('list')).connected,false)
@@ -97,6 +99,7 @@ export async function keptDeskJourney(options={}){
   await write('draft',changed,'Please send the lamp back and we refund you.');assert.match(notes(played,changed)[0].text,/No earlier answer behind this: check it\./)
 
   // The first answer waits for the owner, who sees what it rests on. His yes sends it once, in the name he chose, without that line.
+  ahead+=1000 // Advance only the desk clock between a draft and the reply being compared.
   const [,colleague]=played.staff;await f.page('/name',{method:'PUT',body:{id:String(colleague.id)}})
   const asked=await write('answer',plain,'Hello, here is how it works.',{rests_on:draft.rests_on});assert.equal(asked.refused.code,'approval_required');assert.equal(said(played,plain).length,first.messages.filter(row=>row.public).length)
   const {asked:page,state}=await f.yes(asked.refused.approval.id);assert.equal(state,'executed');assert.ok(page.summary.items.some(line=>line.includes(`#${answers[0].number}`)&&line.includes('We refund the whole month')),JSON.stringify(page.summary))
@@ -108,7 +111,7 @@ export async function keptDeskJourney(options={}){
   // A person changes a draft, and that becomes a rule. Another is answered by a person first.
   played.staffAnswers(changed,'Please send the lamp back and we exchange it for you.');await write('draft',answered,'The answer nobody used, about a wholly different matter.')
   // Named case: a teammate answers in the other desk first. The waiting answer is not sent after the owner's yes.
-  const waits=await write('answer',answered,'Words that came too late.',{ask_owner:'May I?'});played.staffAnswers(answered,'I have called you.')
+  const waits=await write('answer',answered,'Words that came too late.',{ask_owner:'May I?'});ahead+=1000;played.staffAnswers(answered,'I have called you.')
   assert.equal((await f.yes(waits.refused.approval.id)).state,'refused');assert.equal(said(played,answered).filter(row=>row.text.includes('too late')).length,0)
   // Named case: the customer writes again while a draft and an answer wait.
   await write('draft',again,'A draft for the first question.');const old=await reads(again),held=await write('answer',again,'An answer to the first question.',{ask_owner:'May I?'});played.customerWrites(again,'It is solved now, but something else broke.')
@@ -175,6 +178,7 @@ export async function keptDeskJourney(options={}){
   await f.look();assert.equal((await of()).stands,counted.questions.stands+1);played.staffAnswers(decide,'Yes, take it back.',{public:false,author:colleague.id});assert.deepEqual(await stands(),['answered']);await f.look();assert.equal((await of()).answered,counted.questions.answered+1)
   // Zendesk cannot take a note away, so the next reply says that the last one no longer counts.
   assert.equal((await write('draft',decide,'Yes, please send the lamp back.')).draft.state,'written');assert.match(notes(played,decide).at(-1).text,/\n\nDraft from HappyToHelp, in place of the earlier one:/);assert.ok(!notes(played,decide).at(-1).text.includes(asked40))
+  ahead+=1000
   played.staffAnswers(decide,'Yes, please send the lamp back.');await f.look();const chosen=(await tool('report')).drafts;assert.deepEqual([chosen.sent_as_written-counted.drafts.sent_as_written,chosen.replaced-counted.drafts.replaced,chosen.written-counted.drafts.written],[1,1,2],JSON.stringify(chosen))
 
   // Nobody heard anything from HappyToHelp itself, and no ticket or contact was made here.

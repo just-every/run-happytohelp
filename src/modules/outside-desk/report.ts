@@ -1,5 +1,6 @@
 import type {Env} from '../../platform/env'
 import {KEEP_DAYS} from './keep'
+import {recordedOutcome} from './outcome'
 import {askedState,notAQuestion} from './own-notes'
 import {vendorName,type DeskRow} from './store'
 
@@ -20,27 +21,39 @@ export function reach(row:DeskRow){
  ].filter(Boolean).join(' ')
  return {looks_at,beyond,coverage}
 }
-/** Only what was counted. The desk's own times say how long customers waited, before HappyToHelp was connected and since. */
-export async function deskReport(env:Env,row:DeskRow){
+// Older drafts could start from the very public answer that ended the wait. Until a
+// fresh thread establishes the order they have no verified comparison.
+const result=`coalesce(${recordedOutcome},CASE WHEN t.state='answered' AND w.base_id=t.last_public_id THEN 'unknown' ELSE 'waiting' END)`
+const tickets='outside_tickets t ON t.id=w.ticket_id AND t.project_id=w.project_id'
+const notes=`w.project_id=? AND w.kind='note' AND w.state='done' AND ${notAQuestion('w.rests_on')}`
+/** Read the counts and, only for settings, the matching tickets in one snapshot. */
+async function measure(env:Env,row:DeskRow,withTickets:boolean){
  const initial=before(row)
- const note=`kind='note' AND state='done' AND ${notAQuestion()}`,became=(outcome:string)=>`count(*) FILTER(WHERE outcome='${outcome}' AND ${notAQuestion()}) ${outcome}`
- const [{results:[counts]},{results:[waiting]}]=await env.DB.batch<any>([
-  env.DB.prepare(`SELECT count(*) FILTER(WHERE ${note}) written,${['sent_as_written','sent_changed','thrown_away','overtaken','replaced'].map(became)},
-   count(*) FILTER(WHERE ${note} AND outcome IS NULL AND content IS NOT NULL) waiting,count(*) FILTER(WHERE kind='answer' AND state='done') answers_sent,
-   ${['stands','answered','taken_back','ended'].map(state=>`count(*) FILTER(WHERE state='done' AND ${askedState()}='${state}') q_${state}`)} FROM outside_writes WHERE project_id=?`).bind(row.project_id),
+ const drafts={written:0,sent_as_written:0,sent_changed:0,thrown_away:0,answered_first:0,unknown:0,finished:0,overtaken:0,replaced:0,waiting:0}
+ const [{results:groups},{results:[counts]},{results:[waiting]},recent]=await env.DB.batch<any>([
+  env.DB.prepare(`SELECT ${result} result,count(*) total FROM outside_writes w LEFT JOIN ${tickets} WHERE ${notes} GROUP BY result`).bind(row.project_id),
+  env.DB.prepare(`SELECT count(*) FILTER(WHERE kind='answer') answers_sent,
+   ${['stands','answered','taken_back','ended'].map(state=>`count(*) FILTER(WHERE ${askedState()}='${state}') q_${state}`)} FROM outside_writes WHERE project_id=? AND state='done'`).bind(row.project_id),
   env.DB.prepare("SELECT count(*) tickets,min(waiting_since) oldest_since FROM outside_tickets WHERE project_id=? AND state='waiting'").bind(row.project_id),
+  ...withTickets?[env.DB.prepare(`SELECT w.number,t.url,w.remote_id note_id,${result} result FROM outside_writes w JOIN ${tickets}
+   WHERE ${notes} AND w.content IS NOT NULL AND t.state<>'erased' AND t.stamp<>'gone'
+   ORDER BY w.created_at DESC,w.id LIMIT 10`).bind(row.project_id)]:[],
  ])
- const {answers_sent,q_stands,q_answered,q_taken_back,q_ended,...drafts}=counts as Record<string,number>,questions={stands:q_stands!,answered:q_answered!,taken_back:q_taken_back!,ended:q_ended!}
- return {
+ for(const {result,total} of groups as {result:keyof typeof drafts;total:number}[]){drafts[result]=total;drafts.written+=total}
+ const {answers_sent,q_stands,q_answered,q_taken_back,q_ended}=counts as Record<string,number>,questions={stands:q_stands!,answered:q_answered!,taken_back:q_taken_back!,ended:q_ended!}
+ const report={
   desk:vendorName[row.vendor],account:row.account,connected_at:row.connected_at,
   waiting_now:{...waiting as {tickets:number;oldest_since:number|null},...reach(row)},open_there:row.open_total,
-  drafts:drafts as Record<'written'|'sent_as_written'|'sent_changed'|'thrown_away'|'overtaken'|'replaced'|'waiting',number>,questions:{asked:questions.stands+questions.answered+questions.taken_back+questions.ended,...questions},answers_sent:answers_sent!,
+  drafts,questions:{asked:questions.stands+questions.answered+questions.taken_back+questions.ended,...questions},answers_sent:answers_sent!,
   first_answer:{before:initial?{tickets:initial.tickets,median_minutes:initial.median_minutes}:null,since:row.since_json?JSON.parse(row.since_json) as Waited:null},
  }
+ return {report,recent_drafts:recent?.results}
 }
+export const reportForSettings=(env:Env,row:DeskRow)=>measure(env,row,true)
+export const deskReport=async(env:Env,row:DeskRow)=>(await measure(env,row,false)).report
 export const reportWords={
- waiting:`Read coverage before reporting the oldest known wait. looks_at counts distinct tickets listed by the last open search. beyond counts additional search results. Some open tickets already have answers. Zendesk searches up to 1,000 by oldest opening and Freshdesk up to 300 with status Open in no guaranteed order. Some threads take further looks. Mention gaps and failures and ask someone to check the desk.`,
- drafts:'Counted from what was said in public on the ticket after the draft. sent_as_written: the same words. sent_changed: at least half of the words. thrown_away: another answer, or finished without one. overtaken: the customer wrote again first. replaced: the agent wrote a newer draft, or sent an answer in other words. waiting: nobody has acted on it. Questions to the team are not among them.',
+ waiting:`Read coverage before reporting the oldest known wait. looks_at counts distinct tickets listed by the last open search. beyond counts additional search results. A public acknowledgment can end the measured wait while a promised follow-up is still due. Keep the ticket number for a person to check. Zendesk searches up to 1,000 by oldest opening and Freshdesk up to 300 with status Open in no guaranteed order. Some threads take further looks. Mention gaps and failures and ask someone to check the desk.`,
+ drafts:'The last check compares only the first public reply to the customer if it clearly followed the private draft. sent_as_written means the same words, sent_changed different wording with at least half shared and thrown_away less than half. Wording cannot show who used a draft or why. answered_first means the reply came before the note. unknown includes tied times, missing evidence and old unchecked comparisons. Neither can teach a rule. finished means closed without a reply, overtaken means the customer wrote again first, replaced means another draft or a different agent answer. waiting means no result yet. Questions alone are separate.',
  questions:'Questions the agent asked the team, above a draft or in a private note of their own. answered: a teammate wrote on the ticket after it. stands: nobody has yet. taken_back: the agent no longer needs it. ended: the ticket was finished or the note removed first.',
  first_answer:'The desk’s own times: minutes from opening to the first public answer, by the clock, in the middle of up to 100 of the newest answered tickets opened before the connection and since. The same number for both does not say why it changed.',
  kept:`The text of a ticket, its drafts and answers are deleted here ${KEEP_DAYS} days after nobody waits on the company there. The counts stay until the desk is disconnected.`,

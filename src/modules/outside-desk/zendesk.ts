@@ -1,4 +1,4 @@
-import {DeskError,openPages,peopleOf,readable,searchUntil,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,openPages,peopleOf,readable,searchSize,searchUntil,statusPage,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
 import {earlierAnswers,type Other} from './earlier'
 
@@ -11,15 +11,20 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
  const origin=zendeskOrigin(account),api=deskApi(origin,'Bearer '+token)
  const read=(path:string,values:Record<string,string>={})=>api.read('/api/v2/'+path+query(values))
  const ticket=(row:any):DeskTicket=>({number:String(row.id),url:`${origin}/agent/tickets/${row.id}`,subject:String(row.subject||row.raw_subject||''),
-  status:statuses[row.status]??'finished',stamp:String(row.updated_at),opened_at:time(row.created_at)})
+  status:statuses[row.status]??'finished',status_code:typeof row.status==='string'?row.status:null,stamp:String(row.updated_at),opened_at:time(row.created_at)})
+ const byStatus:OutsideDesk['search']=async(status,n)=>statusPage(await read('search.json',{
+  query:'type:ticket '+(status==='open'?'status<pending':'status:'+status),per_page:String(searchSize.zendesk),sort_by:'created_at',sort_order:'asc',page:String(n),
+ }),searchSize.zendesk,ticket)
  /** The newest hundred comments, oldest first. Who is no end user there, such as a colleague or Zendesk itself, writes for the company. */
  async function comments(number:string,requester:unknown):Promise<{messages:DeskMessage[];cut:boolean}|null>{
   const page=await read(`tickets/${number}/comments.json`,{include:'users',sort:'-created_at','page[size]':'100'})
   if(!page)return null
+  if(!Array.isArray(page.comments)||page.comments.some((row:any)=>typeof row?.public!=='boolean'||row.id==null))throw new DeskError('desk_refused')
   const people=new Map<unknown,any>((page.users??[]).map((user:any)=>[user.id,user]))
   const messages=(page.comments as any[]).map((row):DeskMessage=>{
-   const author=people.get(row.author_id),customer=row.author_id===requester||author?.role==='end-user'
-   return {id:String(row.id),from:customer?'customer':'company',author:author?.name??null,author_id:String(row.author_id),public:row.public===true,text:String(row.plain_body??row.body??''),at:time(row.created_at)}
+   const author=people.get(row.author_id),customer=row.author_id!=null&&row.author_id===requester||author?.role==='end-user'
+   return {id:String(row.id),from:customer?'customer':'company',author:author?.name??null,author_id:row.author_id==null?null:String(row.author_id),public:row.public===true,text:String(row.plain_body??row.body??''),at:time(row.created_at),
+    uncertain:!customer&&!['agent','admin'].includes(author?.role)}
   }).sort((a,b)=>a.at-b.at||Number(a.id)-Number(b.id))
   return {messages,cut:page.meta?.has_more===true}
  }
@@ -32,15 +37,18 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
   dear:5,
   spent:api.spent,
   left:api.left,
+  search:byStatus,
   waiting(until){
    // No wait starts before the ticket was opened. Later changes, including private notes, do not move it to another page.
-   return openPages(100,n=>read('search.json',{query:'type:ticket status<pending',per_page:'100',sort_by:'created_at',sort_order:'asc',page:String(n)}),ticket,()=>api.spent()+1<until&&api.left()>.5)
+   return openPages(searchSize.zendesk,byStatus,()=>api.spent()+1<until&&api.left()>.5)
   },
   async changed(from){
    // Fifty at a time until one is older. A desk where more than 150 tickets change between two looks is searched instead.
    const tickets:DeskTicket[]=[];let after:string|undefined
    for(let page=0;page<3;page++){
-    const found=await read('tickets.json',{sort:'-updated_at','page[size]':'50',...(after?{'page[after]':after}:{})}),rows=((found?.tickets??[]) as any[]).map(ticket),fresh=rows.filter(row=>time(row.stamp)>=from)
+    const found=await read('tickets.json',{sort:'-updated_at','page[size]':'50',...(after?{'page[after]':after}:{})})
+    if(!Array.isArray(found?.tickets))throw new DeskError('desk_unreachable')
+    const rows=(found.tickets as any[]).map(ticket),fresh=rows.filter(row=>time(row.stamp)>=from)
     tickets.push(...fresh)
     if(found&&(!found.meta?.has_more||fresh.length<rows.length))return {tickets,since:from}
     after=String(found?.meta?.after_cursor??'')

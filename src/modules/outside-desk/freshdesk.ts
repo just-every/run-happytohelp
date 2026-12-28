@@ -1,4 +1,4 @@
-import {DeskError,isDenied,openPages,peopleOf,readable,searchUntil,type DeskMessage,type DeskReviewer,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,isDenied,openPages,peopleOf,readable,searchSize,searchUntil,statusPage,type DeskMessage,type DeskReviewer,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
 import {freshdeskReviewers,separateFromCustomer} from './freshdesk-reviewers'
 import {earlierAnswers,type Other} from './earlier'
@@ -19,11 +19,17 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
  const read=(path:string)=>api.read('/api/v2/'+path)
  const ticket=(row:any):DeskTicket=>({number:String(row.id),url:`${origin}/a/tickets/${row.id}`,subject:String(row.subject??''),
   // A status the company added itself is still open.
-  status:row.deleted||row.spam?'finished':statuses[row.status]??'open',stamp:String(row.updated_at),opened_at:time(row.created_at)})
+  status:row.deleted||row.spam?'finished':statuses[row.status]??'open',status_code:Number.isSafeInteger(row.status)?String(row.status):null,stamp:String(row.updated_at),opened_at:time(row.created_at)})
+ const search:OutsideDesk['search']=async(status,n)=>{
+  if(status==='hold')throw new DeskError('desk_refused')
+  const query=encodeURIComponent(status==='open'?'"status:2"':'"status:3"')
+  return statusPage(await read(`search/tickets?query=${query}&page=${n}`),searchSize.freshdesk,ticket)
+ }
  /** The tickets that changed last, newest first, a hundred at most, and how far that reaches. This list is not Freshdesk's search,
   * which by its own reference shows a change only after a few minutes. `more` costs two requests of the allowance for each word in it. */
  async function recent(from:number,only='',more=''){
-  const rows=(await read(`tickets?${only}updated_since=${new Date(from).toISOString().replace(/\.\d+/,'')}&order_by=updated_at&order_type=desc&per_page=100${more&&'&include='+more}`)??[]) as any[]
+  const rows=await read(`tickets?${only}updated_since=${new Date(from).toISOString().replace(/\.\d+/,'')}&order_by=updated_at&order_type=desc&per_page=100${more&&'&include='+more}`)
+  if(!Array.isArray(rows))throw new DeskError('desk_unreachable')
   return {rows,since:rows.length<100?from:time(rows.at(-1).updated_at)}
  }
  /** Freshdesk's own number for who asked. Never a name or an address, and two tickets without one have nobody in common. */
@@ -32,12 +38,17 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
   // Oldest first in pages of thirty. The newest page is the one that counts, so a thread that has more than ten is left to people.
   const all:any[]=[]
   let more=true
-  for(let page=1;more&&page<=10;page++){const next=(await read(`tickets/${number}/conversations?page=${page}&per_page=30`)??[]) as any[];all.push(...next);more=next.length===30}
+  for(let page=1;more&&page<=10;page++){
+   const next=await read(`tickets/${number}/conversations?page=${page}&per_page=30`)
+   if(!Array.isArray(next)||next.some(item=>typeof item?.private!=='boolean'||item.id==null))throw new DeskError('desk_refused')
+   all.push(...next);more=next.length===30
+  }
   if(more)throw new DeskError('desk_too_long')
   const name=row.requester?.name??null
   return {cut:false,separateFromCustomer:(person:DeskReviewer)=>String(row.id)===number&&separateFromCustomer(row,all,person),messages:[
    {id:'0',from:'customer' as const,author:name,author_id:row.requester_id?String(row.requester_id):null,public:true,text:String(row.description_text??''),at:time(row.created_at)},
-   ...all.map((item):DeskMessage=>({id:String(item.id),from:item.incoming?'customer':'company',author:item.incoming?name:null,author_id:item.user_id?String(item.user_id):null,public:!item.private,text:String(item.body_text??''),at:time(item.created_at),edited:Boolean(item.last_edited_at),
+   ...all.map((item):DeskMessage=>({id:String(item.id),from:item.incoming?'customer':'company',author:item.incoming&&item.user_id&&item.user_id===row.requester_id?name:null,author_id:item.user_id?String(item.user_id):null,public:!item.private,text:String(item.body_text??''),at:time(item.created_at),edited:Boolean(item.last_edited_at),
+    uncertain:typeof item.incoming!=='boolean',
     staffNote:item.incoming===false&&item.private===true&&Number.isSafeInteger(item.user_id)&&item.user_id>0&&item.user_id!==row.requester_id})),
   ]}
  }
@@ -50,9 +61,10 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
   dear:11,
   spent:api.spent,
   left:api.left,
+  search,
   waiting(until){
    // Freshdesk promises no order. A check on a missing or named ticket costs one request per number.
-   return openPages(30,n=>read(`search/tickets?query=${encodeURIComponent('"status:2"')}&page=${n}`),ticket,()=>api.spent()+many<until&&api.left()>.5)
+   return openPages(searchSize.freshdesk,search,()=>api.spent()+many<until&&api.left()>.5)
   },
   async changed(from){const {rows,since}=await recent(from);return {tickets:rows.map(ticket),since}},
   async now(numbers){

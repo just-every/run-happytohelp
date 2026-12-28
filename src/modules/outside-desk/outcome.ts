@@ -12,16 +12,16 @@ const unknown:Finding={outcome:null,comparison:'unknown',sent:null}
 export function draftOutcome(thread:DeskThread|null,draft:Pick<WriteRow,'base_id'|'remote_id'|'content'|'body'>,own:ReadonlySet<string|null>):Finding|null{
  if(!thread)return unknown
  const {messages}=thread,base=messages.findIndex(m=>m.public&&m.id===draft.base_id)
- if(base<0||!messages[base]!.at)return unknown
+ if(base<0||!messages[base]!.at||messages[base]!.uncertain)return unknown
  // Older versions could also draft against an already public company answer.
  const replies=messages[base]!.from==='customer'?messages.slice(base+1).filter(m=>m.public):[messages[base]!]
  const [next]=replies
  if(!next&&thread.ticket.status!=='finished')return null
  // A tie between public turns also leaves us unable to pick the first one.
- if(next&&(!next.at||next.at<messages[base]!.at||replies.slice(1).some(m=>m.at<=next.at)))return unknown
+ if(next&&(next.uncertain||!next.at||next.at<messages[base]!.at||replies.slice(1).some(m=>m.at<=next.at)))return unknown
  if(next?.from==='customer')return {outcome:'overtaken',comparison:null,sent:null}
  const position=messages.findIndex(m=>m.id===draft.remote_id),note=messages[position]
- if(!note||note.public||note.from!=='company'||position<=base||note.at<messages[base]!.at)return unknown
+ if(!note||note.public||note.uncertain||note.from!=='company'||position<=base||note.at<messages[base]!.at)return unknown
  if(!next)return {outcome:null,comparison:'finished',sent:null}
  if(messages.indexOf(next)<position)return next.at<note.at?{outcome:null,comparison:'answered_first',sent:null}:unknown
  if(next.at<=note.at||note.edited||next.edited||!draft.body||!sameWords(note.text,draft.body))return unknown

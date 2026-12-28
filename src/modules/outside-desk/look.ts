@@ -70,8 +70,9 @@ export async function lookAtDesk(env:Env,projectId:string,named=false){
  // look, also on a ticket named before, stays named.
  const left=await env.DB.prepare(`UPDATE outside_desks SET next_look_at=CASE WHEN ?6=0 THEN ?2 WHEN ?7=1 THEN max(next_look_at,?2) ELSE next_look_at END,
   named_json=CASE WHEN hook_seen_at IS ?1 THEN (SELECT json_group_array(value) FROM json_each(named_json) WHERE value NOT IN (SELECT value FROM json_each(?4))) ELSE named_json END,
-  looked_at=CASE WHEN ?5 IS NULL AND ?6=0 THEN ?3 ELSE looked_at END,look_error=?5 WHERE ${same.sql} RETURNING named_json`)
-  .bind(row.hook_seen_at,now+next,looked,JSON.stringify(done),error,Number(named),Number(slow||error!==null),...same.params).first<Pick<DeskRow,'named_json'>>()
+  looked_at=CASE WHEN ?5 IS NULL AND ?6=0 THEN ?3 ELSE looked_at END,
+  before_json=CASE WHEN ?5 IS NULL AND ?6=0 THEN json_set(before_json,'$.checked_at',?8) ELSE before_json END,look_error=?5 WHERE ${same.sql} RETURNING named_json`)
+  .bind(row.hook_seen_at,now+next,looked,JSON.stringify(done),error,Number(named),Number(slow||error!==null),now,...same.params).first<Pick<DeskRow,'named_json'>>()
  if(room&&left&&left.named_json!=='[]')await lookAtNamed(env,projectId)
 }
 
@@ -128,7 +129,7 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
  if(!only)statements.push(...await measured(env,row,desk,now))
  if(all){
   // Keep aggregate coverage beside the first measurement, never the search results. Both are saved with the ticket changes.
-  const search={listed:listed.length,pending:Math.max(0,changed.length-read.length),unreadable:hidden.size+read.filter(({thread})=>!thread||thread.cut).length}
+  const search={at:now,listed:listed.length,pending:Math.max(0,changed.length-read.length),unreadable:hidden.size+read.filter(({thread})=>!thread||thread.cut).length}
   statements.push(env.DB.prepare(`UPDATE outside_desks SET open_total=?,before_json=json_set(before_json,'$.search',json(?)) WHERE ${same.sql}`)
    .bind(all.total,JSON.stringify(search),...same.params))
  }

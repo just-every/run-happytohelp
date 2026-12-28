@@ -1,0 +1,13 @@
+.follow-actions .form-select { width:auto; min-height:44px; }
+.follow-ticket { border-top:1px solid var(--rule-strong); padding-block:4px; overflow-wrap:anywhere; min-width:0; }
+.follow-ticket summary { cursor:pointer; padding:10px 4px; }
+.follow-ticket summary:hover { background:var(--hover); }
+.follow-facts, .follow-preview, .follow-time { display:block; font-size:15px; color:var(--ink-soft); margin-top:4px; }
+.follow-facts, .follow-preview { padding-left:18px; }
+.follow-status { display:inline-block; font-weight:500; color:var(--ink); background:var(--d-cyan-tint); border-radius:6px; padding:1px 8px; margin-right:8px; }
+.follow-preview { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; color:var(--ink); }
+.follow-results { scroll-margin-top:90px; }
+.follow-ticket[open] .follow-preview { display:none; }
+.follow-ticket ol { padding:0; list-style:none; }
+.follow-ticket li { border-left:3px solid var(--rule-strong); padding-left:14px; margin:12px 0 16px; }
+.follow-ticket li p { white-space:pre-wrap; margin:4px 0 0; }

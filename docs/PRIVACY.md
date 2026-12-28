@@ -142,10 +142,16 @@ It cannot tell you who received a copy.
 
 | What | Stored in | When it is collected |
 | --- | --- | --- |
-| The connection | `outside_desks` (the account, the encrypted key, the name answers go out in and the times to the first answer), `outside_desk_authorizations` (a Zendesk sign-in that is under way) | When an owner or admin [connects Zendesk or Freshdesk](keep-your-desk.md). |
-| Open tickets there | `outside_tickets` (number, address, subject, the customer's name, a SHA-256 hash of the customer's email address, the last message's number there and when HappyToHelp learnt of it and, while they wait, one line of that message) | At each look. Never the conversation. |
+| The connection | `outside_desks` (the account, the encrypted key, the name answers go out in, the times to the first answer and aggregate search coverage with times), `outside_desk_authorizations` (a Zendesk sign-in that is under way) | When an owner or admin [connects Zendesk or Freshdesk](keep-your-desk.md). |
+| Open tickets there | `outside_tickets` (number, address, subject, the customer's name, a SHA-256 hash of the customer's email address, the last message's number there and when HappyToHelp learnt of it and, while they wait, one line of that message) | At a look or a first read by number. Never the conversation. |
 | Notes and answers | `outside_writes` (what your agent wrote there, the comparison result, different words from a later public reply and, for a numbered question, its reference and the number of the private note that answered it) | When your agent writes in that desk and when HappyToHelp checks what followed. |
 | Rules for the answers | `outside_rules` | When you write one, or your agent keeps one from a correction. |
+
+**[Check for follow-up](keep-your-desk.md#check-for-follow-up)** reads ticket summaries and threads
+on demand. It returns public previews with sender and message identifiers to an authorized reader.
+It skips known erased tickets, stores no new ticket or message text and leaves the saved waits alone.
+The provider still holds its own records. An agent, its chat and model provider may keep what they see.
+A separate numbered read can show private notes and add a previously unknown ticket here.
 
 Older records can still include unchecked replies until the text is deleted. Those replies no longer count as corrections.
 

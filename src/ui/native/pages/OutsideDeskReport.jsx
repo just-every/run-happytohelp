@@ -34,7 +34,8 @@ const waited=measured=>typeof measured?.median_minutes==='number'?`${span(measur
 /** Who waits is what brings the owner here, so it stands first. Before the first look nothing is known. */
 export function WaitingNow({desk}){
  const {waiting_now:now}=desk.report;
- return desk.looked_at?<><p>Waiting for you now: <b>{tickets(now.tickets)}</b>{now.oldest_since?`, the oldest known wait since ${when(now.oldest_since)}`:''}</p>
+ return desk.looked_at?<><p><b>Saved waits · {tickets(now.tickets)}</b>{now.oldest_since?` · oldest known since ${when(now.oldest_since)}`:''}</p>
+  <p>Last look {when(desk.looked_at)}{now.searched_at&&` · Last Open search ${when(now.searched_at)}`}</p>
   <p className="settings-note">{now.coverage}</p></>:null;
 }
 
@@ -58,8 +59,8 @@ export default function OutsideDeskReport({desk}){
    <li>Before you connected: {waited(first.before)}</li>
    <li>Since {when(report.connected_at)}: {waited(first.since)}</li>
   </ul>
-  <p className="settings-note">Half of these tickets got their first answer within this time. The times come from {desk.desk} and count nights and weekends. They do not say why a time changed.</p>
+  <p className="settings-note">Half of these tickets got a first response within this time, including nights and weekends. {desk.desk} may count an acknowledgment. Check the public messages to see what help was given.</p>
   <h3>How long text is kept</h3>
-  <p>HappyToHelp deletes the text of a ticket, its drafts and its answers here {desk.keep_days} days after nobody waits for your answer there any more. In {desk.desk} everything stays. The counts and your rules stay here until you disconnect.</p>
+  <p>HappyToHelp deletes the text of a ticket, its drafts and its answers here {desk.keep_days} days after the saved wait ends. A public receipt or a move to Pending can end that wait while help is still due. In {desk.desk} everything stays. The counts and your rules stay here until you disconnect.</p>
  </Section>;
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {issueGrant} from '../../scripts/hosted-signin/grant.mjs'
 import {startApp} from '../journeys/kit/app.mjs'
+import {handoff} from './follow-up.mjs'
 import {draftOrder} from './draft-order.mjs'
 import {deskWatch} from './desk-watch.mjs'
 import {deskReview} from './desk-watch-review.mjs'
@@ -64,6 +65,7 @@ export async function ownKeyKeptDeskJourney(){
   const call=async({token},name,args={})=>{const {status,data}=await app.call('/mcp',{token,headers:{'Mcp-Method':'tools/call','Mcp-Name':'happytohelp.'+name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{}}}}});return data.result?.structuredContent??{refused:data.error?.data?.code??data.result?._meta?.['com.runeditrun/error']?.code??status}}
   await firstRead({app,played,number:sample,call,look})
+  await handoff({app,played,owner,desks,call,look,setTime:at=>{providerTime=at}})
   const work=await make('work')
   await draftOrder({app,played,owner,desks,call,work,setTime:at=>{providerTime=at}})
   const heard=async()=>(await call(look,'outside.list',{since:new Date(Date.now()-60000).toISOString()})).events,time=async()=>(await call(look,'conversations.list',{needs_reply:true})).kept_waiting

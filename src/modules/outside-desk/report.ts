@@ -5,21 +5,24 @@ import {askedState,notAQuestion} from './own-notes'
 import {vendorName,type DeskRow} from './store'
 
 interface Waited {tickets:number;median_minutes:number|null}
-interface Measurement extends Waited {search?:{listed:number;pending:number;unreadable:number}}
+interface Measurement extends Waited {checked_at?:number;search?:{at?:number;listed:number;pending:number;unreadable:number}}
 const before=(row:DeskRow):Measurement|null=>row.before_json?JSON.parse(row.before_json):null
+/** The internal cursor can be moved back to revisit a partial look. */
+export const lastLook=(row:DeskRow)=>before(row)?.checked_at??row.looked_at
 /** The last successful open search, not the number of waits or the limit on the list shown to the agent. */
 export function reach(row:DeskRow){
  const search=before(row)?.search,looks_at=search?.listed??null,beyond=looks_at===null||row.open_total===null?null:Math.max(0,row.open_total-looks_at)
  const coverage=[
   row.look_error&&'The last look failed. Saved waits may be out of date.',
-  'Search is limited to tickets the connected account can see.',
+  'Saved waits can change between searches or lag behind the desk. Only tickets visible to the connected account are covered.',
   row.vendor==='freshdesk'?'Freshdesk searches status Open in no guaranteed order.':'Zendesk searches new and open tickets by oldest opening. Only the newest 100 comments per ticket are checked.',
   search?`The last successful search listed ${looks_at} of ${row.open_total} results.`:'Search coverage is not yet known.',
+  search&&!search.at&&'The time of that search is unknown.',
   search?.pending&&`That look left ${search.pending} ${search.pending===1?'thread':'threads'} still to read.`,
   search?.unreadable&&`${search.unreadable} could not be read in full.`,
   (row.look_error||beyond||search?.pending||search?.unreadable)&&'A longer wait may be missing. Check the oldest open tickets in the desk.',
  ].filter(Boolean).join(' ')
- return {looks_at,beyond,coverage}
+ return {looks_at,beyond,searched_at:search?.at??null,coverage}
 }
 // Older drafts could start from the very public answer that ended the wait. Until a
 // fresh thread establishes the order they have no verified comparison.
@@ -43,7 +46,7 @@ async function measure(env:Env,row:DeskRow,withTickets:boolean){
  const {answers_sent,q_stands,q_answered,q_taken_back,q_ended}=counts as Record<string,number>,questions={stands:q_stands!,answered:q_answered!,taken_back:q_taken_back!,ended:q_ended!}
  const report={
   desk:vendorName[row.vendor],account:row.account,connected_at:row.connected_at,
-  waiting_now:{...waiting as {tickets:number;oldest_since:number|null},...reach(row)},open_there:row.open_total,
+  waiting_now:{...waiting as {tickets:number;oldest_since:number|null},looked_at:lastLook(row),look_error:row.look_error,...reach(row)},open_there:row.open_total,
   drafts,questions:{asked:questions.stands+questions.answered+questions.taken_back+questions.ended,...questions},answers_sent:answers_sent!,
   first_answer:{before:initial?{tickets:initial.tickets,median_minutes:initial.median_minutes}:null,since:row.since_json?JSON.parse(row.since_json) as Waited:null},
  }
@@ -52,9 +55,9 @@ async function measure(env:Env,row:DeskRow,withTickets:boolean){
 export const reportForSettings=(env:Env,row:DeskRow)=>measure(env,row,true)
 export const deskReport=async(env:Env,row:DeskRow)=>(await measure(env,row,false)).report
 export const reportWords={
- waiting:`Read coverage before reporting the oldest known wait. looks_at counts distinct tickets listed by the last open search. beyond counts additional search results. A public acknowledgment can end the measured wait while a promised follow-up is still due. Keep the ticket number for a person to check. Zendesk searches up to 1,000 by oldest opening and Freshdesk up to 300 with status Open in no guaranteed order. Some threads take further looks. Mention gaps and failures and ask someone to check the desk.`,
+ waiting:`Read coverage before reporting the oldest saved wait. looked_at is the last look. searched_at dates the last Open search, which may be older. looks_at counts distinct listings then, beyond counts additional search results. A public receipt or a move to Pending can remove a wait while help is still due. For human review use happytohelp.outside_desk.list with follow_up set to recent, open or pending. Check the desk for gaps.`,
  drafts:'The last check compares only the first public reply to the customer if it clearly followed the private draft. sent_as_written means the same words, sent_changed different wording with at least half shared and thrown_away less than half. Wording cannot show who used a draft or why. answered_first means the reply came before the note. unknown includes tied times, missing evidence and old unchecked comparisons. Neither can teach a rule. finished means closed without a reply, overtaken means the customer wrote again first, replaced means another draft or a different agent answer. waiting means no result yet. Questions alone are separate.',
  questions:'Questions the agent asked the team, above a draft or in a private note of their own. answered: a teammate wrote on the ticket after it. stands: nobody has yet. taken_back: the agent no longer needs it. ended: the ticket was finished or the note removed first.',
- first_answer:'The desk’s own times: minutes from opening to the first public answer, by the clock, in the middle of up to 100 of the newest answered tickets opened before the connection and since. The same number for both does not say why it changed.',
- kept:`The text of a ticket, its drafts and answers are deleted here ${KEEP_DAYS} days after nobody waits on the company there. The counts stay until the desk is disconnected.`,
+ first_answer:'The desk’s median minutes to first response on up to 100 recently opened tickets before connection and since. Acknowledgments may count. These times cannot establish delivery or resolution.',
+ kept:`The text of a ticket, its drafts and answers are deleted here ${KEEP_DAYS} days after the saved wait ends, even if help is still due. The counts stay until the desk is disconnected.`,
 }

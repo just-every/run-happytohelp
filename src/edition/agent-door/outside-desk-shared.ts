@@ -28,7 +28,7 @@ export const restsOnInput={type:'object',description:'Where these words come fro
 
 const failures:Record<DeskError['code'],string>={desk_unreachable:'The other desk did not answer. Nothing was changed. Try again in a few minutes.',
  desk_reconnect:'The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk.',
- desk_busy:'The other desk asks to wait a moment. Try again in a minute.',desk_refused:'The other desk refused this to the person who connected it, and nothing was written. They may no longer see this ticket there, or their role may not do this. Trying again does not help: a person answers it there, or the owner connects the desk with the key of somebody who may.',
+ desk_busy:'The other desk is busy. Wait at least retry_after seconds if given.',desk_refused:'The other desk refused this to the person who connected it, and nothing was written. They may no longer see this ticket there, or their role may not do this. Trying again does not help: a person answers it there, or the owner connects the desk with the key of somebody who may.',
  desk_too_long:'This ticket has more than 300 messages, more than can be read from the other desk at once. A person has to answer it there.'}
 /** What the desk's own failure means for the agent. */
 export async function asking<T>(ask:()=>Promise<T>){
@@ -104,7 +104,7 @@ const changes={finished:'The ticket was finished in the other desk in the meanti
  private:'A private note on this ticket is new or was changed since you read it.',rules:'The owner’s rules changed since you read the ticket.',unread:'These words came without the revision of the ticket, so nobody can tell whether a private note or a rule changed since.',
  any:'Somebody wrote on this ticket in the other desk since you read it, in public or in a private note, or the owner’s rules changed.'}
 export const moved=(what:keyof typeof changes)=>new ToolRefusal('revision_conflict',undefined,{reason:changes[what]+' Nothing was written.',
- next:`Reopen the ticket by number with ${READ} and check the private notes and rules. Stop on answered, even if the ticket is open. If the customer still waits, decide afresh with a new idempotency_key.`})
+ next:`Reopen the ticket by number with ${READ} and check the private notes and rules. Stop unless the read says waiting. If the customer still waits, decide afresh with a new idempotency_key.`})
 /** Asked without the desk, so before anybody is asked for a yes. A request from before there was a revision has none. */
 export function requireRules(rules:readonly RuleRow[],revision:unknown){
  if(revision===undefined)throw moved('unread')
@@ -118,12 +118,12 @@ export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'rests_on'|'conten
  if(row.state==='changed')throw moved('any')
  if(row.state==='refused')throw new ToolRefusal('desk_refused',undefined,{reason:failures.desk_refused+(row.kind==='answer'?' If answers go out in the name of somebody else than who connected, the owner can also change that name on the page Your help desk.':'')})
  if(row.state==='failed')throw new ToolRefusal('desk_unreachable',undefined,{reason:row.kind==='note'
-  ?`${desk} did not take the note. Reopen #${ticket.number} by number with ${READ}. Stop on answered. Only if still waiting, decide afresh with a new idempotency_key.`
+  ?`${desk} did not take the note. Reopen #${ticket.number} by number with ${READ}. Stop unless the read says waiting. Only then decide afresh with a new idempotency_key.`
   :`${desk} did not take it, and it is not on the ticket. Send it again with a new idempotency_key.`})
  const done=row.state==='done',reference=referenceOf(row),until=reference?`a teammate answers in a new private note starting with ${reference}: or replies in public`:'a teammate writes there'
  return {id:ticket.id,number:ticket.number,url:ticket.url,state:done?'written':'unconfirmed',
-  next:done?row.kind==='note'?isQuestion(row)?`Your question is on the ticket as a private note of its own. It stands until ${until} or you take it back with takes_back. ${READ} shows what became of it. Reopen #${ticket.number} by number. Stop on answered, even if open. Only draft if the customer still waits and there is no draft yet.`
-   :`Private note ${row.remote_id} was posted. Reopen #${ticket.number} with ${READ} and check the latest public messages. Someone may have answered while the note was on its way. Stop on answered even if open. A person checks and sends any reply. Wording alone cannot prove use.${askedIn(row)?` Its question stands until ${until} or you take it back with takes_back. ${READ} shows what became of it.`:''}`:`${desk} has it as the public answer.`
+  next:done?row.kind==='note'?isQuestion(row)?`Your question is on the ticket as a private note of its own. It stands until ${until} or you take it back with takes_back. ${READ} shows what became of it. Reopen #${ticket.number} by number. Stop unless the read says waiting. Only draft if the customer still waits and there is no draft yet.`
+   :`Private note ${row.remote_id} was posted. Reopen #${ticket.number} with ${READ} and check the latest public messages. Someone may have answered while the note was on its way. Stop unless the read says waiting. A person checks and sends any reply. Wording alone cannot prove use.${askedIn(row)?` Its question stands until ${until} or you take it back with takes_back. ${READ} shows what became of it.`:''}`:`${desk} has it as the public answer.`
    :`${noun} was sent to ${desk}, but its answer was lost. Do not send it again. HappyToHelp asks ${desk} within minutes whether it is there, and the next call for this ticket asks first.`}
 }
 export const writtenOutput=object({id:targetId,number:{type:'string'},url:{type:'string'},state:{enum:['written','unconfirmed']},next:{type:'string'}})

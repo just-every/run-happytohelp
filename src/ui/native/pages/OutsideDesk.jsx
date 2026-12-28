@@ -5,6 +5,7 @@ import {Feedback,Section} from './forms';
 import {useConfirmation} from './ConfirmDialog';
 import OutsideDeskConnect from './OutsideDeskConnect';
 import OutsideDeskStatus from './OutsideDeskStatus';
+import OutsideDeskFollowUp from './OutsideDeskFollowUp';
 import FreshdeskReviewer from './FreshdeskReviewer';
 import OutsideDeskReport,{WaitingNow} from './OutsideDeskReport';
 import OutsideDeskRules from './OutsideDeskRules';
@@ -68,6 +69,7 @@ function OutsideDeskWorkspace({projectId}){
   {news}
   {!desk.connected?<>{connect}<p className="settings-note">Do you want to leave your old help desk? <Link to={`/projects/${encodeURIComponent(projectId)}/move-in`}>Move in</Link> brings your history here.</p></>:<>
    <WaitingNow desk={desk}/>
+   {works&&!desk.paused&&<OutsideDeskFollowUp key={[desk.account,desk.report.connected_at,desk.looked_at].join()} desk={desk} base={base} disabled={busy||looking}/>}
    <p className="settings-note">Without a Run Edit Run Business, <a href="/agents/keys">make a key for your agent</a>.
     {' '}Choose <b>Look only</b> to read tickets{desk.vendor==='freshdesk'&&<> and <a href="/docs/keep-your-desk#try-one-freshdesk-reply-in-chat">try one reply in chat</a></>} without leaving a note. Even a read can put customer details and private staff notes in the model’s input and chat history.
     {' '}<b>Look and work</b> also lets it post private notes. Neither key can send a customer reply.</p>

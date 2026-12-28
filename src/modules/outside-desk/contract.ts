@@ -2,14 +2,18 @@
  * for who waits, the agent's tools, the owner's page and the rule that nothing is written there twice. One vendor is one file
  * that fulfils it. */
 export type Vendor='zendesk'|'freshdesk'
-/** `open`: waits for the company or nobody has answered yet. `paused`: waits for the customer or for somebody else. */
+/** How a status participates in the saved queue. It cannot tell us who spoke or why the status changed. */
 export type DeskStatus='open'|'paused'|'finished'
+export type StatusSearch='open'|'pending'|'hold'
+export const searchSize={freshdesk:30,zendesk:100}
 export interface DeskTicket {
  /** What people there call it, and what its API takes. */
  number:string
  url:string
  subject:string
  status:DeskStatus
+ /** The provider's own code. Keep Pending and Hold distinct, even when both pause a wait. */
+ status_code:string|null
  /** Differs after every change to the ticket. A conditional write names it. */
  stamp:string
  opened_at:number
@@ -21,6 +25,8 @@ export interface DeskMessage {
  author:string|null
  /** Their number there, also where the desk does not give a name with it. */
  author_id:string|null
+ /** The desk did not give enough information to attribute this message. */
+ uncertain?:boolean
  public:boolean
  text:string
  at:number
@@ -83,16 +89,21 @@ export interface DeskWrite {
 }
 /** `changed`: the desk refused because the ticket moved. `refused`: it will never take this. `lost`: nobody knows. */
 export type DeskWritten={state:'done';id:string}|{state:'changed'}|{state:'refused';status:number}|{state:'lost'}
+/** One indexed page. A missing or malformed response is not an empty search. */
+export function statusPage(found:any,size:number,ticket:(row:any)=>DeskTicket){
+ const total=found?.total??found?.count,rows=found?.results
+ if(!Number.isSafeInteger(total)||total<0||!Array.isArray(rows)||rows.length>size||rows.some(row=>!Number.isSafeInteger(row?.id)||row.id<=0))throw new DeskError('desk_unreachable')
+ return {total:total as number,tickets:(rows as any[]).map(ticket)}
+}
 /** Both searches stop at ten pages. Keep only ticket summaries, once per number. A moving search can repeat a row
  * or end early, so count distinct results actually listed. A failed page leaves the previous look intact. */
-export async function openPages(size:number,page:(n:number)=>Promise<any>,ticket:(row:any)=>DeskTicket,room:()=>boolean){
+export async function openPages(size:number,page:OutsideDesk['search'],room:()=>boolean){
  const listed=new Map<string,DeskTicket>()
  let total=0
  for(let n=1;n<=10;n++){
-  const found=await page(n),count=found?.total??found?.count,rows=found?.results
-  if(!Number.isSafeInteger(count)||count<0||!Array.isArray(rows)||rows.length>size||rows.some(row=>!Number.isSafeInteger(row?.id)||row.id<=0))throw new DeskError('desk_unreachable')
+  const {total:count,tickets:rows}=await page('open',n)
   total=Math.max(total,count)
-  for(const row of rows)listed.set(String(row.id),ticket(row))
+  for(const row of rows)listed.set(row.number,row)
   if(n*size>=total||rows.length<size||!room())break
  }
  return {tickets:[...listed.values()],total}
@@ -105,6 +116,8 @@ export interface DeskNow {tickets:Map<string,DeskTicket>;hidden:Set<string>}
 export interface OutsideDesk {
  /** True when a write repeated with the same stamp cannot land twice. Only then is a lost one sent again. */
  readonly conditional:boolean
+ /** One page, for a person looking beyond the saved queue. */
+ search(status:StatusSearch,page:number):Promise<{tickets:DeskTicket[];total:number}>
  /** Open tickets the connected account can find, and the search total. Leave room for a thread and for named tickets. */
  waiting(until:number):Promise<{tickets:DeskTicket[];total:number}>
  /** The tickets of any status that changed since, the last one first, from the desk's own list and not from its search, which learns

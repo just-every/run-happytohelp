@@ -4,16 +4,18 @@ import type {AppEnv,Env} from '../../platform/env'
 import {ANSWER_TOOL} from '../../edition/agent-door/outside-desk-names'
 import {hashToken,requireActor} from '../../platform/auth'
 import {oncePerRequest} from '../../platform/read-effects'
+import {memberAccess} from '../access/gate'
 import {auditStatement,requestSource} from '../audit/record'
 import {decryptToken,encryptToken} from '../integrations/secrets'
 import {importActor} from '../move-in/routes'
 import {CLIENT_ID,SUBDOMAIN} from '../move-in/zendesk-connection/http'
 import {codeChallenge,randomToken} from '../move-in/zendesk-connection/pkce'
 import {DeskError,type Vendor} from './contract'
+import {followUp,validReview} from './follow-up'
 import {deskHook} from './hook'
 import {disconnect,KEEP_DAYS} from './keep'
 import {DESK_JOB} from './look'
-import {reportForSettings} from './report'
+import {lastLook,reportForSettings} from './report'
 import {changeReviewer,reviewerList,reviewerSetting} from './reviewer'
 import {activeSql,deskRow,openDesk,sameDesk,sealedGrant,vendorDesk,vendorName,type DeskRow} from './store'
 import {exchangeZendeskCode,ZENDESK_CALLBACK,ZENDESK_SCOPES,zendeskConsentUrl,type TokenGrant} from './zendesk-oauth'
@@ -75,7 +77,30 @@ outsideDeskRoutes.get(project,async c=>{
   WHERE s.value=? AND g.revoked_at IS NULL AND g.expires_at>?)`).bind(ANSWER_TOOL,Date.now()).first()
  return c.json({connected:true,paused,client_id:row.client_id,vendor:row.vendor,desk:vendorName[row.vendor],account:row.account,state:row.state,answers_as:row.author_id&&{id:row.author_id,name:row.author_name},may_answer:mayAnswer,
   ...(row.vendor==='freshdesk'?{reviewer:await reviewerSetting(c.env,row,actor.actor_id)}:{}),
-  looked_at:row.looked_at,look_error:row.look_error,hook_seen_at:row.hook_seen_at,rules,answers_of_kinds:kinds,...await reportForSettings(c.env,row),keep_days:KEEP_DAYS})
+  looked_at:lastLook(row),look_error:row.look_error,hook_seen_at:row.hook_seen_at,rules,answers_of_kinds:kinds,...await reportForSettings(c.env,row),keep_days:KEEP_DAYS})
+})
+
+outsideDeskRoutes.get(`${project}/follow-up`,async c=>{
+ c.header('Cache-Control','no-store')
+ const {actor,row}=await connected(c),scope=c.req.query('scope')??'recent',offset=Number(c.req.query('offset')??0)
+ if(!validReview(row.vendor,scope,offset))throw new HTTPException(400,{message:'Choose a supported search and start at the first page.'})
+ const checkAccess=async()=>{
+  const access=await memberAccess(c.env.DB,actor.project_id,actor.actor_id)
+  if(!access?.permissions.has('conversations.reply')||access.ticketScope||!['owner','admin'].includes(access.base))
+   throw new HTTPException(403,{message:'Only an owner or admin with access to all tickets can check follow-ups.'})
+ }
+ await checkAccess()
+ // The dashboard retries 503 for busy database reads. A provider pause or
+ // outage must not make it repeat a whole page of ticket requests.
+ const result=await oncePerRequest(c.req.raw,'outside-desk-follow-up',()=>followUp(c.env,row,scope,offset,true)).catch(error=>{
+  if(!(error instanceof DeskError)||error.code==='desk_reconnect')throw error
+  if(error.code==='desk_busy')throw new HTTPException(429,{message:error.retryAfter
+   ?`The desk asked us to wait. Check again in ${error.retryAfter} seconds.`
+   :'The desk is low on requests. Try again later.'})
+  throw new HTTPException(error.code==='desk_refused'?403:502,{message:words[error.code]})
+ })
+ await checkAccess()
+ return c.json(result)
 })
 
 outsideDeskRoutes.post(`${project}/zendesk/connect`,async c=>{

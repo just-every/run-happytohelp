@@ -22,8 +22,9 @@ export async function followInstallation({desk=liveZendesk(),policy=autonomousPo
  const setup=app.requests.length
  // Each token names the policy it was given under, as the Business's own do.
  const grant=()=>({catalogue:CATALOGUE,installation_id:installation,seq:context.seq,revision:context.revision,document_sha256:createHash('sha256').update(canonical(policy)).digest('hex')})
+ const rpc=async(method,params={},as={})=>app.call('/mcp',{token:await accessToken(context,{seed:'happytohelp',policy:grant(),...as}),headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method,params}})
  const call=async(name,args={},key=randomUUID(),as={})=>{
-  const {data}=await app.call('/mcp',{token:await accessToken(context,{seed:'happytohelp',policy:grant(),...as}),headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:key}}}})
+  const {data}=await rpc('tools/call',{name:'happytohelp.'+name,arguments:{...args,idempotency_key:key}},as)
   const refused=data.error?.data??data.result?._meta?.['com.runeditrun/error']
   return refused?{refused}:data.result.structuredContent
  }
@@ -37,6 +38,7 @@ export async function followInstallation({desk=liveZendesk(),policy=autonomousPo
   }
  }throw new Error('work did not settle')}
  return {app,desk,owner,context,call,allow,stopped,settle,asOwner,
+  async tools(){return (await rpc('tools/list')).data.result.tools},
   async connect(){const {url}=await app.ok(imports+'/zendesk/connect',{token:owner.token,body:{subdomain:DESK,clientId:DESK_CLIENT}}),{code,state}=desk.consent(url);await app.call(`/api/move-in/zendesk/callback?${new URLSearchParams({code,state})}`,{token:owner.token,status:302})},
   /** The owner's own pull on the Move in page: start it, read it, approve it. */
   async ownerPull(){

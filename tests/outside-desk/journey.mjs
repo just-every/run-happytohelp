@@ -63,8 +63,14 @@ export async function oneKindThereJourney(){
   await f.allow(each({do:'blocked'}));assert.equal((await tool('answer',call)).refused.code,'policy_blocked');assert.equal((await stands())[0].in_force,false)
   await f.allow(asks);assert.equal((await tool('answer',call)).answer?.state,'written');assert.equal((await stands())[0].sent,2)
   // The Agents page shows what the agent did and counts its looks. Every call stands on a page of its own.
-  const titles=async path=>[...(await open(path)).matchAll(/<p class="row-title">(?:<a [^>]*>)?([^<]*)/g)].map(match=>match[1]),looks='List who waits in the company’s other desk',agents=await open('/agents'),acts=agents.slice(agents.indexOf('id="activity-title"'))
-  assert.ok(acts.includes('Answer a customer in the other desk')&&!acts.includes(looks)&&/data-agent-looks="\d{2,}"/.test(acts));assert.ok((await titles('/agents/activity')).includes(looks));assert.match(await open('/agents/activity'),/href="\/agents\/activity\?before=\d+"/)
+  const tools=await f.tools(),title=verb=>tools.find(t=>t.name==='happytohelp.outside_desk.'+verb).title
+  const looks=title('list'),answer=title('answer')
+  assert.ok(looks&&answer&&looks!==answer)
+  const agents=await open('/agents'),acts=agents.slice(agents.indexOf('id="activity-title"'))
+  assert.ok(acts.includes(answer)&&!acts.includes(looks)&&/data-agent-looks="\d{2,}"/.test(acts))
+  const activity=await open('/agents/activity'),titles=[...activity.matchAll(/<p class="row-title">(?:<a [^>]*>)?([^<]*)/g)].map(match=>match[1])
+  assert.ok(titles.includes(looks))
+  assert.match(activity,/href="\/agents\/activity\?before=\d+"/)
   // That yes was for this desk too.
   await f.page('',{method:'DELETE'});assert.deepEqual(await stands(),[])
   assert.deepEqual(played.unexpected,[])

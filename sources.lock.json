@@ -4340,12 +4340,16 @@
       "sha256": "d757de07d47c809b58503f9b9cefcd65a493701e1852eaf02249350d34630b10",
       "executable": false
     },
+    "scripts/installer/journal-archive-policy.mjs": {
+      "sha256": "67d5adfdce15e0436cf7944b35efe668d3173a1864606b686aa7c7069881c5b4",
+      "executable": false
+    },
     "scripts/installer/later-mail.mjs": {
       "sha256": "d1b57648c1bf58d506e60e929b3c4a7597b5d8c1f51414de3aed3662033cf984",
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "88c7e3c6dd31337be55fa853a845faf06a9560cea76979133214c90227ed2b94",
+      "sha256": "f015e8c853f2ef64ac55de8479d507a86c39458d6364a4d9a78a26dbf023fae8",
       "executable": false
     },
     "scripts/installer/migration-ledger.mjs": {
@@ -21225,7 +21229,7 @@
       "executable": false
     },
     "tests/journeys/restore.mjs": {
-      "sha256": "e0659ebbfa2e8481a2cf0c1543d3e38b14ee2abfbc7d986e7c5a0010dbf6d1b9",
+      "sha256": "03b8c7dd7026d3e06a03abc7f9afb1090d06e087eb09bc02723d562c4596ad06",
       "executable": false
     },
     "tests/journeys/runtime.mjs": {

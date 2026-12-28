@@ -60,13 +60,16 @@ that folder can read all of it, and a backup or sync of the folder copies it.
 For Freshdesk with your own agent, the guide says
 [what leaves the computer, what stays and who could do what](keep-your-desk.md#on-your-own-computer-without-a-cloudflare-plan).
 
-With [Freshdesk notices](keep-your-desk.md#get-a-desktop-notice-for-freshdesk), the timer asks the signed-in desktop to
+With [Freshdesk desktop notices](keep-your-desk.md#get-a-desktop-notice-for-freshdesk), the timer asks the signed-in desktop to
 show that a private draft or question is ready. The notice contains no ticket link, name, reference or message.
 Anyone looking at that screen or its notification history may see it. The timer keeps a connection fingerprint,
 work identifiers, times and the last notice command result under `~/.config/happytohelp/desk-watch`.
 Its last agent output may include private information. `off` removes the timer's files. It cannot clear desktop
 history or your agent's records. An answer with a question reference can start your agent again. Its model
 provider may then see ticket details and private notes just as on other starts.
+
+[Asking Freshdesk to notify a colleague](keep-your-desk.md#ask-freshdesk-to-notify-a-colleague) is a separate
+choice. It can put private ticket text in email and phone previews, even on a local installation.
 
 ## What HappyToHelp stores about each customer
 
@@ -130,6 +133,13 @@ contact, and those waiting under its address, with
 
 ### A help desk you keep
 
+**Optional Freshdesk colleague.** When an owner or admin confirms a choice, HappyToHelp keeps the staff
+number, display name and a fingerprint of the identity and connection in `outside_desks.reviewer_json`.
+The audit records who changed the setting and whether they turned it on. Changing or removing the choice,
+losing the match, reconnecting or disconnecting clears the old identity. The note history records an
+attempt to request a notification and a check after a lost response, without adding a recipient address.
+It cannot tell you who received a copy.
+
 | What | Stored in | When it is collected |
 | --- | --- | --- |
 | The connection | `outside_desks` (the account, the encrypted key, the name answers go out in and the times to the first answer), `outside_desk_authorizations` (a Zendesk sign-in that is under way) | When an owner or admin [connects Zendesk or Freshdesk](keep-your-desk.md). |
@@ -185,6 +195,11 @@ on your own computer, except for email.
 - **A help desk you keep** ([Zendesk or Freshdesk](keep-your-desk.md)): the key to it, which
   tickets are asked for, and the notes and answers written there. A public answer there
   goes to the customer from that desk, also when HappyToHelp's own email is off.
+  If you [choose a Freshdesk colleague](keep-your-desk.md#ask-freshdesk-to-notify-a-colleague), HappyToHelp reads staff and
+  availability records and shows eligible names and addresses to the operator choosing. It sends the selected
+  staff address back to that desk with each eligible private note. Freshdesk may email the note and customer
+  details. Check templates, watchers, rules, forwarding and device previews. Only the desk controls delivery.
+  Turning this off, erasing data here or replacing the note cannot withdraw copies already sent.
 - **An agent you let in**, with [a key you make](AGENT-DOOR.md#let-your-own-agent-in-with-a-key)
   or through a Business: what it reads, such as messages, names, email addresses and
   private notes, here and in a help desk you keep. The agent sends that to whoever runs its

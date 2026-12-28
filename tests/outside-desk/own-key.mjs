@@ -4,13 +4,14 @@ import {issueGrant} from '../../scripts/hosted-signin/grant.mjs'
 import {startApp} from '../journeys/kit/app.mjs'
 import {deskWatch} from './desk-watch.mjs'
 import {deskReview} from './desk-watch-review.mjs'
+import {notifyColleague} from './notify-colleague.mjs'
 import {deskWatchReturnJourney} from './desk-watch-return.mjs'
 import {deskWatchStatusJourney} from './desk-watch-status.mjs'
 import {playedFreshdesk} from './played-freshdesk.mjs'
 
 /** A firm keeps its desk, has no Business and sends no mail: from the first one-time link to the private note of the owner's own agent. */
 export async function ownKeyKeptDeskJourney(){
- const origin='https://support.example.test',email='owner@support.example.test',setupToken=randomUUID(),password=randomUUID(),played=playedFreshdesk({open:2})
+ const origin='https://support.example.test',email='owner@support.example.test',setupToken=randomUUID(),password=randomUUID(),played=playedFreshdesk({open:2,extraAgents:['Talia Green']})
  const app=await startApp({origin,captureQueue:true,outbound:request=>request.url.startsWith(played.origin)?played.answers(request):new Response(null,{status:503}),bindings:{APP_ORIGIN:origin,H2H_SETUP_TOKEN:setupToken,H2H_SETUP_OWNER_EMAIL:email,
   SESSION_SECRET:randomBytes(32).toString('hex'),INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64')}})
  const ends=[];const signedIn=response=>{const Cookie=response.headers.getSetCookie()[0].split(';')[0];return (path,body,method)=>app.call(path,{body,...(method?{method}:{}),headers:{Origin:origin,Cookie}})}
@@ -52,6 +53,8 @@ export async function ownKeyKeptDeskJourney(){
   await watch.run('look');assert.equal(await watch.started(),1);assert.equal((await watch.run('off')).code,0);assert.ok(!/desk-watch/.test(await watch.timer()));assert.equal(await watch.left(),false)
   await deskReview({watch,played,look,work,call,sync:async()=>{await owner(desks+'/look',undefined,'POST');await settle()},pause:paused=>owner('/agents/api/pause',{paused})})
   deskWatchStatusJourney();await deskWatchReturnJourney()
+
+  await notifyColleague({app,played,owner,desks,work,call,settle})
 
   // A key from before keys opened a kept desk goes on as it was made.
   await app.sql("UPDATE agent_door_installer_grants SET scopes=(SELECT json_group_array(value) FROM json_each(scopes) WHERE value NOT LIKE '%outside_desk%') WHERE id=?",look.id)

@@ -1,5 +1,6 @@
-import {DeskError,isDenied,openPages,peopleOf,readable,searchUntil,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,isDenied,openPages,peopleOf,readable,searchUntil,type DeskMessage,type DeskReviewer,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
+import {freshdeskReviewers,separateFromCustomer} from './freshdesk-reviewers'
 import {earlierAnswers,type Other} from './earlier'
 import {plainText,sameWords} from './words'
 
@@ -8,7 +9,7 @@ const statuses:Record<number,DeskTicket['status']>={2:'open',3:'paused',4:'finis
 const html=(text:string)=>text.replace(/[&<>]/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[character]!).split(/\n/).join('<br>')
 
 /** Freshdesk's API v2 with an agent's API key, which can do all that agent can: Freshdesk has no narrower one. No administrator is
- * needed. Of the calls here its reference keeps only the list of agents for them.
+ * needed for ordinary work. The optional reviewer check needs the administrator-only staff and availability lists.
  *
  * What it lacks for the contract: a write cannot be made to depend on the ticket's state and carries no mark of ours, so a lost
  * answer is found again by its words and never sent again; and its search does not look into words, so an earlier answer is
@@ -34,7 +35,7 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
   for(let page=1;more&&page<=10;page++){const next=(await read(`tickets/${number}/conversations?page=${page}&per_page=30`)??[]) as any[];all.push(...next);more=next.length===30}
   if(more)throw new DeskError('desk_too_long')
   const name=row.requester?.name??null
-  return {cut:false,messages:[
+  return {cut:false,separateFromCustomer:(person:DeskReviewer)=>String(row.id)===number&&separateFromCustomer(row,all,person),messages:[
    {id:'0',from:'customer' as const,author:name,author_id:row.requester_id?String(row.requester_id):null,public:true,text:String(row.description_text??''),at:time(row.created_at)},
    ...all.map((item):DeskMessage=>({id:String(item.id),from:item.incoming?'customer':'company',author:item.incoming?name:null,author_id:item.user_id?String(item.user_id):null,public:!item.private,text:String(item.body_text??''),at:time(item.created_at),edited:Boolean(item.last_edited_at),
     staffNote:item.incoming===false&&item.private===true&&Number.isSafeInteger(item.user_id)&&item.user_id>0&&item.user_id!==row.requester_id})),
@@ -79,10 +80,11 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
    return {answers:answers.map(same),notes:notes.map(same),coverage:{words_in:'first_messages',words:[...words],since:latest.since,
     customer:customer===null?'unknown':asked?'searched':'refused',customer_since:asked?.since??null,...looked,...(asked?{}:{customer_tickets:null})}}
   },
-  async write(number,{text,public:open,author}){
+  async write(number,{text,public:open,author,notify}){
    const person=author?{user_id:Number(author)}:{}
    try{
-    const {status,data}=await api.ask(`/api/v2/tickets/${number}/${open?'reply':'notes'}`,{method:'POST',body:{body:html(text),...person,...(open?{}:{private:true})}})
+    const note=open?{}:{private:true,...(notify?{notify_emails:[notify]}:{})}
+    const {status,data}=await api.ask(`/api/v2/tickets/${number}/${open?'reply':'notes'}`,{method:'POST',body:{body:html(text),...person,...note}})
     if(status>=500||status<300&&!data?.id)return {state:'lost'}
     return status<300?{state:'done',id:String(data.id)}:{state:'refused',status}
    }catch(error){
@@ -104,6 +106,7 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
    return row?(await messages(number,row)).messages.find(message=>message.from==='company'&&message.public===open&&Number(message.id)>Number(after)&&sameWords(message.text,plainText(text)))?.id??null:null
   },
   self,
+  reviewers:()=>freshdeskReviewers(read),
   people:()=>peopleOf(self,async()=>((await read('agents?per_page=100')??[]) as any[]).map(person)),
   async firstAnswers(from,to){
    const rows=(await read(`tickets?updated_since=${new Date(from).toISOString()}&include=stats&order_by=created_at&order_type=desc&per_page=100`)??[]) as any[]

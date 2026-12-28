@@ -10,6 +10,7 @@ export interface DeskRow {
  project_id:string;vendor:Vendor;account:string;client_id:string|null;scopes:string|null;state:'connected'|'reconnect'
  access_ciphertext:string;refresh_ciphertext:string|null;access_expires_at:number|null;refresh_expires_at:number|null;generation:number;refreshing_until:number|null
  author_id:string|null;author_name:string|null;hook_hash:string;hook_seen_at:number|null;named_json:string
+ reviewer_json:string|null
  next_look_at:number;looked_at:number|null;look_error:string|null;open_total:number|null;before_json:string|null;since_json:string|null;measured_at:number|null
  connected_by:string;connected_at:number;updated_at:number
  /** The generation the desk was connected with, while the Business is still to hear of that connection. */
@@ -87,7 +88,7 @@ export async function openDesk(env:Env,row:DeskRow):Promise<OutsideDesk>{
   try{return await ask(...args)}catch(error){if(error instanceof DeskError&&error.code==='desk_reconnect')return keyRefused(env,current,current.lease);throw error}
  }
  return {conditional:desk.conditional,many:desk.many,dear:desk.dear,spent:desk.spent,left:desk.left,waiting:watched(desk.waiting),changed:watched(desk.changed),now:watched(desk.now),read:watched(desk.read),earlier:watched(desk.earlier),write:watched(desk.write),remove:desk.remove&&watched(desk.remove),find:watched(desk.find),
-  self:watched(desk.self),people:watched(desk.people),firstAnswers:watched(desk.firstAnswers)}
+  self:watched(desk.self),people:watched(desk.people),reviewers:desk.reviewers&&watched(desk.reviewers),firstAnswers:watched(desk.firstAnswers)}
 }
 
 /** Paused agents and a stopped Business end every look and every write, here as everywhere else. */

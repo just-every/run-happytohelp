@@ -1,9 +1,10 @@
 import {hashToken} from '../../platform/auth'
 import type {Env} from '../../platform/env'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
-import {readable} from '../../modules/outside-desk/contract'
+import {readable,type DeskReviewer,type DeskThread} from '../../modules/outside-desk/contract'
+import {sameChoice} from '../../modules/outside-desk/reviewer'
 import {askedIn,askedState,isQuestion,privateAnswer,questionNow,untouched} from '../../modules/outside-desk/own-notes'
-import {activeSql,sameDesk,type DeskRow} from '../../modules/outside-desk/store'
+import {activeSql,sameDesk,type DeskRow,type TicketRow} from '../../modules/outside-desk/store'
 import {lastPublic,threadState} from '../../modules/outside-desk/thread'
 import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {isOwnKeyAgent} from '../../vendor/agent-base/modules/agent-door/own-keys'
@@ -18,6 +19,24 @@ export const watchOutput=object({destination:targetId,message:{type:['string','n
  id:targetId,ticket:targetId,at:{type:'integer'},kind:{enum:['draft','question','answer']},reference:{type:['string','null']}})}})
 export const workKey=(ctx:ToolContext)=>isOwnKeyAgent(ctx.agent.id)&&[LIST,READ,EARLIER,DRAFT,'events:read'].every(scope=>ctx.scopes.includes(scope))
  &&!ctx.scopes.includes(ANSWER_TOOL)&&!ctx.scopes.includes(REPLY_TOOL)
+
+// The same waiting audience as the desktop. A ticket can rule the reviewer out but
+// never supply the address. Check the exact choice again when admitting the write.
+export async function noteNotice(env:Env,row:DeskRow,ticket:TicketRow,thread:DeskThread,person:DeskReviewer){
+ if(row.look_error||threadState(thread)!=='waiting'||!thread.separateFromCustomer?.(person)||
+  thread.messages.some(message=>message.from==='customer'&&message.author_id===person.id))return
+ const email=thread.customer.email
+ if(!email||ticket.customer_hash!==await hashToken(email.trim().toLowerCase()))return
+ const since=Date.now()-7*86400000,{results:out}=await excludedPeople(env,row.project_id,since).all<{email:string}>()
+ if(!out.length)return
+ const eligible=`SELECT 1 FROM outside_tickets t WHERE t.id=? AND t.last_public_id=? AND t.customer_hash=? AND ${heardSql}
+  AND t.customer_hash NOT IN (SELECT value FROM json_each(?)) AND ${withoutApproval}`
+ const values=[ticket.id,lastPublic(thread)!.id,ticket.customer_hash,row.project_id,since,omitted(out)]
+ if(!await env.DB.prepare(eligible).bind(...values).first())return
+ const same=sameChoice(row)
+ return {email:person.email,sql:`EXISTS(SELECT 1 FROM outside_desks WHERE ${same.sql} AND state='connected' AND look_error IS NULL)
+  AND ${activeSql('?')} AND EXISTS(${eligible})`,params:[...same.params,row.project_id,...values]}
+}
 
 interface Note {id:string;ticket_id:string;created_at:number;reference:string|null;answered_by:string|null}
 /** A queue change is only a reason to check. Ask Freshdesk before showing a notice or doing new work.

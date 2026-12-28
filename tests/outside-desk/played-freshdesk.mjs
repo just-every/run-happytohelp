@@ -7,14 +7,14 @@ import {inventedName,iso,json,TOPICS,troubles} from './played-zendesk.mjs'
 // their role may not do. On who may delete a note, or write in another agent's name, the reference is silent: here a plain agent may be refused both.
 const minute=60000,day=1440*minute,numbers={open:2,pending:3,resolved:4,closed:5}
 const plain=html=>html.replace(/<br\s*\/?>/g,'\n').replace(/<[^>]*>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')
-export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=60,open=6,lagMs=0,now=()=>Date.now()}={}){
+export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=60,open=6,lagMs=0,extraAgents=[],now=()=>Date.now()}={}){
  const origin=`https://${account}.freshdesk.com`,[key,adminKey]=['plain','admin'].map(kind=>`played-${kind}-`+randomBytes(12).toString('hex')),people=new Map(),tickets=new Map(),asked=[],unexpected=[],trouble=troubles()
  let personId=43000000100,itemId=43000900000
  const person=(name,agent)=>{const id=++personId;people.set(id,{id,name,email:`synthetic-${id}@example.test`,agent});return id}
- const agents=[person('Wanda Ostrander',true),person('Milo Prentiss',true)],contacts=Array.from({length:customers},(_,index)=>person(inventedName(index),false))
+ const agents=[person('Wanda Ostrander',true),person('Milo Prentiss',true),...extraAgents.map(name=>person(name,true))],contacts=Array.from({length:customers},(_,index)=>person(inventedName(index),false))
  const owners=new Map([[key,agents[0]],[adminKey,agents[1]]]),may={reply:true,delete:true},denied=()=>json({code:'access_denied',message:'You are not authorized to perform this action.'},403)
  /** Tickets of a group that the plain agent is not in. */
- const elsewhere=new Set()
+ const elsewhere=new Set(),deactivated=new Set(),notify=new Map()
  const get=id=>{const entry=tickets.get(Number(id));assert.ok(entry,`ticket ${id} exists`);return entry}
  function writes(entry,by,html,{shown=true,status}={},at=now()){
   const incoming=!people.get(by).agent,item={id:++itemId,ticket_id:entry.record.id,user_id:by,body:html,body_text:plain(html),incoming,private:!shown,source:shown?0:2,created_at:iso(at),updated_at:iso(at),last_edited_at:null,last_edited_user_id:null,attachments:[]}
@@ -59,7 +59,9 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
    if(!entry)return new Response(null,{status:404})
    if(!admin&&elsewhere.has(entry.record.id))return denied()
    if(writing){
-    takes();const {body,user_id=me,private:hidden,...other}=await request.json();assert.deepEqual(other,{},'only a note or an answer is ever written')
+    takes();const {body,user_id=me,private:hidden,...other}=await request.json();const expected=notify.get(entry.record.id)
+    assert.deepEqual(other,expected?{notify_emails:[expected]}:{},'only the expected private notification may accompany a note')
+    if(expected){assert.equal(single[2],'notes');assert.equal(user_id,me);notify.delete(entry.record.id)}
     assert.ok(single[2]==='notes'?hidden===true:hidden===undefined,'a note is private and an answer has no such field')
     if(typeof body!=='string'||!body||!agents.includes(user_id))return json({description:'Validation failed',errors:[{field:body?'user_id':'body',message:'It should be valid',code:'invalid_value'}]},400)
     if(!admin&&(user_id!==me||single[2]==='reply'&&!may.reply))return denied()
@@ -81,11 +83,20 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
    return page(seen().filter(({record})=>Date.parse(record.updated_at)>=since&&(!params.has('requester_id')||String(record.requester_id)===params.get('requester_id'))).sort((a,b)=>way*(a.record[by].localeCompare(b.record[by])||a.record.id-b.record.id)).map(({record,stats,text})=>({...record,...((params.get('include')??'').includes('stats')?{stats}:{}),...((params.get('include')??'').includes('description')?{description:text,description_text:text}:{})})),100)
   }
   if(path==='agents/me'){takes();return json(agent(me))}
-  if(path==='agents'){takes('per_page','page');return !admin?denied(): page(agents.map(agent),100)}
+  if(path==='agents'){
+   takes('per_page','page','only')
+   if(!admin)return denied()
+   if(!params.has('only'))return page(agents.map(agent),100)
+   assert.equal(params.get('only'),'availability')
+   return page(agents.map(id=>{
+    const {name,email}=people.get(id)
+    return {id,contact:{name,email},user_data:{user:{id,email,active:true,deleted:false,helpdesk_agent:true}},deactivated:deactivated.has(id)}
+   }),100)
+  }
   assert.fail(`${path} is played`)
  }
  const desk={
-  account,origin,key,adminKey,may,asked,unexpected,staff:agents.map(id=>({id,name:people.get(id).name})),
+  account,origin,key,adminKey,may,asked,unexpected,notify,deactivated,staff:agents.map(id=>({id,name:people.get(id).name})),
   async answers(request){
    const url=new URL(request.url),single=url.pathname.match(/\/tickets\/(\d+)/);asked.push({method:request.method,path:url.pathname,query:Object.fromEntries(url.searchParams),ticketIds:single?[Number(single[1])]:[]})
    try{assert.equal(url.origin,origin);return await trouble.through(request.method!=='GET',()=>route(request,url))}

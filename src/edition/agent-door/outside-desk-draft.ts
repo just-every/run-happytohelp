@@ -8,7 +8,8 @@ import {lineOf,plainText,sameWords} from '../../modules/outside-desk/words'
 import {draftNote,questionNote} from './outside-desk-note'
 import {settleOpen,writeOnce} from './outside-desk-write'
 import {ToolRefusal,type JsonSchema,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
-import {workKey} from './outside-desk-watch'
+import {noteNotice,workKey} from './outside-desk-watch'
+import {verifiedReviewer} from '../../modules/outside-desk/reviewer'
 import {kindInput,nameKind} from './answer-kind-names'
 import {markKind} from './answer-kinds'
 import {targetId} from './input'
@@ -55,6 +56,8 @@ const draftTool=(env:Env)=>internal(env,DRAFT,'Leave a draft or a question in th
  async(args,ctx,fence)=>{
   const opened=await openTicket(env,ctx,args.id),{actor,row,ticket}=opened,{question,reply}=noteAsked(args,opened),named=reply?await nameKind(ANSWER_TOOL,args,actor.projectId):{}
   const desk=await connectedDesk(env,row);await settleOpen(env,desk,ticket)
+  const local=row.vendor==='freshdesk'&&workKey(ctx)
+  const reviewer=local&&row.reviewer_json?await verifiedReviewer(env,row,desk):undefined
   const now=await threadNow(env,desk,ticket,args),{thread}=now,own=now.own.filter(note=>note.kind==='note'&&note.state==='done')
   const standing=own.filter(note=>askedIn(note)&&questionNow(thread,note,now.own)==='stands'),ids=(args.takes_back??[]) as string[],taken=standing.filter(note=>ids.includes(note.id)),open=standing.filter(note=>!taken.includes(note))
   if(taken.length!==ids.length)throw invalidArgument('takes_back',`ids of questions of yours that ${READ} shows as standing. One that a teammate answered needs no taking back`)
@@ -75,7 +78,6 @@ const draftTool=(env:Env)=>internal(env,DRAFT,'Leave a draft or a question in th
    return {draft:written(same,ticket,row.vendor)}
   }
   // A new question has its own short address even when two people share the key. Never reuse an earlier address on this ticket.
-  const local=row.vendor==='freshdesk'&&workKey(ctx)
   if(local&&reply&&before&&referenceOf(before)&&!carried&&!question?.includes(askedIn(before)!.text))
    throw invalidArgument('question','Keep the existing open question. Leave out question to carry it along, include its text with the new one, or use takes_back if it no longer needs an answer.')
   let reference=local&&reply&&carried&&carried.base_id===args.last_message_id?referenceOf(carried):undefined
@@ -88,7 +90,10 @@ const draftTool=(env:Env)=>internal(env,DRAFT,'Leave a draft or a question in th
   const words=reply?{content:reply.words,body:draftNote(ctx.agent.name,reply.words,questions,reply.grounds,ticket,past),restsOn:{...reply.grounds,...(asks?{asks:{text:asks,state:'stands',at:carried?askedIn(carried)!.at:Date.now()}}:{}),...(carried?{carries:carried.id}:{}),...ended}}
    :{content:question!,body:questionNote(ctx.agent.name,question!,questions),restsOn:{question:'stands',...ended}}
   // The note is written by the account that connected. The name the owner chose is for answers to customers.
-  const done=await writeOnce(env,ctx,authority,desk,now,null,{ticket,kind:'note',base:args.last_message_id,...words,restsOn:JSON.stringify({...words.restsOn,reference}),known:own.map(note=>note.id)},markKind(env,actor.projectId,named,ctx,{write:ctx.operationId}))
+  const notice=reviewer&&await noteNotice(env,row,ticket,thread,reviewer)
+  // Record the attempt with the note before the request leaves. Never save the address.
+  const restsOn=JSON.stringify({...words.restsOn,reference,reviewer_request:notice?'attempted':undefined})
+  const done=await writeOnce(env,ctx,authority,desk,now,null,{ticket,kind:'note',notice,base:args.last_message_id,...words,restsOn,known:own.map(note=>note.id)},markKind(env,actor.projectId,named,ctx,{write:ctx.operationId}))
   if(done.state==='done')await tidy()
   return {draft:written(done,ticket,row.vendor)}
  },async(args,ctx)=>recovered(env,args,ctx,DRAFT,'draft'),{content:wordsInput('One whole reply to the customer, as a teammate can send it now without changing a word, and no longer than their message needs: a question of one line gets one to three sentences. What nobody has confirmed yet it does not claim. No name under it, neither a person’s nor yours: whoever sends it signs it. No question to the team, no second version and no remark about the draft.'),

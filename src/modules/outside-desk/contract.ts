@@ -30,7 +30,9 @@ export interface DeskMessage {
  edited?:boolean
 }
 /** The newest messages, oldest first. `cut`: there are older ones. */
-export interface DeskThread {ticket:DeskTicket;customer:{name:string|null;email:string|null};messages:DeskMessage[];cut:boolean}
+export interface DeskThread {ticket:DeskTicket;customer:{name:string|null;email:string|null};messages:DeskMessage[];cut:boolean
+ /** Ticket participants can disqualify a staff reviewer, never nominate one. */
+ separateFromCustomer?:(person:DeskReviewer)=>boolean}
 /** `question` is the customer's first message and `answer` the company's last. `all_answers` holds every public one of the company in
  * order, each with what the customer wrote since the one before. `older_answers`: the ticket has older messages that were not read.
  * `customer_wrote_since`: the customer had the last word, so that answer may not have settled it. */
@@ -70,6 +72,8 @@ export const searchUntil=45
 export interface DeskWrite {
  text:string
  public:boolean
+ /** Only for a new private note. Resolved from the desk's staff directory on this call. */
+ notify?:string
  /** The person there in whose name a public answer goes. Null: the account that connected. */
  author:string|null
  /** The ticket as it was read. A desk with conditional writes refuses when anything changed since. */
@@ -94,6 +98,7 @@ export async function openPages(size:number,page:(n:number)=>Promise<any>,ticket
  return {tickets:[...listed.values()],total}
 }
 export interface DeskPerson {id:string;name:string}
+export interface DeskReviewer extends DeskPerson {email:string}
 /** `hidden`: tickets that the desk refuses to this account, such as one that went to a group its person is not in. What becomes of them
  * nobody here can know. One that is gone is in neither. */
 export interface DeskNow {tickets:Map<string,DeskTicket>;hidden:Set<string>}
@@ -128,6 +133,8 @@ export interface OutsideDesk {
  /** The people there in whose name an answer can go, the connected account first. `alone`: the desk does not list the others for this
   * account. That is no failure: Freshdesk lists them only for an administrator. */
  people():Promise<{people:DeskPerson[];alone:boolean}>
+ /** Other staff with verified addresses and access to all tickets. Null if the directory is unavailable to this key. */
+ reviewers?:()=>Promise<DeskReviewer[]|null>
  /** Minutes from opening to the first public answer, for up to 100 of the newest tickets opened from `from` up to `to`. */
  firstAnswers(from:number,to:number):Promise<number[]>
 }

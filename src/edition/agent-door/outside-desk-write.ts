@@ -2,7 +2,7 @@ import type {Env} from '../../platform/env'
 import {agentOperation,authorityAssertions,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
 import type {OutsideDesk} from '../../modules/outside-desk/contract'
 import type {TicketRow,WriteRow} from '../../modules/outside-desk/store'
-import {insertWrite,landedElsewhere,perform,resolve,unsettledSql,type NewWrite} from '../../modules/outside-desk/write'
+import {insertWrite,landedElsewhere,perform,resolve,reviewerAttempt,unsettledSql,type NewWrite} from '../../modules/outside-desk/write'
 import {evidence,rulesGuard} from '../../modules/outside-desk/revision'
 import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {asking,moved,type Current} from './outside-desk-shared'
@@ -12,6 +12,8 @@ const busy=()=>new ToolRefusal('write_in_progress',undefined,{reason:'An earlier
 async function settleEarlier(env:Env,desk:OutsideDesk,open:WriteRow){
  if(open.state==='sending'&&open.created_at>Date.now()-60000)throw busy()
  const now=await asking(()=>resolve(env,desk,open))
+ if(now.state==='unconfirmed'&&reviewerAttempt(now))
+  throw new ToolRefusal('write_in_progress',undefined,{reason:'Freshdesk may have received the private note and notification request. Do not repeat it. Have a person check the ticket and handle it in Freshdesk.'})
  if(now.state==='sending'||now.state==='unconfirmed')throw busy()
 }
 /** Stores the words with their receipt in one commit, and only then asks the desk to take them. The store itself refuses them
@@ -23,6 +25,7 @@ export async function writeOnce(env:Env,ctx:ToolContext,authority:NativeAgentAut
  // Counted, not asked with EXISTS: SQLite folds one EXISTS into the next, and with an answer the owner gives in his Business the whole
  // condition became deeper than D1 allows for one statement.
  const guard={sql:`(SELECT count(*) FROM (${allowed.sql}))>0 AND ${rules.sql}`,params:[...allowed.params,...rules.params]}
+ if(write.notice){guard.sql+=' AND '+write.notice.sql;guard.params.push(...write.notice.params)}
  const store=async()=>{
   try{
    return (await env.DB.batch([...authorityAssertions(env,authority),insertWrite(env.DB,write,guard),
@@ -39,9 +42,11 @@ export async function writeOnce(env:Env,ctx:ToolContext,authority:NativeAgentAut
   const other=landedElsewhere(write)
   if(await env.DB.prepare(other.sql).bind(...other.params).first())throw write.kind==='answer'?moved('public'):busy()
   if(!await env.DB.prepare('SELECT 1 WHERE '+rules.sql).bind(...rules.params).first())throw moved('rules')
+  if(write.notice&&!await env.DB.prepare('SELECT 1 WHERE '+write.notice.sql).bind(...write.notice.params).first())
+   throw new ToolRefusal('revision_conflict',undefined,{reason:'The desk, ticket or notification setting changed. Nothing was written. Check the desk before drafting again.'})
   throw new ToolRefusal('agents_paused')
  }
- return perform(env,desk,row,now.thread,author,guard,async thread=>(await evidence(env,ticket,thread,!desk.conditional)).revision===now.revision)
+ return perform(env,desk,row,now.thread,author,guard,async thread=>(await evidence(env,ticket,thread,!desk.conditional)).revision===now.revision,write.notice?.email)
 }
 /** Before the notes on a ticket are compared with a new one, nothing there may be without an answer any more. */
 export async function settleOpen(env:Env,desk:OutsideDesk,ticket:TicketRow){

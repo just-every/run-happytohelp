@@ -21,6 +21,8 @@ Your agent gets in by one of two ways:
   start uses some of your Claude or Codex plan. While the computer sleeps, nothing starts.
 - **In Freshdesk you can also [get a desktop notice](#get-a-desktop-notice-for-freshdesk)** and ask for one fresh draft
   by answering your agent's question in a private note. A person still sends the reply.
+- **Away from the counter?** You can separately [ask Freshdesk to notify a colleague](#ask-freshdesk-to-notify-a-colleague)
+  when a new private note is ready. Freshdesk may email the whole note. This is off by default.
 
 If you want to leave your old help desk instead, [move in](moving-in.md).
 
@@ -122,6 +124,10 @@ within about a minute. Your connection, rules, key and drafts are still there. T
 here, because Freshdesk cannot reach your computer.
 
 **What leaves this computer**
+
+With [colleague notifications](#ask-freshdesk-to-notify-a-colleague), HappyToHelp asks Freshdesk for
+staff records when you choose someone and when your agent prepares a private note. It includes the
+chosen staff address with eligible notes.
 
 | To | What | When |
 | --- | --- | --- |
@@ -296,7 +302,7 @@ node scripts/desk-watch/main.mjs on --notify --every 1
 
 **When you see a notice**, open Freshdesk and sort open tickets by their latest update. A notice says a private
 question or draft is ready. It shows no names, ticket numbers or words from the ticket. Several notes can share
-one notice. Nobody is selected from the ticket or sent mail. Anyone who can see that screen may see the notice.
+one notice. This desktop option sends no mail. Anyone who can see that screen may see the notice.
 
 **To answer a question**, copy its reference and colon into a **new private note** on the same ticket.
 For example, write `Q7AC931: Pick-up is on Wednesdays from 1.30 pm.` Use the reference on your question.
@@ -323,6 +329,60 @@ be signed in. Linux needs `notify-send` and access to your desktop from cron. Th
 **To stop notices and extra starts**, run `on` with your other options and leave out `--notify`. This keeps the
 timer. `off` removes it and forgets its history. An agent already running may finish. **Pause agents** stops new
 work and notices. A deliberate **Stop** keeps the local app down even with `--app`. Check the desk yourself then.
+
+#### Ask Freshdesk to notify a colleague
+
+**Off by default.** If the person checking drafts is away from the counter, Freshdesk can take a request
+to notify them with each new eligible note. They can check their work inbox on their phone and open the
+ticket in Freshdesk. **A person still checks and sends the reply.** This setting is separate from
+`--notify` and works without the timer. It does not start your agent or go back over existing notes.
+
+**Before you turn it on**, make sure your firm allows this person to receive every such note.
+Freshdesk may send the whole draft, question and customer details by email, even when HappyToHelp's
+own mail is off. Check mailbox access, aliases, forwarding, phone previews, ticket watchers and
+automations. Other people could see copies. Leave it off if the note must stay in the desk.
+A private note stays on the staff side of the ticket. Other staff with access can read it there.
+[What leaves and what stays](PRIVACY.md#a-help-desk-you-keep).
+
+1. In Freshdesk, have an administrator check **Admin → Workflows → Email Notifications → Agent
+   Notifications → Note added to ticket** and its template. [This setting affects the whole desk](https://support.freshdesk.com/support/solutions/articles/220676).
+   Check the sending address and recipients. Avoid a second rule for the same notes.
+2. In HappyToHelp, as an owner or admin with import permission, open **Settings → Your help desk →
+   Notify a colleague in Freshdesk → Choose a colleague**. Pick one person. Check the desk, agent
+   number, name and address. Confirm that only they use that mailbox and may receive this mail.
+   Select **Turn on notifications**. Reopen the page to check the saved name and number.
+3. Check the latest notes in Freshdesk even if the phone stays quiet. On [iOS](https://support.freshdesk.com/support/solutions/articles/206766-notifications-and-other-settings)
+   or [Android](https://support.freshdesk.com/support/solutions/articles/210123-notifications-and-other-settings), check
+   **Settings → Notification Settings** for tagged notes and the [notification schedule](https://support.freshdesk.com/support/solutions/articles/50000002955-notification-schedule-for-ios-android).
+   A device can delay or suppress alerts. Freshdesk [documents a notification request](https://developers.freshdesk.com/api/#add_note_to_a_ticket).
+   We cannot confirm that this counts as a tag, sends an email or reaches a phone.
+
+**Who appears.** Freshdesk requires admin privileges for its [staff list](https://developers.freshdesk.com/api/#agent_attributes).
+Keep your current access. Never grant more access or swap to a more powerful key for notifications.
+If the connection cannot check staff, use the desk or the desktop option.
+Only another verified, full-time support agent with [all-ticket access](https://support.freshdesk.com/support/solutions/articles/97079-understanding-ticket-scope-and-agent-role)
+and a single matching address on the first 100 entries of both the staff and [availability](https://developers.freshdesk.com/api/#list_all_agents_availability)
+lists qualifies. Check the actual mailbox belongs to that person alone. A name in a question, an
+assignee or a customer address never chooses a recipient.
+
+**Which notes.** This covers new drafts and questions from any **Look and work** key on this connection,
+including replacement drafts. It covers customers still waiting on messages HappyToHelp learnt
+of in the last seven days. It skips teammates, blocked customers and messages already put forward
+for approval. A missing or changed customer address, a match with the requester or a copied address,
+or a failed last look can leave a note without a request. Opening the list, saving a choice and
+checking a draft each use three extra Freshdesk reads. An outage or rate limit can stop the write.
+
+**If the result is unclear**, check the ticket and the desk's records. Never repeat a draft to
+chase an alert. HappyToHelp looks for the note by its words. If it cannot find a note that may
+have requested a notification, it holds further writes to that ticket. Handle the ticket in
+Freshdesk. Finding a note confirms only that it is there.
+
+**Change colleague** or **Turn off notifications** on the same page. You can turn it off while agents
+are paused. Reconnecting clears the choice. A known loss of access or a mismatch in the colleague's
+identity turns it off at the next check. Other private notes can continue. Choose again to restart.
+Check changes at your firm yourself, especially if a mailbox changes hands. Access can change between
+the check and the write. A request already under way can finish. Removing a note or turning this off
+cannot recall an email.
 
 #### What the message counts mean
 
@@ -521,7 +581,7 @@ Answers go out in the name of the person who connected. Choose **Change the name
 another person from your desk. Private notes always come from the account that connected, and their first line says that
 your agent wrote them.
 
-While no agent may answer a customer in your desk, the page says only whose name is on the private notes, and offers no other name. That is so when you have no Business connected
+While no agent may answer a customer in your desk, the page offers no other name for answers. That is so when you have no Business connected
 and no key with **Look, work and ask**.
 
 Freshdesk lists your team only for an administrator's key. With any other key, **Change the name** offers only
@@ -976,7 +1036,7 @@ open tickets, on a local Worker with an invented Zendesk:
 | `list` | 0 | 25 |
 | `read` | 2, and in Freshdesk 2 to 11 | 25, and one more for a ticket named by number that no look has seen |
 | `earlier` | 8 to 19, and in Freshdesk 4 to 15, at most 45 with very long tickets | 27, and one more when it finds private notes |
-| `draft` | 3 to 7, and in Freshdesk 3 more when an older note is deleted | 33 to 35 |
+| `draft` | 3 to 7, and in Freshdesk 3 more when an older note is deleted and 3 more with the colleague check | 33 to 35 before the optional colleague check |
 | `answer` that waits for your yes | 2 | 39 |
 | `answer` that a lasting yes covers | 3 | 35 |
 | `answer` that names its kind | the same | one more when it goes out, two more when it waits |

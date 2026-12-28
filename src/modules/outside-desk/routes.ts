@@ -14,6 +14,7 @@ import {deskHook} from './hook'
 import {disconnect,KEEP_DAYS} from './keep'
 import {DESK_JOB} from './look'
 import {deskReport} from './report'
+import {changeReviewer,reviewerList,reviewerSetting} from './reviewer'
 import {activeSql,deskRow,openDesk,sameDesk,sealedGrant,vendorDesk,vendorName,type DeskRow} from './store'
 import {exchangeZendeskCode,ZENDESK_CALLBACK,ZENDESK_SCOPES,zendeskConsentUrl,type TokenGrant} from './zendesk-oauth'
 
@@ -51,7 +52,7 @@ async function keepDesk(c:Context<AppEnv>,actor:{projectId:string;actorId:string
  const [kept]=await c.env.DB.batch([c.env.DB.prepare(`INSERT INTO outside_desks(project_id,vendor,account,client_id,scopes,state,access_ciphertext,refresh_ciphertext,access_expires_at,refresh_expires_at,author_id,author_name,hook_hash,next_look_at,connected_by,connected_at,updated_at,untold_generation)
    VALUES(?,?,?,?,?,'connected',?,?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(project_id) DO UPDATE SET client_id=excluded.client_id,scopes=excluded.scopes,state='connected',access_ciphertext=excluded.access_ciphertext,
    refresh_ciphertext=excluded.refresh_ciphertext,access_expires_at=excluded.access_expires_at,refresh_expires_at=excluded.refresh_expires_at,generation=outside_desks.generation+1,refreshing_until=NULL,
-   next_look_at=excluded.next_look_at,look_error=NULL,author_id=${keepsName?'coalesce(outside_desks.author_id,excluded.author_id)':'excluded.author_id'},author_name=${keepsName?'coalesce(outside_desks.author_name,excluded.author_name)':'excluded.author_name'},connected_by=excluded.connected_by,updated_at=excluded.updated_at,untold_generation=outside_desks.generation+1
+   next_look_at=excluded.next_look_at,look_error=NULL,reviewer_json=NULL,author_id=${keepsName?'coalesce(outside_desks.author_id,excluded.author_id)':'excluded.author_id'},author_name=${keepsName?'coalesce(outside_desks.author_name,excluded.author_name)':'excluded.author_name'},connected_by=excluded.connected_by,updated_at=excluded.updated_at,untold_generation=outside_desks.generation+1
    WHERE outside_desks.vendor=excluded.vendor AND outside_desks.account=excluded.account`)
    .bind(actor.projectId,vendor,account,clientId,grant.scope??null,sealed.access,sealed.refresh,lasting?null:sealed.accessUntil,sealed.refreshUntil,own.id,own.name,await hashToken(randomToken()),now,actor.actorId,now,now),
   recorded(c,actor.projectId,actor.actorId,'connected',{vendor,account},undefined,{sql:'EXISTS(SELECT 1 FROM outside_desks WHERE project_id=? AND access_ciphertext=?)',params:[actor.projectId,sealed.access]})])
@@ -68,10 +69,12 @@ outsideDeskRoutes.get(project,async c=>{
  const {results:kinds}=await c.env.DB.prepare(`SELECT w.id,w.number,t.url,k.name kind,w.created_at,m.standing_id IS NOT NULL without_asking FROM answer_kind_marks m JOIN answer_kinds k ON k.id=m.kind_id JOIN outside_writes w ON w.id=m.write_id
   LEFT JOIN outside_tickets t ON t.id=w.ticket_id WHERE w.project_id=? AND w.kind='answer' AND w.state='done' ORDER BY w.created_at DESC,w.id LIMIT 20`).bind(actor.project_id).all()
  const paused=!await c.env.DB.prepare(`SELECT 1 WHERE ${activeSql('?')}`).bind(actor.project_id).first()
+ if(row.vendor==='freshdesk')c.header('Cache-Control','no-store')
  // A key of the owner's own says what it opens. What an agent of a Business may do stands in its grants, which are kept there.
  const mayAnswer=!!await c.env.DB.prepare(`SELECT 1 WHERE EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND owner_id IS NOT NULL) OR EXISTS(SELECT 1 FROM agent_door_installer_grants g JOIN json_each(g.scopes) s
   WHERE s.value=? AND g.revoked_at IS NULL AND g.expires_at>?)`).bind(ANSWER_TOOL,Date.now()).first()
  return c.json({connected:true,paused,client_id:row.client_id,vendor:row.vendor,desk:vendorName[row.vendor],account:row.account,state:row.state,answers_as:row.author_id&&{id:row.author_id,name:row.author_name},may_answer:mayAnswer,
+  ...(row.vendor==='freshdesk'?{reviewer:await reviewerSetting(c.env,row,actor.actor_id)}:{}),
   looked_at:row.looked_at,look_error:row.look_error,hook_seen_at:row.hook_seen_at,rules,answers_of_kinds:kinds,report:await deskReport(c.env,row),keep_days:KEEP_DAYS})
 })
 
@@ -123,6 +126,18 @@ outsideDeskRoutes.post(`${project}/freshdesk/connect`,async c=>{
  await requireSame(c.env,actor.project_id,'freshdesk',account)
  await keepDesk(c,{projectId:actor.project_id,actorId:actor.actor_id},'freshdesk',account,null,{access_token:key},true)
  return c.json({connected:true})
+})
+
+// Checking the directory can turn off a choice that is no longer eligible.
+outsideDeskRoutes.post(`${project}/freshdesk/reviewer`,async c=>{
+ const {actor,row}=await connected(c)
+ c.header('Cache-Control','no-store')
+ return c.json(await reviewerList(c.env,row,actor.actor_id))
+})
+outsideDeskRoutes.put(`${project}/freshdesk/reviewer`,async c=>{
+ const {actor,row}=await connected(c),given=await body(c)
+ await changeReviewer(c.env,row,actor.actor_id,given,recorded(c,actor.project_id,actor.actor_id,'reviewer_changed',{enabled:given?.choice!==null},undefined,{sql:'changes()=1',params:[]}))
+ return c.json({changed:true})
 })
 
 outsideDeskRoutes.get(`${project}/people`,async c=>{const {row}=await connected(c);return c.json(await (await openDesk(c.env,row)).people())})

@@ -5,6 +5,7 @@ import {Feedback,Section} from './forms';
 import {useConfirmation} from './ConfirmDialog';
 import OutsideDeskConnect from './OutsideDeskConnect';
 import OutsideDeskStatus from './OutsideDeskStatus';
+import FreshdeskReviewer from './FreshdeskReviewer';
 import OutsideDeskReport,{WaitingNow} from './OutsideDeskReport';
 import OutsideDeskRules from './OutsideDeskRules';
 import './move-in.css';
@@ -69,6 +70,7 @@ function OutsideDeskWorkspace({projectId}){
    <WaitingNow desk={desk}/>
    <p className="settings-note">Without a Run Edit Run Business, your agent gets in with <a href="/agents/keys">a key that you make yourself</a>. It reads these tickets and leaves private notes. It never writes to a customer.</p>
    {works?<OutsideDeskStatus desk={desk} busy={busy} looking={looking} act={act} onLook={look} onChanged={load}/>:connect}
+   {desk.reviewer&&<FreshdeskReviewer key={[desk.reviewer.version,desk.state,desk.paused].join()} desk={desk} busy={busy} act={act} onChanged={load}/>}
    <OutsideDeskReport desk={desk}/>
    <OutsideDeskRules rules={desk.rules} busy={busy} act={act} ask={ask} base={base} onChanged={load}/>
    <Section title="Disconnect"><p>This ends the access to {desk.desk} and the owner’s yes to answers there. It deletes the key and everything HappyToHelp kept of it.</p><button type="button" className="btn btn-outline-danger" disabled={busy} onClick={disconnect}>Disconnect {desk.desk}</button></Section>

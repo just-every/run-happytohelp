@@ -5,7 +5,7 @@ import {invalidArgument} from './refusals'
 /** When the owner's yes comes too late for the customer, as the agent says it. It lives in the arguments of the held call. The clock alone
  * refuses and withdraws nothing: it changes what the agent and the owner read. */
 export const runsOutInput={runs_out_at:{type:'string' as const,maxLength:40,examples:['2026-03-09T22:00:00+01:00'],
- description:'When the owner\'s yes comes too late for the customer, for example because a term of theirs ends tonight: a date and a time with its UTC offset. Give it with ask_owner whenever there is such an hour, and leave it out when there is none. The owner reads it with your words. HappyToHelp mails nobody about it. It ends nothing: afterwards the approval page tells the owner that the time has passed, and you are asked to write the answer again as things stand then.'}}
+ description:'When the owner\'s yes comes too late for the customer, for example because a term of theirs ends tonight: a date and a time with its UTC offset. Give it with ask_owner whenever there is such an hour, and leave it out when there is none. The owner reads it with your words. HappyToHelp sends no reminder itself. Filing this deadline with a Business can email the owner even with no_mail, immediately within 24 hours. Leave the action held if mail is forbidden. It ends nothing: afterwards the approval page tells the owner that the time has passed, and you are asked to write the answer again as things stand then.'}}
 /** The instant, or null where the call names none. */
 export function runsOutAt(args:Record<string,unknown>):number|null{
  const text=args.runs_out_at

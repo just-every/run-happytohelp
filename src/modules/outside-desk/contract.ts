@@ -132,7 +132,8 @@ export interface OutsideDesk {
  /** How much of the account's allowance for this minute was left at the last answer, from 0 to 1. Its other apps live on it too. */
  left():number
  now(numbers:readonly string[]):Promise<DeskNow>
- read(number:string):Promise<DeskThread|null>
+ /** A timer can rule out a start from status alone. Omit the conversation in that case. */
+ read(number:string,options?:{openOnly:boolean}):Promise<DeskThread|null>
  /** Public answers of the company on other tickets, finished or not, looked up there and then, by the words and where the desk can
   * tell also the last ones of the customer of `current`, and what colleagues noted there. earlier.ts chooses how many. */
  earlier(search:DeskSearch):Promise<DeskFound>

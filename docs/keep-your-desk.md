@@ -324,9 +324,14 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
   `TROUBLE` gives exit code 1. A pause or delay alone gives 0, as does a computer with no timer configured.
 - **[What its counts mean](#what-the-message-counts-mean).** `Waiting then` comes from the last successful read.
   The follow-up covers only the messages that prompted the start. Neither count tells you whether anyone replied.
-- **When it starts your agent.** When a customer’s message waits in your desk with neither an answer nor a note. Messages found in the
-  same look share one start. A message starts your agent once, and again only if that start failed. Who already waited when you connected
+- **When it starts your agent.** Before a start, HappyToHelp checks the current ticket for the same unanswered customer message
+  in the saved queue. It checks again before warning you that the agent left no note. A public reply, a move to Pending or
+  On hold, or a finished ticket can rule out the start or warning. A reply can still arrive after a check. Keep
+  [checking promises and silent Pending tickets](#check-for-follow-up) separately.
+  Messages confirmed together share one start. A message starts your agent once, and again only if that start failed. Who already waited when you connected
   the desk starts nobody until they write again. People you blocked and tickets that HappyToHelp keeps itself start nobody either.
+- **If the check is incomplete,** `status` says so. Check the desk yourself. Other confirmed waits can still start your agent.
+  A busy desk can take several looks. A new question on the same ticket needs its own entry in the saved queue.
 - **If someone writes while your agent works,** the timer checks again when the agent finishes successfully. If it sees a new
   message waiting, it can start your agent again right away. Otherwise it waits 20 to 80 seconds and checks once more, in case
   HappyToHelp only just learned of the message. This repeats after each successful run. A [slow desk](#how-soon-it-sees-a-new-message)
@@ -463,9 +468,10 @@ cannot recall an email.
 
 #### What the message counts mean
 
-By default **`Waiting then`** counts customer messages that had neither a public reply nor a private note at the last
-successful read. Only messages HappyToHelp learnt of in the previous 7 days count, including those that
-already prompted a start. Messages already waiting when you connected the desk are left out.
+By default **`Waiting then`** counts messages in the last complete queue read, excluding those ruled out by that check.
+The queue can lag. Messages that already prompted a start or are waiting for a retry can still count without a fresh
+ticket check. Only messages HappyToHelp learnt of in the previous 7 days count. Messages already waiting when you
+connected the desk are left out.
 
 **A zero under `Waiting then`** means no messages met those rules at that read. Older waits can still
 count under [Saved waits](#what-the-numbers-mean).
@@ -474,9 +480,9 @@ count under [Saved waits](#what-the-numbers-mean).
 about how many tickets your agent worked on.
 
 **The follow-up** says how many of those same messages still counted when HappyToHelp looked again.
-The ones left are included in `Waiting then` for that same read. With **6** in all and **0 of 2** left,
-all six were other messages. A private note on each of the two would give the same zero as a public
-reply to each. You cannot tell whether anyone replied.
+With **6** in all and **0 of 2** left at the same read, all six were other messages. A private draft on each
+of the two would give the same zero as a public reply to each. A zero says nothing about delivery or whether
+anyone kept a promise.
 
 **If a read is unavailable**, the count for that read is unknown. An earlier count, even a zero,
 cannot tell you how many wait now.

@@ -61,13 +61,16 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
    const page=await read('tickets/show_many.json',{ids:numbers.join(',')})
    return {tickets:new Map((page?.tickets??[]).map((row:any)=>[String(row.id),ticket(row)])),hidden:new Set()}
   },
-  async read(number){
+  async read(number,options){
    // The ticket first: a message that arrives between the two reads makes its stamp old, never the other way round.
    const found=await read(`tickets/${number}.json`,{include:'users'})
-   const thread=found&&await comments(number,found.ticket.requester_id)
+   if(!found)return null
+   const current=ticket(found.ticket),skip=options?.openOnly&&current.status!=='open'
+   if(options?.openOnly&&!skip&&api.left()<=.5)throw new DeskError('desk_busy')
+   const thread=skip?{messages:[],cut:true}:await comments(number,found.ticket.requester_id)
    if(!thread)return null
    const customer=(found.users??[]).find((user:any)=>user.id===found.ticket.requester_id)
-   return {ticket:ticket(found.ticket),customer:{name:customer?.name??null,email:customer?.email??null},...thread}
+   return {ticket:current,customer:{name:customer?.name??null,email:customer?.email??null},...thread}
   },
   async earlier({words,current,never,corrected}){
    // The search looks through whole tickets but learns of a change some minutes late, so the ones that changed last are compared here too.

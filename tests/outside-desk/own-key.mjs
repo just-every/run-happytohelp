@@ -86,7 +86,28 @@ export async function ownKeyKeptDeskJourney(){
   assert.deepEqual(played.ticket(number).comments.map(row=>row.public),[true,false]);assert.deepEqual(await heard(),[])
   assert.match(played.ticket(number).comments[1].text,/^Written by the agent “Desk helper”, not by the person whose name is on this note\.\n\nDraft/)
   await watch.run('look');assert.equal(await watch.started(),1);assert.equal((await watch.run('off')).code,0);assert.ok(!/desk-watch/.test(await watch.timer()));assert.equal(await watch.left(),false)
-  await deskReview({watch,played,look,work,call,sync:async()=>{await owner(desks+'/look',undefined,'POST');await settle()},pause:paused=>owner('/agents/api/pause',{paused})})
+  // The saved event can outlive a public reply. It must neither start the agent
+  // nor turn a good start into a failure when the reply comes during work.
+  const sync=async()=>{await owner(desks+'/look',undefined,'POST');await settle()}
+  assert.equal((await watch.run('on')).code,0)
+  providerTime=Date.now()+1000
+  const film=played.customerOpens('My prints','Can I collect my prints?')
+  await sync()
+  const [old]=await heard()
+  providerTime+=2000;played.staffAnswers(film,'We will check in the morning.');played.sets(film,'pending')
+  assert.deepEqual(await heard(),[old])
+  assert.deepEqual((await call(look,'outside_desk.list',{check_waits:[{id:old.id,ticket:old.open.args.id}]})).checks,['inactive'])
+  assert.equal((await watch.run('look')).code,0);assert.equal(await watch.started(),1)
+  providerTime+=2000;played.customerWrites(film,'Can you also post them?')
+  assert.equal((await watch.run('look')).code,0);assert.equal(await watch.started(),1)
+  await sync();assert.notEqual((await heard())[0].id,old.id)
+  watch.agent(()=>{providerTime+=2000;played.staffAnswers(film,'Yes, we can post them.')})
+  assert.equal((await watch.run('look')).code,0);assert.equal(await watch.started(),2)
+  watch.agent(undefined)
+  assert.equal((await watch.run('look')).code,0);assert.equal(await watch.started(),2)
+  assert.equal((await watch.run('off')).code,0)
+  played.solve(film);await sync();providerTime=undefined
+  await deskReview({watch,played,look,work,call,sync,pause:paused=>owner('/agents/api/pause',{paused})})
   deskWatchStatusJourney();await deskWatchReturnJourney()
 
   await notifyColleague({app,played,owner,desks,work,call,settle})

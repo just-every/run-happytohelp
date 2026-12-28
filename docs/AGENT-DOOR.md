@@ -586,6 +586,11 @@ reply, the first article, every conversation the agent starts, the first ticket 
 sends a workflow notice, the first Zendesk pull, and every call or resource read that a rule
 of the company's own policy holds.
 
+Check permission before putting the call on Today. A future `runs_out_at` can
+trigger email even with `no_mail`. If contact is forbidden or you cannot honour
+the mail restriction, leave the call held and keep the hour in the permitted
+handoff. Do not add a separate alert or decision.
+
 1. Pass its `arguments`, unchanged and once, to `native_approval.reference` at the
    Business.
 2. Pass the `need` that returns to `session.report`.
@@ -605,7 +610,9 @@ refusal says:
   new call with what is true now.
 - **`native_approval.reference` refused or did not answer:** follow what the refusal says, then pass
   the same `arguments`, unchanged, to it again.
-- **`session.report` refused or did not answer:** you have the `need` already. Pass just that, unchanged.
+- **`session.report` refused or did not answer:** check the handover and the
+  original approval first. A lost receipt alone is no reason to repeat it.
+  If you confirm it was refused and a report is allowed, pass just the same `need`, unchanged.
 - **There is no `business_request`,** or your Business does not have `native_approval.reference`: if the
   owner has to answer, ask with a `need` of kind `company_review`. Its `page` is the address of
   HappyToHelp in `installations.list`, its `rule` says why the call was held and its `because` where
@@ -618,20 +625,61 @@ else, or under policy catalogue 2.
 
 ### When something can't wait
 
-A request on Today waits for the owner's next look. That is too late when a customer is stopped now,
-money or somebody's safety is at stake, or a deadline is today. `happytohelp.conversations.read` and
-`happytohelp.outside_desk.read` therefore give `ticket.if_it_cannot_wait`, a `need` that is begun:
+A customer asks for three extra days to return something. They need a decision.
+An alert cannot take a Yes. **Choose one way to reach the owner, if allowed.**
+The guidance on a ticket sends nothing.
+
+`happytohelp.conversations.read` and `happytohelp.outside_desk.read` give
+`ticket.if_it_cannot_wait` as guidance. Judge the actual harm of waiting.
+“URGENT” alone tells you little. Check the ticket, held approvals and Business
+handover first. If the question already went to the owner, check its answer
+there. A missing receipt or an empty list is no reason to ask again.
+
+- **No contact allowed, or unsure?** Leave the action held. Record the open
+  question and any deadline in the permitted handoff. Silence gives no consent.
+- **Need an answer?** If the Business supports it and you may ask, complete
+  just `if_it_cannot_wait.decision` as the `need` in one `session.report`.
+  Keep the same `class` and `request_id` for this matter. Choose a distinct ID
+  for a different matter on the same ticket. Use the real proposed
+  action and your own recommendation. This example asks on Today without email.
 
 ```json
-{"kind":"cannot_wait","request_id":"zendesk-465","where":"Zendesk, ticket 465"}
+{
+  "kind": "decision",
+  "class": "return-exception",
+  "request_id": "zendesk-465",
+  "where": "Zendesk, ticket 465",
+  "words": "Allow three extra days for this return? The original term ends at 17:00 UTC on 9 March.",
+  "action": "Allow three extra days on ticket 465",
+  "because": "Only the owner can extend this term.",
+  "default": "Allow three extra days, because the shop was closed.",
+  "no_mail": true
+}
 ```
 
-It is on every ticket and says nothing about this one. **You judge.** A customer who only writes URGENT
-is no reason. Do first what you may do yourself. Then add `about` (`customer`, `money`, `safety` or
-`deadline`), `words` (what happened, in your own words) and `because` (what stops or is lost if it
-waits), and pass it once as `need` to `session.report`, if your Business lists `cannot_wait` there. Keep
-the `request_id`: a second message about the same trouble is the same matter. When it is over, take it
-back as your Business describes. HappyToHelp itself mails and rings nobody about it.
+**To keep this decision on Today without email**, keep `no_mail: true` and omit
+`runs_out_at`. Include the hour in the words and handoff. If the Business cannot
+honour that choice, leave the action held. Never drop the restriction to get it through.
+
+**Only with permission to email**, omit `no_mail`. If the decision has a real
+deadline, give it in `runs_out_at` with its UTC offset. A future time can trigger
+mail **even with `no_mail: true`**, immediately within 24 hours. It says when the
+answer comes too late. It neither grants permission nor proves anything happened.
+A reply already held with [`ask_owner`](#replies-that-need-the-owners-own-yes) has its
+own approval. Keep that single route. A separate decision cannot release it.
+
+**Urgent information alone** can warrant a `cannot_wait` alert when mail is
+allowed and harm cannot wait for the next look. Use the Business form with
+`request_id`, `where`, `words`, `because` and `about` (customer, money, safety or
+deadline). An alert may mail immediately. Never add one to a decision. Doing
+both can send two emails. If an earlier alert already went out, check for an
+existing decision before considering a permitted Today-only question.
+
+**After a teammate replies**, compare the current request with their words.
+Have them check any outstanding promise and the hour they gave. Leave the
+answered ticket alone. Even a Yes to an exception cannot bypass
+`ticket_not_waiting`. Reopen by number if the customer writes again. Check
+the actual outcome separately from the receipt, owner decision and deadline.
 
 ### Money needs the owner's own yes
 
@@ -756,7 +804,8 @@ says yes or no. A private note does not ask him.
 `runs_out_at` beside `ask_owner`: a date and a time with its UTC offset, such as
 `"runs_out_at":"2026-03-09T22:00:00+01:00"`. Without an offset it is refused by name. Leave it out when no
 hour makes the yes too late. HappyToHelp never fills it in from another date. The owner reads the time with
-your words, in the installation's time zone. Nobody is mailed about it by HappyToHelp.
+your words, in the installation's time zone. HappyToHelp itself sends no reminder.
+A Business can [email the owner about that deadline](#when-something-cant-wait), even with `no_mail`.
 [After that hour](#after-the-hour-in-runs_out_at) nothing is refused or withdrawn by itself.
 
 - A marked reply always waits for the owner, also while a yes to replies is in force and
@@ -1786,6 +1835,14 @@ ambiguous turn can leave the history `unknown` and these times null. Never
 infer an answer from queue disappearance or pair an older question with
 an answer across a gap.
 
+For a handoff, list without `needs_reply`. Check `request_resolution` on each row
+and on the full transcript's `ticket`. Its `state` stays `unverified` even when
+a person replied. With read access, `customer_message_id` points to the latest
+customer message in that view. Compare the list's `excerpt` and the message
+with that ID against later replies. Check earlier requests too. A reply about
+Friday may leave Tuesday's pickup arrangements open. A null ID means this
+view cannot point to a request. The field grants no permission to reply.
+
 New or Open unresolved tickets can be waiting. A public answer ends the wait.
 System notices, automatic inbound mail and private notes do not answer it.
 Erased turns, moved-in messages and merged sources cannot establish a wait.
@@ -1934,7 +1991,10 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    and `finished` too. A custom Freshdesk status has an unknown meaning here. A current revision
    alone does not mean the customer waits.
 
-   In both views compare `provider_status` with `public_reply`. `seen` means a public company message
+   In both views, `request_resolution.state` stays `unverified`. Look up
+   `request_resolution.customer_message_id` in the public messages on this ticket.
+   The ID is null when the customer turn or its order is unclear.
+   Compare `provider_status` with `public_reply`. `seen` means a public company message
    followed the last visible customer turn. `none_seen` and `unanswered_since` describe the visible
    gap. `unknown` includes an unclear sender, missing turn or uncertain order. Check `older_messages`
    and `text_cut`. Use only public messages to assess contact. Match desk, account, number, message

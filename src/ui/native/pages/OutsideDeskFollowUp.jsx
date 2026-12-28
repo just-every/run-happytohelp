@@ -11,15 +11,17 @@ const moment=at=>new Date(at).toLocaleString(undefined,{dateStyle:'medium',timeS
 
 function Ticket({ticket,desk}){
  const {messages,number,subject,provider_status,status_code,public_reply,unanswered_since}=ticket;
+ const request=messages.find(m=>m.from==='customer'&&m.id===ticket.request_resolution?.customer_message_id);
  const latest=messages.at(-1);
  return <details className="follow-ticket">
   <summary>
    <b>#{number} · {subject||'Untitled ticket'}</b>
    <span className="follow-facts">
     <span className="follow-status">{labels[provider_status]||provider_status}{provider_status==='custom'&&` (${status_code})`}</span>
-    {evidence[public_reply]}{unanswered_since&&` since ${when(unanswered_since)}`}
+    {evidence[public_reply]}{unanswered_since&&` since ${when(unanswered_since)}`} · Resolution unverified
    </span>
-   {latest&&<span className="follow-preview">{roles[latest.from]} · {latest.text||'No text available'}{latest.text_cut&&'…'}</span>}
+   {!request&&<span className="follow-preview">Check the full ticket in {desk} for the latest request.</span>}
+   {messages.filter(m=>m===request||m===latest).map(m=><span key={m.id} className="follow-preview">{roles[m.from]} · {m.text||'No text available'}{m.text_cut&&'…'}</span>)}
   </summary>
   <p className="settings-note">{ticket.updated_at?`Ticket updated ${moment(ticket.updated_at)}. `:'Update time unknown. '}Status change time unknown.</p>
   {ticket.older_messages&&<p className="settings-note">Earlier messages are missing. Check the full ticket in {desk}.</p>}

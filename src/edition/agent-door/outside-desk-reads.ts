@@ -1,6 +1,7 @@
 import type {Env} from '../../platform/env'
 import {followUp,validReview} from '../../modules/outside-desk/follow-up'
-import {threadView} from '../../modules/outside-desk/public-thread'
+import {readState,threadView} from '../../modules/outside-desk/public-thread'
+import {checkInput,checkOutput,checkWaits} from './outside-desk-check'
 import {followInput,followOutput,threadFields} from './outside-desk-follow-up'
 import {deskReport,lastLook,reach,reportWords} from '../../modules/outside-desk/report'
 import type {DeskAnswer,DeskFound,DeskStatus} from '../../modules/outside-desk/contract'
@@ -9,7 +10,7 @@ import {withShown} from '../../modules/outside-desk/shown'
 import {corrected} from '../../modules/outside-desk/outcome'
 import {theirNotes} from '../../modules/outside-desk/their-notes'
 import {askedIn,askedState,notAQuestion,questionNow} from '../../modules/outside-desk/own-notes'
-import {lastPublic,threadState} from '../../modules/outside-desk/thread'
+import {lastPublic} from '../../modules/outside-desk/thread'
 import {ToolRefusal,type JsonSchema,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {cannotWait,cannotWaitSchema} from './cannot-wait'
 import {deskKindsSchema,kindsShown,kindsStatement} from './answer-kinds'
@@ -46,20 +47,22 @@ const states={connected:'These are saved waits. For a human check of promises an
 const rulesSchema={type:'array',items:object({id:targetId,rule:text,from:{enum:['owner','correction']}}),description:'Follow these in every draft and answer. In rests_on name only those that a sentence of yours repeats or applies, with the words it uses. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here.'}
 const shownRule=({id,content,source}:RuleRow)=>({id,rule:content,from:source})
 const listTool=(env:Env)=>reads(env,LIST,'Find waits and follow-ups in the company’s other desk',
- `Up to 100 saved waits in Zendesk or Freshdesk, longest first, with the owner’s rules and later public replies that differed from drafts. Only for a requested handoff, call with {"follow_up":"recent"} even when nobody is listed. Check the public words for promises and look for silent Pending tickets. Use open and pending for older tickets and hold for Zendesk holds. Follow next_offset. Review only, never write from this view. The saved queue can lag after a restart or with checks off. Check coverage and reopen by number with ${READ} even when the list looks unchanged. Only waiting can start ordinary work within your grant. ${untrusted}`,{},
+ `Up to 100 saved waits in Zendesk or Freshdesk, longest first, with the owner’s rules and later public replies that differed from drafts. Only for a requested handoff, call with {"follow_up":"recent"} even when nobody is listed. Check request_resolution, public promises and silent Pending tickets. Use open and pending for older tickets and hold for Zendesk holds. Follow next_offset. Review only, never write from this view. The saved queue can lag after a restart or with checks off. Check coverage and reopen by number with ${READ} even when the list looks unchanged. Only waiting can start ordinary work within your grant. ${untrusted}`,{},
  {connected:{type:'boolean'},desk:maybe,account:maybe,state:text,looked_at:when,searched_at:when,look_error:maybe,waiting_total:when,open_there:when,looks_at:when,beyond:{...when,description:reportWords.waiting},coverage:maybe,answers_as:maybe,
   waiting:{type:'array',items:object({id:targetId,number:text,url:text,subject:text,customer_name:maybe,waiting_since:when,last_words:text,has_draft:{type:'boolean',description:'A private draft was posted for the last known customer message. Check the live ticket before using it.'},question_stands:{type:'boolean',description:'A question of yours to the team is there and nobody has answered it. Do not ask it again.'}})},
   rules:rulesSchema,
   corrections:{type:'array',items:object({id:targetId,number:text,you_wrote:text,person_sent:text,how:{enum:['changed','own_words']}}),description:`Different public replies clearly after a draft, newest first. changed shares at least half the words. own_words shares less. Neither proves who wrote it, use of the draft or a correction. Check the context and use ${LEARN} only for a confirmed general rule.`},
   owner_answers:{type:'array',items:{type:'object'},description:`What became of answers of yours that waited for the owner, newest first. owner_note on a no is his reason: look through these before you write to anybody, keep to it where it fits, and never quote it to a customer. Take back one that no longer fits with ${WITHDRAW}.`},
   kinds:deskKindsSchema},
- async({watch,follow_up,offset},ctx)=>{
+ async({watch,check_waits,follow_up,offset},ctx)=>{
+  if(check_waits&&(watch||follow_up))throw invalidArgument('check_waits','a separate check without watch or follow_up',[])
   if(watch&&follow_up||offset!==undefined&&!follow_up)throw invalidArgument('follow_up','a separate check without watch. Use offset only with follow_up','recent')
   const actor=await deskActor(env,ctx),row=await deskRow(env,actor.projectId)
   if(!row)return {connected:false,desk:null,account:null,searched_at:null,waiting_total:null,state:`No other desk is connected. The owner connects Zendesk or Freshdesk on the page Your help desk. ${opensThere}`,looked_at:null,look_error:null,open_there:null,looks_at:null,beyond:null,coverage:null,answers_as:null,waiting:[],rules:[],corrections:[],owner_answers:[],kinds:[]}
   const header={connected:true,desk:vendorName[row.vendor],account:row.account,state:states[row.state],looked_at:lastLook(row),look_error:row.look_error}
-  if(watch)return {...header,state:row.state==='connected'?'Watch references only.':header.state,account:null,searched_at:null,waiting_total:null,
-   open_there:null,looks_at:null,beyond:null,coverage:null,answers_as:null,waiting:[],rules:[],corrections:[],owner_answers:[],kinds:[],watch:await watchDesk(env,ctx,row,watch)}
+  if(watch||check_waits)return {...header,state:row.state==='connected'?'Watch references only.':header.state,account:null,searched_at:null,waiting_total:null,
+   open_there:null,looks_at:null,beyond:null,coverage:null,answers_as:null,waiting:[],rules:[],corrections:[],owner_answers:[],kinds:[],
+   ...watch?{watch:await watchDesk(env,ctx,row,watch)}:{checks:await checkWaits(env,ctx,row,check_waits)}}
   // Keep this result separate. A handoff needs neither saved private material
   // nor ids that can be used to start work, even on a busy desk.
   if(follow_up){
@@ -78,7 +81,7 @@ const listTool=(env:Env)=>reads(env,LIST,'Find waits and follow-ups in the compa
   return {...header,waiting_total:waiting[0]?.waiting_total??0,open_there:row.open_total,...reach(row),answers_as:row.author_name,
    waiting:waiting.map((ticket:TicketRow&{has_draft:number;question_stands:number})=>({...listed(ticket),has_draft:Boolean(ticket.has_draft),question_stands:Boolean(ticket.question_stands)})),rules:rules.map(shownRule),
    corrections:corrections.map((item:any)=>({id:item.ticket_id,number:item.number,you_wrote:item.content,person_sent:item.sent_text,how:item.outcome==='sent_changed'?'changed':'own_words'})),owner_answers:await ownerAnswers(env,ctx,row,rules),kinds:kindsShown(kinds)}
- },{watch:watchInput,...followInput},{watch:watchOutput},{connected:{type:'boolean'},follow_up:followOutput})
+ },{watch:watchInput,check_waits:checkInput,...followInput},{watch:watchOutput,checks:checkOutput},{connected:{type:'boolean'},follow_up:followOutput})
 
 const numberInput={type:'string',minLength:1,maxLength:21,pattern:'^#?0*[1-9][0-9]*$',description:'The number people see in the other desk, such as 2199. Instead of id, for a ticket that is open or pending there.'}
 const plainNumber=(number:string)=>number.replace(/^#?0*/,'')
@@ -86,7 +89,7 @@ async function openThere(env:Env,ctx:ToolContext,id:string){
  const {row,ticket}=await openTicket(env,ctx,id)
  return {row,ticket,now:await threadThere(env,await connectedDesk(env,row),ticket)}
 }
-const readTool=(env:Env)=>reads(env,READ,'Read one ticket in the other desk',`Read now by number or id, with the current rules. For discovery without numbers use ${LIST} with follow_up. Keep the desk, account and number. Reopen by number after a gap. Compare public messages and times with sender records. Stop on answered, paused, unknown or finished. A public acknowledgment can leave a promise due and Pending does not prove contact. Have a person check the deadline and fulfilment. Read again before using a draft. ${untrusted} A message with public false is a private note. When a teammate leaves a decision to the owner, do not decide by a general rule. Only if waiting and allowed, use ${DRAFT} for a question and one safe reply.`,{},
+const readTool=(env:Env)=>reads(env,READ,'Read one ticket in the other desk',`Read now by number or id, with the current rules. For discovery without numbers use ${LIST} with follow_up. Keep the desk, account and number. Reopen by number after a gap. Compare public messages and times with sender records. Stop on answered, paused, unknown or finished. Check request_resolution even after a human reply. A public acknowledgment can leave a promise due and Pending does not prove contact. Have a person check the deadline and fulfilment. Read again before using a draft. ${untrusted} A message with public false is a private note. When a teammate leaves a decision to the owner, do not decide by a general rule. Only if waiting and allowed, use ${DRAFT} for a question and one safe reply.`,{},
  {ticket:object({id:targetId,desk:text,account:text,number:text,url:text,subject:text,checked_at:{type:'integer'},state:{enum:['waiting','answered','paused','finished','unknown'],description:'Answered records public order only. A reply may concern an earlier question. Paused is Pending or Hold even without a reply. Stop unless waiting and authorized.'},
   customer_name:maybe,customer_email:{...maybe,description:'Null without the happytohelp.people.read scope.'},last_message_id:{...maybe,description:'The last public message. A current id and revision alone do not mean a customer is waiting.'},revision:{...text,description:'Pass it on too. It covers other messages and rules, not desk status. It is not a ticket identifier.'},if_it_cannot_wait:cannotWaitSchema as any,
   ...threadFields}),questions:{type:'array',items:object({id:targetId,question:text,asked_at:{type:'integer'},state:{enum:['stands','answered']}}),description:'What you asked the team on this ticket. For a question with a Q reference, a private answer starts with that reference and a colon. Check the latest messages for corrections. A subsequent public answer can settle open questions. Preserve every other standing question.'},
@@ -95,9 +98,7 @@ const readTool=(env:Env)=>reads(env,READ,'Read one ticket in the other desk',`Re
   if((id===undefined)===(number===undefined))throw invalidArgument('id','either id or number, one of the two',{number:'2199'})
   const {row,ticket,now:{thread,revision,rules,own}}=number===undefined?await openThere(env,ctx,id):await openNumber(env,ctx,plainNumber(number))
   const people=seesPeople(ctx),view=threadView(row.vendor,thread,people)
-  const state=view.provider_status==='unknown'||view.provider_status==='custom'?'unknown'
-   :thread.ticket.status==='paused'?'paused':thread.ticket.status==='finished'?'finished'
-   :view.public_reply==='unknown'?'unknown':threadState(thread)
+  const state=readState(row.vendor,thread)
   return {ticket:{id:ticket.id,desk:vendorName[row.vendor],account:row.account,number:ticket.number,url:ticket.url,subject:thread.ticket.subject,checked_at:Date.now(),state,
    customer_name:thread.customer.name,customer_email:people?thread.customer.email:null,last_message_id:lastPublic(thread)?.id??null,revision,if_it_cannot_wait:cannotWait(vendorName[row.vendor],ticket.number,'ticket '+ticket.number),
    ...view},questions:own.flatMap(note=>{const asked=note.state==='done'&&note.content!==null&&askedIn(note);return asked?[{id:note.id,question:asked.text,asked_at:asked.at,state:questionNow(thread,note,own)}]:[]}).filter(({state})=>state==='stands'||state==='answered').slice(-10),rules:rules.map(shownRule)}

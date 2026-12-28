@@ -25,6 +25,11 @@ export const listInput={
  cursor:{type:'string',minLength:1,maxLength:128,description:'Pass next_cursor with the same manager, sponsor, client, scopes, filters and limit. Each call needs current access. Fresh equivalent grants work. On queue_restart_required discard prior pages and restart without cursor.'},
  stopped_replies_cursor:{type:'string',minLength:1,maxLength:512,description:'From a row\'s stopped_replies_cursor, with mail_stopped and nothing else. Returns only that ticket\'s row, with its next older stopped_replies, the current stopped_reply_count and the next stopped_replies_cursor, null at the last. Replies newer than the first page are not repeated: list again to see them. Needs current access to the ticket. not_found once the ticket is hidden or no longer qualifies. On queue_restart_required list again.'},
 }
+export const requestResolutionSchema={
+ type:'object',description:'A public reply may be a receipt or concern an earlier request. Compare each customer message with later replies and verify any promised action separately. This read cannot establish resolution or authorize a reply.',
+ properties:{state:{enum:['unverified']},customer_message_id:{...nullableId,description:'Latest public customer message to check on this ticket. Null if unavailable or unclear. Match its id in messages. On the native list, see excerpt with conversations.read access.'}},
+ required:['state','customer_message_id'],additionalProperties:false,
+}
 export const listOutput={
  conversations:{type:'array',maxItems:100,items:{type:'object',properties:{
   id:targetId,url:ticketUrlSchema,subject:{type:'string'},revision:{type:'integer'},ticket_version:{type:'integer'},note_count:{type:'integer',description:'Private notes on the ticket, imported ones included. Read them with happytohelp.notes.read, or ask a teammate to, before promising or paying anything.'},
@@ -40,7 +45,8 @@ export const listOutput={
   other_desk:{type:'object',description:'Only on a ticket brought in from another product. The customer may still be served there, and an answer from here does not show there: read note before you draft. source and source_ticket_id name the ticket there; a mailbox has no ticket number. status is its status there at the last import. written_at is when the latest public message was written there, Unix milliseconds, null when it was written here. status_note says so when somebody here has given the ticket another status.',properties:{source:{type:'string'},source_ticket_id:{type:'string'},status:{type:'string'},written_at:{type:['integer','null']},status_note:{type:'string'},note:{type:'string'}},required:['source','status','written_at','note'],additionalProperties:false},
   scheduled_reply:scheduledRowSchema,
   needs_reply_message_revision:{type:['integer','null'],description:'Inbound revision, independent of the ticket frontier.'},
-  reply_state:{type:'string',enum:['unanswered','answered','unknown'],description:'Public staff response after latest inbound in complete native history. Independent of ticket status and delivery. Gaps leave this unknown.'},
+  reply_state:{type:'string',enum:['unanswered','answered','unknown'],description:'Public staff response after latest inbound in complete native history. Answered describes order only. Check request_resolution separately from ticket status and delivery. Gaps leave this unknown.'},
+  request_resolution:requestResolutionSchema,
   latest_inbound_at:{type:['integer','null'],description:'Latest customer turn in complete history, Unix milliseconds.'},
   latest_reply_at:{type:['integer','null'],description:'Latest public staff or agent reply in complete history, Unix milliseconds. Null if there is none or the history is unknown. Not proof of delivery.'},
   continuous_wait_since:{type:['integer','null'],description:'First continuously unanswered inbound after the last staff response, Unix milliseconds. Null if answered or unknown.'},

@@ -4,7 +4,7 @@ import {START_TOOL} from '../../platform/agent-message-tools'
 import {startedPeople} from './start-read'
 import {unknownConversation} from './conversation-id'
 import {ticketHistory} from './ticket-history'
-import {requesterSql,seesPeople} from './requester'
+import {humanTurn,requesterSql,seesPeople} from './requester'
 import {livePortalContact} from '../../modules/portal/identity'
 import {realContactSql} from '../../modules/customers/no-requester'
 import {sponsoredOperationSql} from '../../modules/conversations/author-read'
@@ -77,6 +77,7 @@ export async function conversationRead(env:Env,who:Who,id:string,{history=true}=
  if(seesPeople(who))ticket.requester=JSON.parse((await env.DB.prepare(`SELECT ${requesterSql('?')} requester`).bind(ticket.id).first<{requester:string|null}>())?.requester??'null')
  ticket.do_not_write=doNotWriteView(await readDoNotWrite(env,actor.projectId,ticket.contact_id))
  const messages=await env.DB.prepare(`SELECT m.id,m.content,
+  CASE WHEN m.actor_role='contact' AND ${humanTurn} THEN 1 END customer,
   CASE WHEN m.erased_at IS NULL AND instr(m.actor_id,'@')=0 AND (m.actor_role<>'contact' OR EXISTS(
    SELECT 1 FROM contacts ct WHERE ct.project_id=m.project_id AND ct.id=m.actor_id AND ${realContactSql('ct')} AND ${livePortalContact()}))
    THEN m.actor_id END actor_id,m.actor_role,m.revision,m.created_at,m.erased_at,${operatorTurnSql},
@@ -84,15 +85,19 @@ export async function conversationRead(env:Env,who:Who,id:string,{history=true}=
   CASE WHEN m.actor_role='contact' AND m.erased_at IS NULL THEN (SELECT CASE WHEN json_valid(i.evidence_json) AND json_extract(i.evidence_json,'$.joined')=1 THEN substr(json_extract(i.evidence_json,'$.subject'),1,500) END
    FROM inbound_emails i WHERE i.project_id=m.project_id AND i.message_id=m.id LIMIT 1) END own_subject,
   op.agent_name,op.sponsor_name,op.approvers_json FROM messages m
+  JOIN conversations c ON c.project_id=m.project_id AND c.id=m.conversation_id
   LEFT JOIN message_authorship a ON a.message_id=m.id AND a.project_id=m.project_id AND a.source_kind='business-agent'
   LEFT JOIN h2h_agent_operations op ON ${sponsoredOperationSql} AND m.erased_at IS NULL
   WHERE m.project_id=? AND m.conversation_id=? ORDER BY m.revision DESC LIMIT 1000`).bind(actor.projectId,id).all<{
-   actor_role:string;turn_json:string|null;author_json:string|null;recorded_mail:string|null;own_subject:string|null;erased_at:number|null;agent_name:string|null;sponsor_name:string|null;approvers_json:string|null
+   id:string;customer:number|null;actor_role:string;turn_json:string|null;author_json:string|null;recorded_mail:string|null;own_subject:string|null;erased_at:number|null;agent_name:string|null;sponsor_name:string|null;approvers_json:string|null
   }>()
+ // Select before reversing or testing erasure, so a removed turn never points back to an older request.
+ const latest=messages.results.find(m=>m.customer)
+ ticket.request_resolution={state:'unverified',customer_message_id:latest?.erased_at===null?latest.id:null}
  const media=await env.DB.prepare(`${transcriptFilesSql} AND f.project_id=? AND f.conversation_id=?`).bind(actor.projectId,id).all()
  const operations=await env.DB.prepare('SELECT tool,agent_name,sponsor_name,approvers_json,at FROM h2h_agent_operations WHERE project_id=? AND target_id=? AND target_type<>? ORDER BY at LIMIT 200').bind(actor.projectId,id,SCHEDULED_REPLY).all()
  const jobs=await env.DB.prepare('SELECT id,mode,status FROM local_jobs WHERE project_id=? AND conversation_id=? ORDER BY created_at DESC LIMIT 100').bind(actor.projectId,id).all()
- return redacted({ticket,jobs:jobs.results,messages:messages.results.reverse().map(({recorded_mail,own_subject,agent_name,sponsor_name,approvers_json,...message})=>({
+ return redacted({ticket,jobs:jobs.results,messages:messages.results.reverse().map(({customer,recorded_mail,own_subject,agent_name,sponsor_name,approvers_json,...message})=>({
   ...withTurn(message),...ownSubject(own_subject,ticket.subject),
   // Missing staff evidence can be a removed membership or a source placeholder.
   ...(!message.author_json&&message.actor_role!=='contact'?{actor_id:null}:{}),

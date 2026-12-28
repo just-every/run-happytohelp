@@ -48,9 +48,9 @@ async function on(options){
  if(options.folder&&!existsSync(chosen.folder))throw new Trouble(`There is no folder ${chosen.folder}.`);
  // Asked before anything is set, so that what is missing is said now and not found out one evening.
  const desk=connection(chosen);
+ await checkDesk(desk);
  if(options.notify)chosen.notify=await optIn(desk,settings()?.notify);
- else await checkDesk(desk);
- const now=(await waiting(desk)).length;
+ const read={},now=(await waiting(desk,undefined,read)).length;
  if(options.app)chosen.app=await ownCopy(desk.address);
  open();mkdirSync(paths.folder,{recursive:true});
  // A copy, so that the timer still finds it when this folder is moved or replaced by a newer version.
@@ -61,7 +61,7 @@ async function on(options){
  place.set([node,join(paths.program,'main.mjs'),'look','--timed'],minutes);
  say(`On. This computer now asks HappyToHelp every ${minutes===1?'minute':`${minutes} minutes`} whether a customer waits, day and night while it is awake.
 ${agents[agent].name} starts only when somebody does, once for each message, and each start uses some of your plan.
-${chosen.notify?'Freshdesk notices go to this signed-in desktop only. Check your open tickets. The desktop can hide notices. A new private note starting with the question reference and colon can use another start for one fresh draft. A person sends the answer.\n':''}${chosen.app?`It also brings back HappyToHelp in ${chosen.app} when that ended and you did not stop it: after you sign in again, or with the next look.\n`:/^https:/.test(desk.address)?'':'HappyToHelp runs on this computer. After a restart it stays off until you start it. To have it brought back, run on again with --app.\n'}${now?`Waiting now: ${now}. ${agents[agent].name} starts for them with the first look.`:'Nobody waits now.'}
+${chosen.notify?'Freshdesk notices go to this signed-in desktop only. Check your open tickets. The desktop can hide notices. A new private note starting with the question reference and colon can use another start for one fresh draft. A person sends the answer.\n':''}${chosen.app?`It also brings back HappyToHelp in ${chosen.app} when that ended and you did not stop it: after you sign in again, or with the next look.\n`:/^https:/.test(desk.address)?'':'HappyToHelp runs on this computer. After a restart it stays off until you start it. To have it brought back, run on again with --app.\n'}Saved messages waiting: ${now}${read.partial?' or more':''}. The timer checks for changes before starting your agent.
 It uses the key that ${agents[agent].name} already has. When that key ends, give your agent a new one${chosen.notify?' and run on --notify again with your options':': this program then uses that'}.
 To end it: node ${join(paths.program,'main.mjs')} off`);
 }
@@ -99,6 +99,7 @@ function status(){
  say(`Last successful desk connection check: ${time(checked_at)}`);
  if(paused)say(`Agents paused in HappyToHelp as of ${time(looked_at)}.`);
  if(stopped)say(`As of ${time(looked_at)}: ${stopped}`);
+ if(seen.partial)say('Some messages could not be checked. Check the desk for other waits.');
  if(trouble)say(`TROUBLE since ${time(trouble.since)}: ${trouble.what}`);
  if(retry)say(`The last start failed. ${paused?'Retry on hold while paused. ':''}Retry delay ${retry.at<=now?'ended at':'until'} ${time(retry.at)}.`);
  if(running)say(`Start at ${time(running.at)} for ${running.ids.length} ${running.ids.length===1?'message':'messages'}: at work, or cut off. The next look tells which.`);

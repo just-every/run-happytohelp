@@ -36,8 +36,9 @@ export async function playedComputer(){
   if(request.url==='/work'){heard.works++;response.end(String(await on.work?.()??0));return}
   if(request.url.startsWith('/rest/')){heard.rests.push(Number(request.url.slice(6)));await on.rest?.();response.end();return}
   if(!await runs()){request.socket.destroy();return}
-  const {params:{name}}=JSON.parse(Buffer.concat(parts)),lists=name==='happytohelp.outside.list';if(lists)heard.reads++
-  const result=lists?{events:[...queue].map(id=>({id,at:new Date().toISOString(),waits:true,open:{tool:'happytohelp.outside_desk.read'}})),more:false}:{connected:true,state:'',look_error:null}
+  const {params:{name,arguments:args}}=JSON.parse(Buffer.concat(parts)),lists=name==='happytohelp.outside.list';if(lists)heard.reads++
+  const result=lists?{events:[...queue].map(id=>({id,at:new Date().toISOString(),waits:true,open:{tool:'happytohelp.outside_desk.read',args:{id}}})),more:false}
+   :{connected:true,state:'',look_error:null,checks:args.check_waits.map(({id,ticket})=>ticket===id&&queue.has(id)?'waiting':'inactive')}
   response.setHeader('Content-Type','application/json');response.end(JSON.stringify(paused?{error:{data:{code:'agents_paused'}}}:{result:{structuredContent:result}}))
  })
  await new Promise(done=>server.listen(0,'127.0.0.1',done));const at=`http://127.0.0.1:${server.address().port}`

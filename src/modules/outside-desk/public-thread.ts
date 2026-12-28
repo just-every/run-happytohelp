@@ -1,6 +1,7 @@
 import {redactRepositoryContent} from '../integrations/repository'
 import type {DeskMessage,DeskThread,Vendor} from './contract'
 import {time} from './desk-fetch'
+import {threadState} from './thread'
 
 const freshdesk:Record<string,string>={'2':'open','3':'pending','4':'resolved','5':'closed'}
 const zendesk=['new','open','pending','hold','solved','closed']
@@ -14,11 +15,22 @@ function providerStatus(vendor:Vendor,code:string|null){
  * nor a desk status establishes contact. A timestamp tie cannot order opposite sides. */
 function replyToCustomer(visible:DeskMessage[],older:boolean){
  const said=visible.filter(m=>m.public),asked=said.findLastIndex(m=>m.from==='customer')
- const unknown={public_reply:'unknown',unanswered_since:null}
+ const unknown={public_reply:'unknown',unanswered_since:null,request_resolution:{state:'unverified',customer_message_id:null}}
  if(asked<0||said.some((m,i)=>m.uncertain||!m.at||i>0&&(m.at<said[i-1]!.at||m.at===said[i-1]!.at&&m.from!==said[i-1]!.from)))return unknown
  const lastReply=said.findLastIndex(m=>m.from==='company')
- if(lastReply>asked)return {public_reply:'seen',unanswered_since:null}
- return {public_reply:'none_seen',unanswered_since:older&&lastReply<0?null:said[lastReply+1]!.at}
+ // Point back to the customer's words even after a company reply. Order cannot prove what it addressed.
+ const request_resolution={state:'unverified',customer_message_id:said[asked]!.id}
+ if(lastReply>asked)return {public_reply:'seen',unanswered_since:null,request_resolution}
+ return {public_reply:'none_seen',unanswered_since:older&&lastReply<0?null:said[lastReply+1]!.at,request_resolution}
+}
+
+/** The timer and a numbered read use the same evidence. A paused ticket can
+ * rule out work even when nothing is known about contact or fulfilment. */
+export function readState(vendor:Vendor,thread:DeskThread){
+ const status=providerStatus(vendor,thread.ticket.status_code)
+ if(status==='unknown'||status==='custom')return 'unknown'
+ if(thread.ticket.status!=='open')return thread.ticket.status
+ return replyToCustomer(thread.messages.slice(-50),thread.cut).public_reply==='unknown'?'unknown':threadState(thread)
 }
 
 /** A short public view for handoff, or a numbered read including private notes.

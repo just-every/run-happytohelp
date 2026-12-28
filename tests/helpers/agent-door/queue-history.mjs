@@ -37,6 +37,12 @@ export async function queueHistory(f,{page,ok,refused,call,list,read,requester,a
  await append('pending','answer',4,'operator',owner.userId,'Dependent answer')
  const answered=(await page(args)).conversations[1]
  assert.deepEqual([answered.reply_state,answered.latest_reply_at],['answered',at+4])
+ // A later staff reply does not establish which participant's question it addressed.
+ assert.deepEqual(answered.request_resolution,{state:'unverified',customer_message_id:'pending-2'})
+ assert.equal(answered.excerpt,'Second participant question')
+ assert.deepEqual((await ok(read,{id:'pending'})).ticket.request_resolution,answered.request_resolution)
+ const limited=await ok(list,args,await f.bearer([list],{consent:randomUUID()}))
+ for(const row of limited.conversations)assert.equal(row.request_resolution.customer_message_id,null)
  const first=await page({q,limit:1}),more={q,limit:1,cursor:first.next_cursor}
  const probes=[[list,more],[read,exact]]
  const denied=async()=>{
@@ -60,6 +66,7 @@ export async function queueHistory(f,{page,ok,refused,call,list,read,requester,a
  assert.doesNotMatch(JSON.stringify(after.data),/Dependent answer|Second participant question|Earlier question/)
  assert.deepEqual(after.data.result.structuredContent.conversations.map(r=>[r.reply_state,r.continuous_wait_since,r.needs_reply_message_id]),
   [['unknown',null,null],['unknown',null,null]])
+ for(const row of after.data.result.structuredContent.conversations)assert.equal(row.request_resolution.customer_message_id,null)
  await append('follow',randomUUID(),5,'system','system','Gap after erasure')
  assert.equal((await page(args)).conversations[0].reply_state,'unknown')
  await f.detach()

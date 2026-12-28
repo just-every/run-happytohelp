@@ -34,11 +34,12 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
  }
  /** Freshdesk's own number for who asked. Never a name or an address, and two tickets without one have nobody in common. */
  const requester=(row:any):number|null=>Number.isSafeInteger(row?.requester_id)&&row.requester_id>0?row.requester_id:null
- async function messages(number:string,row:any){
+ async function messages(number:string,row:any,openOnly=false){
   // Oldest first in pages of thirty. The newest page is the one that counts, so a thread that has more than ten is left to people.
   const all:any[]=[]
   let more=true
   for(let page=1;more&&page<=10;page++){
+   if(openOnly&&api.left()<=.5)throw new DeskError('desk_busy')
    const next=await read(`tickets/${number}/conversations?page=${page}&per_page=30`)
    if(!Array.isArray(next)||next.some(item=>typeof item?.private!=='boolean'||item.id==null))throw new DeskError('desk_refused')
    all.push(...next);more=next.length===30
@@ -75,9 +76,12 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
    }))
    return {tickets,hidden}
   },
-  async read(number){
+  async read(number,options){
    const row=await single(number)
-   return row&&{ticket:ticket(row),customer:{name:row.requester?.name??null,email:row.requester?.email??null},...await messages(number,row)}
+   if(!row)return null
+   const current=ticket(row),skip=options?.openOnly&&(current.status!=='open'||current.status_code!=='2')
+   return {ticket:current,customer:{name:row.requester?.name??null,email:row.requester?.email??null},
+    ...skip?{messages:[],cut:true}:await messages(number,row,options?.openOnly)}
   },
   async earlier({words,current,never,corrected}){
    // Three lists and four threads of at most ten pages each stay below the fifty of one run. More are opened while ten pages each still fit.

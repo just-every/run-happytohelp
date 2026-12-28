@@ -2249,7 +2249,30 @@
                     "answered",
                     "unknown"
                   ],
-                  "description": "Public staff response after latest inbound in complete native history. Independent of ticket status and delivery. Gaps leave this unknown."
+                  "description": "Public staff response after latest inbound in complete native history. Answered describes order only. Check request_resolution separately from ticket status and delivery. Gaps leave this unknown."
+                },
+                "request_resolution": {
+                  "type": "object",
+                  "description": "A public reply may be a receipt or concern an earlier request. Compare each customer message with later replies and verify any promised action separately. This read cannot establish resolution or authorize a reply.",
+                  "properties": {
+                    "state": {
+                      "enum": [
+                        "unverified"
+                      ]
+                    },
+                    "customer_message_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Latest public customer message to check on this ticket. Null if unavailable or unclear. Match its id in messages. On the native list, see excerpt with conversations.read access."
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "customer_message_id"
+                  ],
+                  "additionalProperties": false
                 },
                 "latest_inbound_at": {
                   "type": [
@@ -2847,6 +2870,29 @@
                   }
                 }
               },
+              "request_resolution": {
+                "type": "object",
+                "description": "A public reply may be a receipt or concern an earlier request. Compare each customer message with later replies and verify any promised action separately. This read cannot establish resolution or authorize a reply.",
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unverified"
+                    ]
+                  },
+                  "customer_message_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Latest public customer message to check on this ticket. Null if unavailable or unclear. Match its id in messages. On the native list, see excerpt with conversations.read access."
+                  }
+                },
+                "required": [
+                  "state",
+                  "customer_message_id"
+                ],
+                "additionalProperties": false
+              },
               "do_not_write": {
                 "type": [
                   "object",
@@ -3064,22 +3110,56 @@
               },
               "if_it_cannot_wait": {
                 "type": "object",
-                "description": "Not a sign that this ticket is urgent. Use it only when you judge that waiting for the owner’s next look does harm: a customer is stopped now, money or safety is at stake, or a deadline is today. A customer who only writes URGENT is no reason. First do what you may do yourself. Then add about (customer, money, safety or deadline), words (what happened, in your own words) and because (what stops or is lost if it waits), and send it once as need to session.report at your Business, if that lists cannot_wait. The request_id stays the same for this ticket. HappyToHelp tells the owner nothing by itself.",
+                "description": "Optional guidance for a Business, never an urgency signal or permission. A decision takes a Yes. A cannot_wait alert cannot. Choose at most one. A future runs_out_at can trigger mail even with no_mail.",
                 "properties": {
-                  "kind": {
-                    "const": "cannot_wait"
-                  },
-                  "request_id": {
+                  "first": {
                     "type": "string"
                   },
-                  "where": {
+                  "decision": {
+                    "type": "object",
+                    "description": "Only if a new decision is needed and allowed. Complete this part alone for session.report. Keep the same class and request_id for the same matter.",
+                    "properties": {
+                      "kind": {
+                        "const": "decision"
+                      },
+                      "request_id": {
+                        "type": "string"
+                      },
+                      "where": {
+                        "type": "string"
+                      },
+                      "no_mail": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "request_id",
+                      "where",
+                      "no_mail"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "how": {
+                    "type": "string"
+                  },
+                  "mail": {
+                    "type": "string"
+                  },
+                  "alert_only": {
+                    "type": "string"
+                  },
+                  "after_reply": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "kind",
-                  "request_id",
-                  "where"
+                  "first",
+                  "decision",
+                  "how",
+                  "mail",
+                  "alert_only",
+                  "after_reply"
                 ],
                 "additionalProperties": false
               }
@@ -3205,7 +3285,7 @@
             "examples": [
               "2026-03-09T22:00:00+01:00"
             ],
-            "description": "When the owner's yes comes too late for the customer, for example because a term of theirs ends tonight: a date and a time with its UTC offset. Give it with ask_owner whenever there is such an hour, and leave it out when there is none. The owner reads it with your words. HappyToHelp mails nobody about it. It ends nothing: afterwards the approval page tells the owner that the time has passed, and you are asked to write the answer again as things stand then."
+            "description": "When the owner's yes comes too late for the customer, for example because a term of theirs ends tonight: a date and a time with its UTC offset. Give it with ask_owner whenever there is such an hour, and leave it out when there is none. The owner reads it with your words. HappyToHelp sends no reminder itself. Filing this deadline with a Business can email the owner even with no_mail, immediately within 24 hours. Leave the action held if mail is forbidden. It ends nothing: afterwards the approval page tells the owner that the time has passed, and you are asked to write the answer again as things stand then."
           },
           "money": {
             "type": "string",
@@ -7042,7 +7122,7 @@
             "examples": [
               "2026-03-09T22:00:00+01:00"
             ],
-            "description": "When the owner's yes comes too late for the customer, for example because a term of theirs ends tonight: a date and a time with its UTC offset. Give it with ask_owner whenever there is such an hour, and leave it out when there is none. The owner reads it with your words. HappyToHelp mails nobody about it. It ends nothing: afterwards the approval page tells the owner that the time has passed, and you are asked to write the answer again as things stand then."
+            "description": "When the owner's yes comes too late for the customer, for example because a term of theirs ends tonight: a date and a time with its UTC offset. Give it with ask_owner whenever there is such an hour, and leave it out when there is none. The owner reads it with your words. HappyToHelp sends no reminder itself. Filing this deadline with a Business can email the owner even with no_mail, immediately within 24 hours. Leave the action held if mail is forbidden. It ends nothing: afterwards the approval page tells the owner that the time has passed, and you are asked to write the answer again as things stand then."
           },
           "money": {
             "type": "string",
@@ -7807,6 +7887,31 @@
             },
             "description": "Only for the optional Freshdesk timer. Returns references instead of ticket contents. Omit for the ordinary list."
           },
+          "check_waits": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "ticket": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "id",
+                "ticket"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Timer only. Check outside.list event ids with their open.args.id as ticket. An empty array checks the connection. Separate from watch and follow_up."
+          },
           "follow_up": {
             "enum": [
               "recent",
@@ -8175,6 +8280,18 @@
                   "items"
                 ],
                 "additionalProperties": false
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "waiting",
+                    "inactive",
+                    "unknown",
+                    "deferred"
+                  ]
+                },
+                "description": "One result per event in order. Inactive rules out a start for this message only. It does not prove a reply or fulfilment. Check unknowns separately. Deferred means the request allowance ran out."
               }
             },
             "required": [
@@ -8316,6 +8433,29 @@
                           ],
                           "description": "Company message in public after the latest customer message shown. It may be a receipt or address an older question. Check every request. Delivery and fulfilment are unknown. Unknown when the turn or order is unclear."
                         },
+                        "request_resolution": {
+                          "type": "object",
+                          "description": "A public reply may be a receipt or concern an earlier request. Compare each customer message with later replies and verify any promised action separately. This read cannot establish resolution or authorize a reply.",
+                          "properties": {
+                            "state": {
+                              "enum": [
+                                "unverified"
+                              ]
+                            },
+                            "customer_message_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Latest public customer message to check on this ticket. Null if unavailable or unclear. Match its id in messages. On the native list, see excerpt with conversations.read access."
+                            }
+                          },
+                          "required": [
+                            "state",
+                            "customer_message_id"
+                          ],
+                          "additionalProperties": false
+                        },
                         "unanswered_since": {
                           "type": [
                             "integer",
@@ -8403,6 +8543,7 @@
                         "status_code",
                         "updated_at",
                         "public_reply",
+                        "request_resolution",
                         "unanswered_since",
                         "older_messages",
                         "messages"
@@ -8541,22 +8682,56 @@
               },
               "if_it_cannot_wait": {
                 "type": "object",
-                "description": "Not a sign that this ticket is urgent. Use it only when you judge that waiting for the owner’s next look does harm: a customer is stopped now, money or safety is at stake, or a deadline is today. A customer who only writes URGENT is no reason. First do what you may do yourself. Then add about (customer, money, safety or deadline), words (what happened, in your own words) and because (what stops or is lost if it waits), and send it once as need to session.report at your Business, if that lists cannot_wait. The request_id stays the same for this ticket. HappyToHelp tells the owner nothing by itself.",
+                "description": "Optional guidance for a Business, never an urgency signal or permission. A decision takes a Yes. A cannot_wait alert cannot. Choose at most one. A future runs_out_at can trigger mail even with no_mail.",
                 "properties": {
-                  "kind": {
-                    "const": "cannot_wait"
-                  },
-                  "request_id": {
+                  "first": {
                     "type": "string"
                   },
-                  "where": {
+                  "decision": {
+                    "type": "object",
+                    "description": "Only if a new decision is needed and allowed. Complete this part alone for session.report. Keep the same class and request_id for the same matter.",
+                    "properties": {
+                      "kind": {
+                        "const": "decision"
+                      },
+                      "request_id": {
+                        "type": "string"
+                      },
+                      "where": {
+                        "type": "string"
+                      },
+                      "no_mail": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "request_id",
+                      "where",
+                      "no_mail"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "how": {
+                    "type": "string"
+                  },
+                  "mail": {
+                    "type": "string"
+                  },
+                  "alert_only": {
+                    "type": "string"
+                  },
+                  "after_reply": {
                     "type": "string"
                   }
                 },
                 "required": [
-                  "kind",
-                  "request_id",
-                  "where"
+                  "first",
+                  "decision",
+                  "how",
+                  "mail",
+                  "alert_only",
+                  "after_reply"
                 ],
                 "additionalProperties": false
               },
@@ -8589,6 +8764,29 @@
                   "unknown"
                 ],
                 "description": "Company message in public after the latest customer message shown. It may be a receipt or address an older question. Check every request. Delivery and fulfilment are unknown. Unknown when the turn or order is unclear."
+              },
+              "request_resolution": {
+                "type": "object",
+                "description": "A public reply may be a receipt or concern an earlier request. Compare each customer message with later replies and verify any promised action separately. This read cannot establish resolution or authorize a reply.",
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unverified"
+                    ]
+                  },
+                  "customer_message_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Latest public customer message to check on this ticket. Null if unavailable or unclear. Match its id in messages. On the native list, see excerpt with conversations.read access."
+                  }
+                },
+                "required": [
+                  "state",
+                  "customer_message_id"
+                ],
+                "additionalProperties": false
               },
               "unanswered_since": {
                 "type": [
@@ -8687,6 +8885,7 @@
               "status_code",
               "updated_at",
               "public_reply",
+              "request_resolution",
               "unanswered_since",
               "older_messages",
               "messages"

@@ -1,3 +1,4 @@
+import {requestResolutionSchema} from './conversation-schema'
 import {object} from './outside-desk-shared'
 
 const text={type:'string'},maybe={type:['string','null']},when={type:['integer','null']},flag={type:'boolean'}
@@ -10,6 +11,7 @@ export const threadFields={
  provider_status:{...text,description:'Current desk status. Pending or Hold can be silent. Who changed it, when and why are unknown.'},
  status_code:maybe,updated_at:{...when,description:'Last ticket update of any kind.'},
  public_reply:{enum:['seen','none_seen','unknown'],description:'Company message in public after the latest customer message shown. It may be a receipt or address an older question. Check every request. Delivery and fulfilment are unknown. Unknown when the turn or order is unclear.'},
+ request_resolution:requestResolutionSchema,
  unanswered_since:{...when,description:'First unanswered public message when visible, even during a hold. This does not measure an agreed service clock.'},
  older_messages:flag,messages:{type:'array',items:object({
   id:{...text,description:'Use with desk, account, ticket number and time. Freshdesk uses 0 for every opening.'},

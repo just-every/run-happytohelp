@@ -14,6 +14,11 @@ export const heardSql=`t.project_id=? AND t.state='waiting' AND t.heard_at>=?
 export const withoutApproval=`NOT EXISTS(SELECT 1 FROM agent_door_approvals a WHERE json_extract(a.saved,'$.args.id')=+t.id AND json_extract(a.saved,'$.args.last_message_id')=+t.last_public_id
    AND json_extract(a.saved,'$.args.last_message_id') IS NOT NULL)`
 export const omitted=(out:readonly {email:string}[])=>JSON.stringify(out.map(({email})=>sha(email.trim().toLowerCase())))
+export const waitingSql=`${heardSql} AND coalesce(t.customer_hash,'') NOT IN (SELECT value FROM json_each(?))
+  AND NOT EXISTS(SELECT 1 FROM outside_writes w WHERE w.project_id=t.project_id AND w.ticket_id=t.id AND w.base_id=t.last_public_id AND w.state='done')
+  AND ${withoutApproval}`
+export const heardId=(desk:{vendor:string;account:string},number:string,message:string)=>
+ sha(`outside:${desk.vendor}:${desk.account}:${number}:${message}`)
 
 /** Whose ticket in the kept desk wakes nobody, as with a ticket kept here: teammates and blocked people. They are read only when
  * somebody waits there. Null when whoever connected the agent may not see that desk. */
@@ -28,10 +33,8 @@ export const leftOut=(env:Env,ctx:ToolContext,access:MemberAccess,projectId:stri
  * The id is made of the desk, the ticket and the message, so it stays the same when the desk is connected anew. */
 export async function heardThere(env:Env,projectId:string,since:number,limit:number,out:readonly {email:string}[],latest=false,ticket?:string):Promise<OutsideEvent[]>{
  const {results}=await env.DB.prepare(`SELECT t.id,t.number,t.last_public_id,t.heard_at,d.vendor,d.account FROM outside_tickets t JOIN outside_desks d ON d.project_id=t.project_id
-  WHERE ${heardSql} AND coalesce(t.customer_hash,'') NOT IN (SELECT value FROM json_each(?))
-  AND NOT EXISTS(SELECT 1 FROM outside_writes w WHERE w.project_id=t.project_id AND w.ticket_id=t.id AND w.base_id=t.last_public_id AND w.state='done')
-  AND ${withoutApproval}${ticket?' AND t.id=?':''}
+  WHERE ${waitingSql}${ticket?' AND t.id=?':''}
   ORDER BY t.heard_at ${latest?'DESC':'ASC'},t.id LIMIT ?`).bind(projectId,since,omitted(out),...ticket?[ticket]:[],limit)
   .all<{id:string;number:string;last_public_id:string;heard_at:number;vendor:string;account:string}>()
- return results.map(row=>({id:sha(`outside:${row.vendor}:${row.account}:${row.number}:${row.last_public_id}`),kind:'wrote',at:new Date(row.heard_at).toISOString(),waits:true,open:{tool:READ,args:{id:row.id}}}))
+ return results.map(row=>({id:heardId(row,row.number,row.last_public_id),kind:'wrote',at:new Date(row.heard_at).toISOString(),waits:true,open:{tool:READ,args:{id:row.id}}}))
 }

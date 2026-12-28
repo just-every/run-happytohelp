@@ -6,6 +6,9 @@
 .follow-facts, .follow-preview { padding-left:18px; }
 .follow-status { display:inline-block; font-weight:500; color:var(--ink); background:var(--d-cyan-tint); border-radius:6px; padding:1px 8px; margin-right:8px; }
 .follow-preview { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; color:var(--ink); }
+@media (max-width:600px) {
+ .follow-preview { -webkit-line-clamp:6; }
+}
 .follow-results { scroll-margin-top:90px; }
 .follow-ticket[open] .follow-preview { display:none; }
 .follow-ticket ol { padding:0; list-style:none; }

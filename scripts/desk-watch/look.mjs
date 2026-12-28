@@ -2,7 +2,7 @@ import {setTimeout as rest} from 'node:timers/promises';
 import {connection,start} from './agents.mjs';
 import {Stopped,bringBack} from './app.mjs';
 import {Paused,checkDesk,waiting} from './desk.mjs';
-import {instructions,notify,review,sameConnection} from './review.mjs';
+import {confirm,instructions,notify,review,sameConnection} from './review.mjs';
 import {Trouble,Unanswered,keep,lock,paths,settings as chosen,state,write} from './store.mjs';
 import {tell} from './timer.mjs';
 
@@ -69,18 +69,30 @@ async function once(settings,{timed,held,still,returnedAddress}){
  // The look that started this one is gone: the computer went off, or somebody ended it. It counts as a start that failed.
  if(running)ended(seen,{...running,until:running.until??running.at+pause(running.count)},{ok:false,how:'was cut off, and how it ended is not known'});
  seen.queue=lastQueue(seen);
- let ids,desk,brought=false,answers=[];
- const targets=new Map();
- const queue=async(checking=[])=>{
+ let ids,desk,brought=false,answers=[],partial=false;
+ const targets=new Map(),inactive=new Set();
+ const queue=async checking=>{
   targets.clear();
-  const customers=await waiting(desk,settings.notify?targets:undefined);
-  if(!settings.notify)return customers;
-  const result=await review(desk,settings.notify,seen,targets,checking);
-  if(!still()||!sameConnection(settings,desk))throw new Stopped('The timer or connection was changed meanwhile.');
-  seen.checked_at=Date.now();
-  notify(seen,result.notes,save);
-  answers=result.answers;
-  return [...customers.filter(id=>result.messages.has(id)),...answers.map(item=>item.id)];
+  const read={},customers=await waiting(desk,targets,read);
+  const result=settings.notify&&await review(desk,settings.notify,seen,checking);
+  const checks=await confirm(desk,targets,seen,{checking,now,answers:result?.answers});
+  // A disconnected desk can also return an empty event list. Check the
+  // connection before counting a disappearance or clearing an incomplete read.
+  if(result||checks||checking||seen.partial){
+   if(!result&&!checks)await checkDesk(desk);
+   if(!still()||!sameConnection(settings,desk))throw new Stopped('The timer or connection was changed meanwhile.');
+   seen.checked_at=Date.now();
+  }
+  if(result){notify(seen,result.notes,save);answers=result.answers;}
+  partial=read.partial;
+  for(const [id,outcome] of checks??[]){
+   if(outcome==='inactive')inactive.add(id);
+   if(outcome==='unknown'||outcome==='deferred')partial=true;
+  }
+  // The follow-up reopens only messages that prompted this start. A stale
+  // list must not add back a different message ruled out in the same look.
+  const current=customers.filter(id=>!inactive.has(id)&&(!checks?.has(id)||checks.get(id)==='waiting'));
+  return [...current,...answers.map(item=>item.id)];
  };
  try{
   desk=connection(settings);
@@ -97,7 +109,7 @@ async function once(settings,{timed,held,still,returnedAddress}){
    if(!still())return {says:'The timer was changed meanwhile.'};
    held.renew();ids=await queue();if(brought)seen.brought_at=Date.now();
   }
-  seen.queue={at:Date.now(),waits:ids.length};
+  if(!partial)seen.queue={at:Date.now(),waits:ids.length};
   if(now-(seen.checked_at??0)>=checkEvery){await checkDesk(desk);seen.checked_at=now;}
  }catch(error){
   if(error instanceof Paused||error instanceof Stopped){save({...seen,looked_at:now,trouble:undefined,paused:error instanceof Paused||undefined,stopped:error instanceof Stopped?error.message:undefined});return {says:error.message};}
@@ -107,14 +119,15 @@ async function once(settings,{timed,held,still,returnedAddress}){
   if(timed&&still()&&!trouble.told&&trouble.looks>2&&now-trouble.since>=tellAfter){tell(settings.notify?'The timer needs attention. Check status.':error.message);trouble.told=true;}
   save({...seen,stopped:undefined,trouble});return {says:error.message,failed:true};
  }
- Object.assign(seen,{looked_at:now,trouble:undefined,paused:undefined,stopped:undefined,waits:ids.length});
+ Object.assign(seen,{looked_at:now,trouble:undefined,paused:undefined,stopped:undefined,waits:partial?undefined:ids.length,partial:partial||undefined});
  const fresh=ids.filter(id=>!seen.done.includes(id)),{retry}=seen;
  const early=!!retry&&now<retry.at;
  // An empty queue before that first sync must not erase a retry for interrupted work.
  const deferred=early&&fresh.every(id=>retry.ids.includes(id));
  if(brought&&(!fresh.length||deferred)){save(seen);return {returnedAddress:desk.address};}
- if(!fresh.length){save({...seen,retry:undefined});return {says:ids.length?`${people(ids.length)} still wait${ids.length===1?'s':''}, and your agent was already started for them. It is not started again.`:'Nobody waits. Your agent was not started.'};}
- if(deferred){save(seen);return {says:`${people(fresh.length)} waits. The last start failed, and the next try is at ${new Date(retry.at).toLocaleString()}.`};}
+ if(!fresh.length&&partial){save(seen);return {says:'Some messages could not be checked. Check the desk. Your agent was not started.'};}
+ if(!fresh.length){save({...seen,retry:undefined});return {says:ids.length?`Your agent already had a start for ${people(ids.length)} in the saved queue. It is not started again.`:'No new work found. Your agent was not started.'};}
+ if(deferred){save(seen);return {says:`${people(fresh.length)} in the saved queue. The last start failed, and the next try is at ${new Date(retry.at).toLocaleString()}.`};}
  // A new message is tried at once, and that try does not use up one of the later ones.
  const begun={at:now,ids:fresh,count:early?retry.count:(retry?.count??0)+1,until:early?retry.at:undefined};
  let work=settings;
@@ -133,16 +146,21 @@ async function once(settings,{timed,held,still,returnedAddress}){
  if(!held.mine())return {says:'The timer was taken away meanwhile.'};
  write(paths.said,said);
  // An agent that never reached HappyToHelp can end as if all were well. Null: nobody could be asked.
- const checked=(ok||settings.notify)&&still()?await queue(fresh).catch(()=>null):null;
- const remaining=ok?checked:null;
+ const prior=new Set(targets.keys()),warn=timed&&!ok&&!early&&(begun.count===2||begun.count===tries);
+ const checked=(ok||settings.notify||warn)&&still()?await queue(fresh).catch(()=>null):null;
+ const remaining=ok&&checked&&!partial?checked:null;
  if(!held.mine())return {says:'The timer was taken away meanwhile.'};
  const left=remaining?fresh.filter(id=>remaining.includes(id)).length:null;
  const after=ok?{at:Date.now(),left}:undefined;
- if(remaining)seen.queue={at:after.at,waits:remaining.length};
- const end=how+(left?`, but ${left===1?'1 still waits':`${left} still wait`} without a note`:'');
+ if(checked&&!partial&&!seen.partial)seen.queue={at:after?.at??Date.now(),waits:checked.length};
+ if(checked?partial:ok||warn)seen.partial=true;
+ const end=how+(left?`, but ${left===1?'1 still waits':`${left} still wait`} without a note`:ok&&left===null?'. Follow-up unavailable. Check the desk':'');
  const over=ended(seen,begun,{ok,how:end,after});
  save(seen);
- if(timed&&still()&&!ok&&!early&&(!settings.notify||checked?.length)&&(begun.count===2||begun.count===tries))tell(settings.notify?'The timer needs attention. Check status.':`Customers wait. Your agent was started ${begun.count} times and ${how}.${over?' It is not tried again for them.':''}`);
+ if(warn&&still()&&checked?.some(id=>fresh.includes(id)))tell(settings.notify?'The timer needs attention. Check status.':`Customers wait. Your agent was started ${begun.count} times and ${how}.${over?' It is not tried again for them.':''}`);
  if(timed&&still()&&left===fresh.length)tell(settings.notify?'No new note confirmed. Check Freshdesk.':`Your agent was started and left no note. What it said is in ${paths.said}`);
- return {ok,more:!!remaining?.some(id=>!seen.done.includes(id)),says:`${people(fresh.length)} waited. Your agent was started and ${end}. What it said is in ${paths.said}`,failed:!ok||left===fresh.length};
+ // Stale or unchecked events already listed before work are not new arrivals.
+ const more=!!remaining?.some(id=>!prior.has(id)&&!seen.done.includes(id));
+ const gaps=seen.partial&&left!==null?' Some messages could not be checked. Check the desk.':'';
+ return {ok,more,says:`${people(fresh.length)} waited. Your agent was started and ${end}.${gaps} What it said is in ${paths.said}`,failed:!ok||left===fresh.length};
 }

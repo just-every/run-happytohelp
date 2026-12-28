@@ -836,6 +836,10 @@ A newer draft carries an open question along unless your agent takes it back.
 select from the first word below **Draft reply** through the end of that note. Check the pasted text before
 sending. Older notes can have staff instructions below the reply.
 
+**Put your own words in a note of your own.** HappyToHelp knows its notes by their first line. If you paste one into a new
+note and write below it, a later search for earlier answers can leave your words out as well. Words above the pasted note
+count. In Freshdesk, so does a note of HappyToHelp's that you edit.
+
 Your agent is told to write one reply that is true if you send it now, also while
 the question is open. No name stands under it: whoever sends it signs it. If you want it otherwise, say so in
 [a rule of your own](#your-own-rules), such as “Sign with The counter team”. Your rule goes first.
@@ -870,6 +874,29 @@ again, the new draft replaces earlier drafts still waiting for a public reply.
 
 HappyToHelp never touches a note that a person wrote or changed. A draft that stood there when somebody
 answered the customer stays too, as part of what happened. The same note is never written twice.
+
+### If you go back to 0.4.152
+
+Version 0.4.152 does not know this kind of note. It leaves its own notes out of your team's history only while it has a
+record of each one. **Disconnect** deletes that record, and a backup from before a note never had it. Your agent would then
+be shown its own drafts and open questions as notes from your team.
+
+So take one file from 0.4.153 along. It knows both kinds of note. In a fresh checkout with both tags:
+
+```sh
+git switch --detach v0.4.152
+git restore --source=v0.4.153 --staged --worktree -- src/modules/outside-desk/their-notes.ts
+pnpm install --frozen-lockfile
+pnpm run source:lock
+pnpm run source:check
+```
+
+Run or deploy HappyToHelp from this folder, on the same stores. A 0.4.152 Worker that you recorded earlier does not have the
+file. The [0.4.153 release notes](https://github.com/just-every/run-happytohelp/blob/v0.4.153/RELEASE.md#returning-to-04152)
+give all the steps, also for the timer.
+
+**0.4.152 without the file is enough only if** your desk holds no note that starts with “Team only. HappyToHelp agent”, also
+not on finished tickets. If you are not sure, take the file along.
 
 ### Your own rules
 

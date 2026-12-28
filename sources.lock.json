@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "58538b80faa7f31ae9c12e7c8dd7d64b5a74ab2c57c018982aeb19cd0dce2ae3",
+      "sha256": "def4eeca6890ce89c53c2b4180d3d251c86cd70629de3c4f7494982139bbe2b5",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3137,7 +3137,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "bda5bee2f509ab46fc75f9a201976388db6c62806cc1f39e421ac8503b64c9c6",
+      "sha256": "a795c64909baa1ed078cf772cd2158116233a2e0a9d2011da582552cb28ccde8",
       "executable": false
     },
     "package.json": {

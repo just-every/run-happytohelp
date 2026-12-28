@@ -682,7 +682,7 @@ node scripts/desk-watch/main.mjs off       # takes the timer away again
   the agent from starting.
 - **What it cannot do.** A **Look and work** key leaves private notes only. A person on your team sends every answer.
 
-After an update of HappyToHelp, run `on` again with the same options. Do not run `off` first: the timer then forgets which messages
+After an update of HappyToHelp, run `on` again with the same options. Before you go back to 0.4.152, [take one file along](docs/keep-your-desk.md#if-you-go-back-to-04152). Do not run `off` first: the timer then forgets which messages
 it already started your agent for.
 
 ### Remove a deployment

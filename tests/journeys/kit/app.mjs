@@ -1,4 +1,5 @@
 import {createRequire} from 'node:module'
+import {rmSync} from 'node:fs'
 import {mkdtemp,readdir,readFile,rm} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -19,8 +20,20 @@ export const sha=value=>createHash('sha256').update(value).digest('hex')
 // Every migration whose file name `select` accepts, in one atomic batch (a single D1 round trip).
 export const applyMigrations=async(db,select=()=>true)=>db.batch((await migrations()).filter(migration=>select(migration.name)).flatMap(migration=>migration.statements).map(sql=>db.prepare(sql)))
 
+// Folders whose app never reached close(): a throw, a failed start, or a run ended early. Miniflare turns
+// SIGINT, SIGTERM and SIGHUP into an exit after it stops workerd. A hard kill skips exit hooks.
+const open=new Set()
+const sweep=()=>{for(const directory of open)try{rmSync(directory,{recursive:true,force:true,maxRetries:5,retryDelay:100})}catch{}}
+async function discard(directory){
+ await rm(directory,{recursive:true,force:true,maxRetries:5})
+ open.delete(directory)
+ if(!open.size)process.off('exit',sweep)
+}
+
 export async function startApp({bindings={},outbound,origin='https://app.example',captureQueue=false,migrate=true,listen=false,entry,cf,socketModule,persist,databaseId='h2h-app',bucketName='FILES'}={}){
- const directory=await mkdtemp(join(tmpdir(),'h2h-app-')),script=await bundle(entry,socketModule),requests=[]
+ const script=await bundle(entry,socketModule),directory=await mkdtemp(join(tmpdir(),'h2h-app-')),requests=[]
+ if(!open.size)process.on('exit',sweep)
+ open.add(directory)
  let current={...bindings},mf,db,url,port=0,ahead=0
  const outboundService=async request=>{const body=request.method==='GET'||request.method==='HEAD'?'':await request.clone().text();const entry={url:request.url,method:request.method,headers:Object.fromEntries(request.headers),body};requests.push(entry);if(!outbound)throw new Error('External calls prohibited: '+request.url);return outbound(request,entry)}
  const start=async()=>{
@@ -28,9 +41,12 @@ export async function startApp({bindings={},outbound,origin='https://app.example
   db=await mf.getD1Database('DB')
   if(listen){url=String(await mf.ready).replace(/\/$/,'');port=Number(new URL(url).port)}
  }
- await start()
- // `migrate` may name the migrations to apply, so a test can stage prior state between them.
- try{if(migrate)await applyMigrations(db,typeof migrate==='function'?migrate:undefined)}catch(error){await mf.dispose();await rm(directory,{recursive:true,force:true});throw error}
+ const close=async()=>{try{await mf?.dispose()}finally{await discard(directory)}}
+ try{
+  await start()
+  // `migrate` may name the migrations to apply, so a test can stage prior state between them.
+  if(migrate)await applyMigrations(db,typeof migrate==='function'?migrate:undefined)
+ }catch(error){await close();throw error}
  // A CF-IPCountry header is mirrored into request.cf, as Cloudflare's edge sets both.
  const request=(path,{body,token,method=body===undefined?'GET':'POST',headers={},raw=false,base=origin}={})=>mf.dispatchFetch(base+path,{method,redirect:'manual',...(headers['CF-IPCountry']?{cf:{country:headers['CF-IPCountry']}}:{}),headers:{...(body!==undefined&&!raw?{'Content-Type':'application/json'}:{}),...(token?{Authorization:`Bearer ${token}`}:{}),...(ahead?{'x-test-ahead':String(ahead)}:{}),...headers},body:body===undefined?undefined:raw?body:JSON.stringify(body)})
  const call=async(path,options={})=>{const response=await request(path,options),text=await response.text();let data;try{data=text?JSON.parse(text):null}catch{data=text}if(options.status!==undefined&&response.status!==options.status)throw new Error(`${options.method||(options.body===undefined?'GET':'POST')} ${path}: expected ${options.status}, got ${response.status}: ${text.slice(0,500)}`);return {status:response.status,headers:response.headers,data}}
@@ -68,6 +84,6 @@ export async function startApp({bindings={},outbound,origin='https://app.example
   // answers without the dashboard open. Presence itself: tests/helpers/widget/presence.mjs.
   async presenceAwayOff(projectId){await db.prepare(`INSERT INTO project_settings(project_id,settings_json,updated_at) VALUES(?,json_object('is_presence_away_enabled',json('false')),?) ON CONFLICT(project_id) DO UPDATE SET settings_json=json_set(settings_json,'$.is_presence_away_enabled',json('false'))`).bind(projectId,Date.now()).run()},
   async until(check,{timeout=10000,interval=25,message='condition'}={}){const deadline=Date.now()+timeout;for(;;){const value=await check();if(value)return value;if(Date.now()>deadline)throw new Error('Timed out waiting for '+message);await new Promise(done=>setTimeout(done,interval))}},
-  async close(){await mf.dispose();await rm(directory,{recursive:true,force:true})},
+  close,
  }
 }

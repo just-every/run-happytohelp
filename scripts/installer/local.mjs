@@ -29,6 +29,7 @@ import {checkArchiveSnapshot,readDurableObjects,snapshotSql} from './durable-obj
 import {nativeMigrationDecision} from './migration-ledger.mjs';
 import {derivedSearchIndexes} from './search-index-sql.mjs';
 import {refuseOlderThanErasure} from './restore.mjs';
+import {historicalJournal,journalStops} from './journal-stops.mjs';
 import {inboxRebuildSql} from './inbox-entries-sql.mjs';
 import {cutoverRebuildSql} from './cutover-bounds-sql.mjs';
 import {contactTallyRebuildSql} from './contact-bounds-sql.mjs';
@@ -62,7 +63,7 @@ export const adapter=localInstaller({
  start:preview,owner:nativeOwner,localOwner,signIn:{returnTo:'/conversations'},
 });
 export const install=(root,input,store,onApp,signal)=>installOperator(root,input,store,onApp,signal,adapter.hooks);
-const transfer=localPortability({database:'DB',buckets:{FILES:'FILES'},policyModule:'scripts/installer/portability-policy.mjs',transient:['ConversationSocket connections (messages are in D1)','live teammate presence (who has the dashboard open)','queue execution leases','active sessions and one-use sign-in links','GitHub and integration credentials','local computer pairing, grants and job execution records','local workflow clock overrides; queued workflow sends are cancelled and claimed sends remain uncertain']});
+const transfer=policyModule=>localPortability({database:'DB',buckets:{FILES:'FILES'},policyModule,transient:['ConversationSocket connections (messages are in D1)','live teammate presence (who has the dashboard open)','queue execution leases','active sessions and one-use sign-in links','GitHub and integration credentials','local computer pairing, grants and job execution records','local workflow clock overrides; queued workflow sends are cancelled and claimed sends remain uncertain']});
 // With MAIL_PROVIDER=none a hosted install sends nothing; its owner signs in with this command instead.
 const mailOffSignIn='node scripts/hosted-signin.mjs';
 const d1=(context,label,sql)=>context.store.run(label,'pnpm',['exec','wrangler','d1','execute','DB','--local','--persist-to','.wrangler/state','--config','wrangler.jsonc','--command',sql],{cwd:context.root,signal:context.signal});
@@ -98,16 +99,23 @@ async function checkLocalMailFiles(root){
  }
 }
 
-async function archiveInput(path){
+async function archiveInput({path,journal,store}){
  const files=mailFileInventory();
  try{
+  if(journal)await store.step('Checking later contact and AI stops');
+  const stops=journal?await journalStops(journal):null;
   const snapshots=await checkArchiveSnapshot(path,record=>{
-   if(record.kind==='manifest')for(const object of record.objects)if(object.bucket==='FILES')files.object(object);
+   if(record.kind==='manifest'){
+    stops?.manifest(record);
+    for(const object of record.objects)if(object.bucket==='FILES')files.object(object);
+   }
    for(const item of record.items??[])if(item.kind==='row'){
+    stops?.input(item.table,item.row);
     if(item.table==='media')files.media(item.row);
     if(item.table==='agent_door_approvals')files.approval(item.row);
    }
   });
+  await stops?.check();
   if(!files.complete())throw refuse('Import refused: unresolved mail files or a waiting file approval. '+mailFileAdvice);
   return snapshots;
  }catch(error){
@@ -133,14 +141,16 @@ const portability=Object.fromEntries(['export','import'].map(verb=>[verb,async c
   await checkLocalMailFiles(context.root);
   if(await nativeMigrationDecision(context))await context.store.run('Applying local data migrations','pnpm',['exec','wrangler','d1','migrations','apply','DB','--local','--persist-to','.wrangler/state','--config','wrangler.jsonc'],{cwd:context.root,signal:context.signal});
   await d1(context,'Recording Durable Object storage',snapshotSql(snapshots));
- }else snapshots=await archiveInput(context.path);
- let selected=transfer,upgradeWorkflows=false;
+ }else snapshots=await archiveInput(context);
+ // Never fall back to a policy without the later stops, even on an older dispatcher.
+ let selected=transfer(context.journal?'scripts/installer/journal-archive-policy.mjs':'scripts/installer/portability-policy.mjs'),upgradeWorkflows=false;
  if(verb==='import'){
   const historical=await Promise.all(['./triage-archive-policy.mjs','./triage-historical-report-policy.mjs','./ticket-archive-policy.mjs','./r4-archive-policy.mjs','./email-archive-policy.mjs','./workflow-archive-policy.mjs','./workflow-archive-ticket-policy.mjs'].map(async module=>({module,policy:(await import(module)).default})));
   // Metadata can select this explicitly supported schema transition, never an
   // executable path supplied by the archive. Base verifies the complete archive.
   for await(const record of fileRecords(context.path))if(record.kind==='manifest'){
    const previous=historical.find(item=>Object.hasOwn(item.policy.acceptedSchemas,record.schema));
+   if(previous&&context.journal)historicalJournal();
    if(previous){selected=localPortability({database:'DB',buckets:{FILES:'FILES'},policyModule:new URL(previous.module,import.meta.url),transient:[]});upgradeWorkflows=previous.policy.excludeTables.includes('workflow_rules');}
    break;
   }

@@ -9,6 +9,32 @@ import {deskWatchReturnJourney} from './desk-watch-return.mjs'
 import {deskWatchStatusJourney} from './desk-watch-status.mjs'
 import {playedFreshdesk} from './played-freshdesk.mjs'
 
+/** The assistant can compose in its own chat from one numbered read. Even a request to save a question must stay off the desk. */
+async function firstRead({app,played,number,call,look}){
+ const before=played.ticket(number),start=app.requests.length
+ const {ticket}=await call(look,'outside_desk.read',{number:String(number)})
+ assert.equal(ticket.number,String(number))
+ assert.equal(ticket.state,'waiting')
+ assert.deepEqual([ticket.customer_name,ticket.customer_email],[before.customer.name,before.customer.email])
+ assert.deepEqual(ticket.messages.map(m=>[m.from,m.public,m.text]),[
+  ['customer',true,before.comments[0].text],['company',false,before.comments[1].text],
+ ])
+ const {id,last_message_id,revision}=ticket
+ const request=fields=>({id,last_message_id,revision,idempotency_key:randomUUID(),...fields})
+ const reply={content:'Open your order and choose Download invoice to get another copy.',rests_on:{answers:[],rules:[]}}
+ for(const [tool,fields] of [['draft',reply],['draft',{question:'Can we post a copy too?'}],['answer',{...reply,money:'none'}]]){
+  assert.equal((await call(look,'outside_desk.'+tool,request(fields))).refused,'insufficient_scope')
+ }
+ const {drafts,questions,answers_sent}=await call(look,'outside_desk.report')
+ assert.deepEqual([drafts.written,questions.asked,answers_sent],[0,0,0])
+ const path=`/api/v2/tickets/${number}`
+ assert.deepEqual(app.requests.slice(start).map(({method,url})=>[method,new URL(url).pathname]),[['GET',path],['GET',path+'/conversations']])
+ assert.ok(app.requests.every(({method,url})=>method==='GET'&&new URL(url).origin===played.origin))
+ assert.deepEqual(played.ticket(number),before)
+ assert.deepEqual(await app.first('SELECT (SELECT count(*) FROM outside_writes) writes, (SELECT count(*) FROM agent_door_approvals) approvals'),{writes:0,approvals:0})
+ assert.deepEqual(await app.takeJobs(),[])
+}
+
 /** A firm keeps its desk, has no Business and sends no mail: from the first one-time link to the private note of the owner's own agent. */
 export async function ownKeyKeptDeskJourney(){
  const origin='https://support.example.test',email='owner@support.example.test',setupToken=randomUUID(),password=randomUUID(),played=playedFreshdesk({open:2,extraAgents:['Talia Green']})
@@ -29,10 +55,14 @@ export async function ownKeyKeptDeskJourney(){
   const owner=signedIn(await app.call('/api/identity/login',{body:{email,password},status:200}));assert.equal(await rules(owner),200)
 
   const desks='/api/outside-desk/projects/'+projectId,settle=()=>app.drainJobs()
+  const [sample]=played.numbers('open')
+  played.staffAnswers(sample,'Open the order and choose Download invoice. Internal billing queue B4.',{public:false})
   assert.equal((await owner(desks+'/freshdesk/connect',{account:played.account,key:played.key})).status,200);await settle();assert.equal((await owner(desks)).data.may_answer,false)
-  const make=async access=>(await owner('/agents/api/keys',{name:'Desk helper',access,days:30})).data.key,look=await make('look'),work=await make('work')
+  const make=async access=>(await owner('/agents/api/keys',{name:'Desk helper',access,days:30})).data.key,look=await make('look')
   const call=async({token},name,args={})=>{const {status,data}=await app.call('/mcp',{token,headers:{'Mcp-Method':'tools/call','Mcp-Name':'happytohelp.'+name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{}}}}});return data.result?.structuredContent??{refused:data.error?.data?.code??data.result?._meta?.['com.runeditrun/error']?.code??status}}
+  await firstRead({app,played,number:sample,call,look})
+  const work=await make('work')
   const heard=async()=>(await call(look,'outside.list',{since:new Date(Date.now()-60000).toISOString()})).events,time=async()=>(await call(look,'conversations.list',{needs_reply:true})).kept_waiting
   assert.deepEqual([await heard(),await time()],[[],0],'who already waited starts nobody')
 

@@ -41,18 +41,18 @@ export default function OutsideDeskConnect({desk,busy,act,onConnected}){
 
 function Asked({name,zendesk}){
  return <>
-  <p>Your agent then sees the open tickets in {name} and leaves its answers there as private notes. Your team goes on working there as today.</p>
-  <p>It gets in through your Run Edit Run Business, or without one with <a href="/agents/keys">a key that you make yourself</a>.</p>
+  <p>When you connect, HappyToHelp starts reading open tickets in {name}. Your team goes on working there as today.</p>
+  <p>Your agent gets in through your Run Edit Run Business, or without one with <a href="/agents/keys">a key that you make yourself</a>.</p>
   <ul>
    <li><b>Who does what.</b> {zendesk?'A Zendesk admin makes one entry in Zendesk (step 1). Then you sign in at Zendesk and allow the access (step 2). It takes a few minutes, and one person can do both.':'You copy your key in Freshdesk (step 1) and paste it here (step 2).'}</li>
    <li><b>What it costs.</b> HappyToHelp charges nothing{zendesk?', and the entry is part of your Zendesk plan, from Support Team or Suite Team up':'. Your Freshdesk plan must have API access'}. On your own computer, HappyToHelp needs no Cloudflare plan. In a Cloudflare account it should run on Workers Paid: from US$5 a month for the whole account (<a href={workersPrice} target="_blank" rel="noreferrer">Cloudflare’s prices</a>, read in December 2026). If you have that plan, this adds nothing.</li>
    <li><b>What your agent may do there.</b> With a <b>Look only</b> key it reads. With a <b>Look and work</b> key it also leaves private notes. Neither key can send an answer to a customer: a person on your team does that in {name}. Only with a Run Edit Run Business can an agent send answers through HappyToHelp. They wait for your yes until you allow them to go without it.</li>
    <li><b>What the connection could do.</b> {zendesk?'More than your agent may. Zendesk asks you to allow “read”, which covers everything you can see there, because the search for open tickets needs it, and “tickets:write”, which covers answers to customers too.':'More than your agent may. Your API key can do everything that you can do in Freshdesk. If you may answer customers there, so can whoever holds the key.'} HappyToHelp stores it encrypted and does not show it to your agent. If HappyToHelp runs on your own computer, whoever may read your files there, an agent too, could still find it.</li>
    <li><b>Who sees the notes.</b> Everybody who can open the ticket in {name}, but not the customer. HappyToHelp never turns a note into an answer. What your team sends, and what your own rules in {name} do, stays up to you.</li>
-   <li><b>Where the words go.</b> What your agent reads goes to whoever runs its model, such as Anthropic or OpenAI: tickets, customers’ names and your team’s private notes. That is so on your own computer too.</li>
+   <li><b>Where the words go.</b> Whoever runs your agent’s model, such as Anthropic or OpenAI, receives the tickets it reads, including customers’ names and your team’s private notes. Even with <b>Look only</b> on your own computer, the chat history may keep a copy.</li>
    <li><b>What is kept here.</b> Your tickets stay in {name}. HappyToHelp keeps the subject, the customer’s name, one line of a message that waits, your agent’s notes and what your team sent instead. While it runs, it deletes these 7 days after nobody waits there any more.</li>
   </ul>
-  <p><b>Not now?</b> Nothing changes: answer in {name} as you do today. Your agent sees none of those tickets. For a single one, paste the customer’s words into your chat with it and send its answer yourself.</p>
+  <p><b>Not now?</b> Keep answering in {name} as you do today. Your agent sees none of those tickets. For a first try, use an invented question in chat.</p>
  </>;
 }
 

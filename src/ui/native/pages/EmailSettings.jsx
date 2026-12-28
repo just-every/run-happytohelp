@@ -105,6 +105,6 @@ export default function EmailSettings({data, status, field, role, projectId,onRe
    {localTrial && <RoutingSteps receiving={receiving} installation={status?.installation} localTrial/>}
   </Section>
   <Mailboxes projectId={projectId} role={role}/>
-  <AgentMail projectId={projectId}/>
+  <AgentMail projectId={projectId} savedFromName={status?.savedFromName??data.from_name}/>
  </>;
 }

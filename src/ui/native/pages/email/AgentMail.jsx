@@ -7,15 +7,28 @@ import {jsonBody} from './mail-api';
 const choiceOf=value=>({pick:value===false?'none':value?'own':'usual',words:value||''});
 const valueOf=({pick,words})=>pick==='none'?false:pick==='own'?words.trim():'';
 /** The lines above every email an AI agent writes: whose name stands there, and what it says about AI. */
-export default function AgentMail({projectId}) {
+export default function AgentMail({projectId,savedFromName}) {
  const path=`/api/management/projects/${encodeURIComponent(projectId)}/email-settings/agent-mail`;
  const [saved,setSaved]=useState(null),[draft,setDraft]=useState({name:choiceOf(null),line:choiceOf(null)}),[state,setState]=useState(''),[error,setError]=useState('');
+ const [loadError,setLoadError]=useState('');
  const show=({data,you})=>{setSaved({...data,mine:!data.by||data.by.id===you.id});setDraft({name:choiceOf(data.name),line:choiceOf(data.line)});};
- useEffect(()=>{let active=true;setSaved(null);nativeRequest(path).then(result=>{if(active)show(result);},failure=>{if(active)setError(failure.message);});return()=>{active=false;};},[path]);
+ // The server resolves a default sender against the current brand. On sender
+ // autosave refresh only that name, keeping any edits to these two lines.
+ useEffect(()=>{
+  let active=true;
+  nativeRequest(path).then(result=>{
+   if(!active)return;
+   setLoadError('');
+   if(saved)setSaved(current=>({...current,company:result.data.company}));
+   else show(result);
+  },failure=>{if(active)setLoadError(failure.message);});
+  return()=>{active=false;};
+ },[path,savedFromName]);
  const change=(key,part)=>(_,value)=>{setDraft(now=>({...now,[key]:{...now[key],[part]:value}}));setState('');};
  const save=async event=>{event.preventDefault();setState('Saving…');setError('');try{show(await nativeRequest(path,jsonBody('PUT',{name:valueOf(draft.name),line:valueOf(draft.line)})));setState('Saved');}catch(failure){setState('');setError(failure.message);}};
  const name=saved&&(valueOf(draft.name)===false?'':valueOf(draft.name)||saved.company),line=saved&&(valueOf(draft.line)===false?'':valueOf(draft.line)||saved.plain),who=saved?.mine?'you':saved?.by?.name;
  return <div id="agent-mail"><Section title="Email your AI agent writes" description="Choose what stands above the words of every email that an AI agent writes to a customer. The request you approve shows the whole email as it leaves, with these lines and the signature.">
+  {loadError&&<p role="alert">{loadError}</p>}
   {error&&<p role="alert">{error}</p>}
   {saved&&<form onSubmit={save}>
    <blockquote className="email-agent-lines" data-agent-mail>{name&&<><b>{name}</b><br/></>}{line&&<>{line}<br/></>}<span className="settings-note">Your agent’s words</span></blockquote>

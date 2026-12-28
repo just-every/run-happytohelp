@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "458e8a4969ed99d8548fbe7d6fde4d46325c164a6ff969b1ae3a0ba4a25a1983",
+      "sha256": "381b01bd7b2ab73490d20ae4756877141f37436c0277241d1c179cf34fb48160",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "0e43a80e18e84b23ea4ce7b75a3ea755a2b2c5206f92313fc31ccaf46dc47527",
+      "sha256": "a8bdf1cf19571b722d0fb264f27bb9292fb523e7678702cd685abfc2777c35e6",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3137,11 +3137,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "150f96649655c82471deb9e9d5a648ae184e534629bf8a8c7d41167ee8b60dd5",
+      "sha256": "bda5bee2f509ab46fc75f9a201976388db6c62806cc1f39e421ac8503b64c9c6",
       "executable": false
     },
     "package.json": {
-      "sha256": "69f6baaaa60619f0748a1b07ef6b5c1da88abc9f3c1a8d908db8b7bb489a8260",
+      "sha256": "18b9b909f109a8473d43dcbf8db023bf229a037067b42d7a8002021be54b1014",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3225,15 +3225,15 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "569550dd76056bef520d07b46b2c86e665ad5e9a9ccec1a15bce98faf953cc11",
+      "sha256": "17628d72add336527cc95424242a6fb8b70f2e3bde2d24fdc56432f111c1c4c9",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "9c31cccb78b7fe90f0d6f3e5c4f17ce1413d54aa22e9e88e1753e267b9823a0f",
+      "sha256": "6a6b0f7db77545d558539286c850969578d84d95012679682888b826b10317cc",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "d1d2679f30c211e3da0e8a08b62270fbe1db41f7d563b87d7bf50345dd500e73",
+      "sha256": "0c0c71c7257de5390cbab9d256848713d51f0d164c8f402dcaba446a7136cac0",
       "executable": false
     },
     "rer-project.json": {
@@ -4340,12 +4340,24 @@
       "sha256": "d757de07d47c809b58503f9b9cefcd65a493701e1852eaf02249350d34630b10",
       "executable": false
     },
+    "scripts/installer/journal-archive-policy.mjs": {
+      "sha256": "3df0663d9bb1857a34c3302be478b124f9f3fcc3c0ad009441cb1062e48dc168",
+      "executable": false
+    },
+    "scripts/installer/journal-requests.mjs": {
+      "sha256": "37e0680ede92e88c9239dbb2c4c96e55815aa89483f5b51db50687f8e83e7fd8",
+      "executable": false
+    },
+    "scripts/installer/journal-stops.mjs": {
+      "sha256": "a3a2935700b4e3fe463ac22752e839d150326a29251d9f4359608c8ea033fb8d",
+      "executable": false
+    },
     "scripts/installer/later-mail.mjs": {
       "sha256": "d1b57648c1bf58d506e60e929b3c4a7597b5d8c1f51414de3aed3662033cf984",
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "88c7e3c6dd31337be55fa853a845faf06a9560cea76979133214c90227ed2b94",
+      "sha256": "10fdceb4f6533d09d57d0b39a253158e84042e6f9bb35f5973a57dbf1a0dacdd",
       "executable": false
     },
     "scripts/installer/migration-ledger.mjs": {
@@ -4661,7 +4673,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "9db5c0fc3e7a37e68cd118975e7eb2a8acb0043b6c7e6fc66d662419c75bd3e5",
+      "sha256": "e4cad4516a56aac609cd31c6c9fd44d171f310a7e5554262426dd2c5031f0bf2",
       "executable": false
     },
     "size-check.json": {
@@ -15813,7 +15825,7 @@
       "executable": false
     },
     "src/ui/native/pages/email/AgentMail.jsx": {
-      "sha256": "a28fff18e9f888d107a9569ca1184904e9a69337123b42a87d3adb136ad0a27e",
+      "sha256": "5addb055fd0ac7f53c89373ee4327e462dd76e7613dfc34acaa14df3705fc335",
       "executable": false
     },
     "src/ui/native/pages/email/ConfirmFirst.jsx": {
@@ -15825,7 +15837,7 @@
       "executable": false
     },
     "src/ui/native/pages/email/EmailPreferences.jsx": {
-      "sha256": "8596e1db224de73419c6323b78f0ee8f0b99f0d440583216a9d43677da744170",
+      "sha256": "d65ce30fab51c496ffb310c0d5e9eac3bb1f07f56cf696f3101342107cfd2c2b",
       "executable": false
     },
     "src/ui/native/pages/email/EmailSender.jsx": {
@@ -15881,7 +15893,7 @@
       "executable": false
     },
     "src/ui/native/pages/EmailSettings.jsx": {
-      "sha256": "7d4c443e8a85f343430b37bc6b831fe3892109f285ad2338de2297d55f87eaab",
+      "sha256": "f7cf468eceecbc4a9a9da71c8da8f437e2c9880c6d59d1001a67d4ceb09b1036",
       "executable": false
     },
     "src/ui/native/pages/forms.jsx": {
@@ -16165,11 +16177,11 @@
       "executable": false
     },
     "src/ui/native/pages/OutsideDesk.jsx": {
-      "sha256": "8ee1f02529185ec2084f6906628f0dd8cdefad98023565c9bf28627aadf463f3",
+      "sha256": "7ea9d7029a4143cd971fa0667e4ee6e4e402f3cfc53ea4ab575180ec3625fa1c",
       "executable": false
     },
     "src/ui/native/pages/OutsideDeskConnect.jsx": {
-      "sha256": "efb850075f5d9f06f1be785d25b25bdc4e0c2cdbc1414ecec6c7dcdf5831da4b",
+      "sha256": "63ed1f7b434bb5023cc81cc923e55259d7dcbeae5bc7a8ee293b7a30afcb0f7f",
       "executable": false
     },
     "src/ui/native/pages/OutsideDeskReport.jsx": {
@@ -20772,6 +20784,10 @@
       "sha256": "5ff6ad7ee23c9de8a3bec439d07694babf3626718cdc8491eaab1bc0245b1405",
       "executable": false
     },
+    "tests/helpers/recovery/journal.mjs": {
+      "sha256": "3150a4754f3b5db77d8f040000d89c93eeea4f51f8f5b314fee43f8c66a171fd",
+      "executable": false
+    },
     "tests/helpers/recovery/journey.mjs": {
       "sha256": "bd36a91b82384710032bbb7db340770bd16c48aede271026772b22dde1f04940",
       "executable": false
@@ -21137,7 +21153,7 @@
       "executable": false
     },
     "tests/journeys/kit/app.mjs": {
-      "sha256": "7c75354abbd9a6621c4d8740ef80e2d88c686ae5b98dbba2b437bed1c414a345",
+      "sha256": "eee73982822e77c077895fa3653141c8f1afe59bdbf5c7dd695f94ff20562691",
       "executable": false
     },
     "tests/journeys/kit/browser-request.mjs": {
@@ -21225,7 +21241,7 @@
       "executable": false
     },
     "tests/journeys/restore.mjs": {
-      "sha256": "e0659ebbfa2e8481a2cf0c1543d3e38b14ee2abfbc7d986e7c5a0010dbf6d1b9",
+      "sha256": "ab4c6b36bccc56c260b111ea3dbc80ea2cffd845dd5594bcd897f2cbf022253c",
       "executable": false
     },
     "tests/journeys/runtime.mjs": {
@@ -21765,7 +21781,7 @@
       "executable": false
     },
     "tests/outside-desk/own-key.mjs": {
-      "sha256": "ef01bb6371763ab76f6fdfbb779139b399e2b3b941647fa016d7a8ddc08b5f1a",
+      "sha256": "fe24aaa44af1c2604f9cf8f67feb70ab497634da731ef62ee5d7bfbc48539194",
       "executable": false
     },
     "tests/outside-desk/plain-key.mjs": {

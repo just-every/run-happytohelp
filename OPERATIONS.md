@@ -69,19 +69,61 @@ original. If the original is unavailable or the files still disagree, preserve
 the installation and backup for investigation. Never edit storage to bypass
 the check.
 
-Stop dev before export, import or reset:
+Stop dev before export or import. On the stopped source run the export. On the empty destination run the import and setup.
 
 ```sh
 rer export --output exports/support.rer
-rer reset --yes
 rer import --input exports/support.rer --yes
 rer setup --owner-email you@example.com --answers .seed/local-answers.json
 ```
 
-For a move, skip reset and import into an empty destination. Keep the original
-stopped and intact until you have checked the attachments, decisions and mail
-receipts on the destination. To reverse before cutover, stop the destination
-and resume the original. Keep only one writer active.
+### Check a recovered desk before opening it
+
+**Keep the original stopped and intact.** Stop all writers, timers, scheduled work and delivery.
+Keep both copies isolated from customers, agents and providers. Use the latest intact backup you
+can verify from the stopped source, taken after the last erasure, contact request and pause.
+Check the source, date and digest against your records. Import that file alone into a fresh,
+empty destination. Skip reset. If the file is damaged or the history is uncertain, keep the desk
+closed. Obtain a verified current backup or export again from the stopped original. Never use a
+pre-erasure copy.
+
+**An older input plus `--journal` is a limited recovery option.** On 0.4.149 a successful import
+could lose a later contact restriction, Pause or the AI stop. Updating the code cannot repair a
+previous restore. Isolate any such copy and reconcile it against the stopped original, including
+work that may already have left the desk.
+
+- The normal command delegates to this checkout’s rer 0.2.282. It refuses a journal before
+  restoring data, even when a global launcher says 0.2.283. You may see `invalid_policy_module`.
+  Keep the pin. Do not drop the journal and retry the older input.
+- With a dispatcher that supports carrying these fields (tested directly with 0.2.283), a
+  matching later backup supplies the current **Asked not to be written to** mark, including a
+  correction, local Pause and the paired AI stop. The earlier backup supplies the ticket history,
+  audit history and unrelated settings. A mark on a message needs that same customer request on
+  the same ticket and project in both files. If only the later copy has it, import that copy alone.
+- A change to a stop request imported from another tool, a different format, a later erasure,
+  changed authority, a missing link or a less restrictive AI choice can also stop the import.
+  Some versions show only a command failure. Keep a failed target closed. A journal does not merge all later work, audit entries, external opt-out history or settings.
+  Read the result for omissions, including `laterStops.notCarried`. Check against your own records
+  even when the command reports success.
+
+**Preserve the later backup and its audit evidence.** A journal can apply a stop without adding
+the later audit entries for the contact request and the AI stop. A restore job can say complete
+while the inbox is still rebuilding. Keep the destination isolated until the import command itself
+finishes successfully and a person has checked the result. If interrupted, keep it stopped.
+
+**Have a person check the destination in isolation** before reconnecting anything. Check the owner,
+workspace and access, erasures, inbox counts, retained cases and files, and each restriction or correction. Follow
+the contact’s **Since** link to the actual message and author. Verify **Agents are paused**, AI off
+and the mode that would return on resume. Check automatic messages, waiting jobs, approvals,
+scheduled replies and delivery records. Repeat after startup and restart. An agent pause leaves
+human actions available. A contact restriction still allows some direct replies. Turning off
+email leaves chat available.
+
+Outside desk connections, colleague choices and write records stay with the original. A note or
+notification may already exist there. Check the other desk and reconcile every uncertain effect
+without replaying it. Do not restore credentials, restart the timer, resume agents or open traffic
+until the person responsible has confirmed it is safe. If anything disagrees, stop the target.
+Keep one writer and preserve any later work before considering a return to the original.
 
 Export creates a new owner-only archive with integrity and explicit exclusions.
 It includes supported domain rows, native identities/password hashes and FILES

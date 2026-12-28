@@ -32,10 +32,11 @@
 # HappyToHelp
 
 Staying with Zendesk or Freshdesk? Start with [Keep your help desk](docs/keep-your-desk.md): your team
-goes on working there, and your agent leaves drafts as private notes. With a key that you make yourself,
+goes on working there, and your agent can leave drafts as private notes. With a key that you make yourself,
 you choose what starts it:
 
-- **Ask your agent to look** whenever you want.
+- **Ask your agent to look** whenever you want. For a first try with Freshdesk,
+  [draft one reply in chat without leaving a note](docs/keep-your-desk.md#try-one-freshdesk-reply-in-chat).
 - **Or let your computer start it when a customer writes.** This is optional and off until you
   [turn the timer on](docs/keep-your-desk.md#start-your-agent-only-when-a-customer-waits). One start can leave several
   notes, also on older tickets, or none. Each start uses some of your Claude or Codex plan. While the computer sleeps, nothing starts.

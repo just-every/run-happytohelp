@@ -34,3 +34,8 @@ test('every derived table an import rebuilds stays out of the archive, so a rest
  assert.ok(rebuilt.length,'the rebuild statements name the derived tables')
  for(const table of rebuilt)assert.ok(excludedTable(table,archivePolicy),table+' is rebuilt by import and is not archived')
 })
+
+test('journal import refuses a missing request or another author before preparing the destination',async()=>{
+ const {journalRequest}=await import('../helpers/recovery/journal.mjs')
+ await journalRequest()
+})

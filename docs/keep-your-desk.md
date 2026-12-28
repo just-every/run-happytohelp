@@ -209,6 +209,7 @@ chosen staff address with eligible notes.
 | To | What | When |
 | --- | --- | --- |
 | Freshdesk | Your Freshdesk key, which ticket is asked for, and your agent's notes | Every minute, and when your agent works |
+| Each [job card service you choose](#let-your-agent-check-a-job-card) | A request for its tool list, then the desk ticket number on a lookup. Your model can see the returned card, including one from a local file | Only with your permission. Discovery at setup and before work, lookup on request |
 | Whoever runs your agent's model, such as Anthropic or OpenAI | What your agent reads: tickets, customers' names and email addresses, earlier answers to other customers and your team's private notes | Whenever your agent works, also when the timer starts it |
 | Where the programs come from, such as runeditrun.com, GitHub, npm and Cloudflare | Requests for downloads, for the newest version and for details of your internet connection. Nothing from your desk | When you install, start or update |
 
@@ -338,7 +339,7 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
   can still mean a longer wait. A quiet check on a running app ends there. A `look` by hand checks just once.
 - **If the computer goes off while your agent works,** the timer counts the interrupted start as a failure. The first retry for
   that message alone is due half an hour after the start, if the customer still waits. A new message can start the agent sooner.
-- **What it works on then can be more.** Without `--notify` your agent is not told which message started it. The usual words tell it to go through the
+- **What it works on then can be more.** Without `--notify` or [job cards](#let-your-agent-check-a-job-card) your agent is not told which message started it. The usual words tell it to go through the
   list of known waits, up to 100 tickets, the longest waiting first, and to leave a note for each that has no draft. That takes in customers who waited
   before you connected, and tickets it left without a draft earlier. So one new message can lead to several notes, and your agent may
   also leave none. To see beforehand what it may take up, ask it: “List who waits and has no draft yet. Write nothing.”
@@ -352,13 +353,13 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
   who waits. When the timer brings the app back and first finds no work to start, it asks once more after a short wait.
   The check itself uses no agent time. Each start uses some of your Claude or Codex plan, even if a teammate would
   have answered before the next interval. `--every 30` checks every half hour, so several questions can share a start.
-- **What your agent may do then.** What your key allows, and no more. Claude Code gets no tool that reads your files or runs commands.
-  Codex runs in its read-only mode: it changes no file, but it can read them. Other connections that you allowed your agent for
-  good stay open to it.
+- **What your agent may do then.** Your key limits what it can do in HappyToHelp. The ordinary Claude Code timer asks for
+  HappyToHelp and tool search. Codex read-only mode can still read files, run commands and use other allowed connections.
+  The timer adds no job card tools by default. With Claude Code you can [choose individual tools](#let-your-agent-check-a-job-card).
 - **What it is told.** To look at who waits, leave notes and follow your rules. `--words "…"` gives it your own words instead of all
   of that, and `--folder` a folder with your own `CLAUDE.md` or `AGENTS.md`.
 - **Your key** stays where your agent keeps it. The program reads it there for each look and neither copies nor shows it. When you give
-  your agent a new key, it uses that one. With `--notify`, run `on --notify` again for the new key.
+  your agent a new key, it uses that one. With desktop notices or job cards, run `on` again with all your options for the new key.
 - **When something is wrong,** for example your key has ended or HappyToHelp does not answer, `status` says so, and after half an hour the
   computer shows it once. When a start fails, for example because your plan is used up, it tries again after 30 minutes, then after
   one, two and four hours. After the fifth failure those messages do not start it again:
@@ -370,8 +371,108 @@ node scripts/desk-watch/main.mjs off                 # takes the timer and every
   `on` sets all of them anew, and what you leave out goes back to the usual. If you paused agents, resume them first: `on` ends with an
   error while they are paused. `off` also forgets which messages your agent was started for, so do not use it for an update.
 
-We tried it on a Mac with its own timer and with an invented Freshdesk, and the Linux part with a stand-in for its timer. Your own agent
-started this way we have not yet tried with a real plan, so read `status` after the first start.
+We tried it on a Mac with its own timer and with an invented Freshdesk, and the Linux part with a stand-in for its timer. Check your own setup with `status` after the first start.
+
+### Let your agent check a job card
+
+Job cards are off by default. If a customer asks whether an order is ready, Claude Code can check the card before asking your team.
+You choose each tool. The timer asks for a **private draft**. A person checks the facts and sends the reply.
+It does not come back just because a card changes.
+
+**Check who can see what first.** The service you name can learn the desk ticket number.
+The people who run your model can see the returned card. Facts can appear in private notes,
+in the proposed reply and in the agent's last output. Only choose a service allowed to see these
+numbers and a view safe for your agent to read. Check that it matches numbers to this desk alone.
+
+**Permission to read a card alone is not enough.** Your rules must also let your agent tell a customer
+what their own card says. Look for older rules like “No access to job cards” or “Never confirm an individual job”.
+The timer never changes or overrides your rules. Before turning cards on, check all three places.
+
+- **Settings → Your help desk → Rules for the answers**, including rules learned from replies
+- **the words you gave with `--words`**, kept as `words` in `~/.config/happytohelp/desk-watch/settings.json`
+- **any `CLAUDE.md` your agent reads** in the folder it works in, such as the one you chose with `--folder`
+
+If your firm wants the agent to share the recorded facts, you could use this rule.
+
+> You may read job cards and tell a customer what their own card records, with the time it was recorded.
+
+Have the person responsible resolve any conflict first. Leave the options out while access is in doubt.
+Keep other limits, such as who can promise a collection time. To replace a HappyToHelp rule, add the new one
+and remove the old one when no answer waits for your yes. [A changed rule makes a waiting answer useless](#when-somebody-writes-in-between).
+Check your rules again if you remove the cards.
+
+Give Claude Code a HappyToHelp **Look and work** key. Use a folder and computer you trust.
+Keep your usual options such as `--app` when you run either command below. Each `on` replaces the previous choice.
+
+**For a folder on this computer**, put a short plain text file for each ticket in a dedicated folder.
+For example, save the facts for ticket 2199 in `2199.txt` and include when they were recorded.
+Use UTF-8 and at most 16,000 bytes per file. Use ordinary files without links.
+
+```sh
+node scripts/desk-watch/main.mjs on \
+  --cards-for-model "$HOME/Job cards"
+```
+
+The result shows when the file was last saved and the time now, both in this computer’s local time.
+Copying or editing a file can change its save time. Use the date and time **on the card** for the job.
+For example, if the card says “Monday at 10 am, prints queued”, a file saved at noon still only tells you
+the prints were in the queue at ten. Check with the team before promising collection.
+
+This lets the model see the matching file. The timer opens only the file named for a current ticket.
+The agent cannot list the folder, choose another path or edit files with this tool.
+Keep the folder for **one desk** and remove obsolete cards. If you replace the folder, run `on` again.
+`--folder` sets the agent's working directory and grants no job card tool.
+
+**For a connected service**, check two things before sharing ticket numbers.
+
+1. Have the person who manages your job system give the connection read-only access to the relevant cards.
+   Check that it cannot write, send or run actions. A name like `find` and the service's own
+   `readOnlyHint` cannot prove this. Your firm verifies the account and what the tool actually does.
+2. Check the connection in Claude Code. In this example it is called `jobs` and its tool is `find`.
+
+```sh
+node scripts/desk-watch/main.mjs on \
+  --also jobs.find --share-ticket-number
+node scripts/desk-watch/main.mjs status
+```
+
+For two tools, include both `--also jobs.find` and `--also bench.progress` on that line.
+`--share-ticket-number` authorizes the lookup with **each** named service. Each receives its own
+connection credentials and the ticket number from HappyToHelp. The timer never forwards customer words,
+email addresses or an agent's search terms to it.
+
+**What fits.** The timer reads a static HTTP MCP entry in Claude Code's `.claude.json` for the
+working folder or user. Use HTTPS, or HTTP on loopback, with only a fixed Bearer header or no headers.
+Use a stateless service that accepts MCP 2026-07-28 and returns JSON. Its complete `tools/list` must
+include the exact tool once with `annotations.readOnlyHint` true. It must accept a call like
+`{"ticket":"2199"}` with no other required fields. Return a short text or structured card with the
+job reference and when it was updated. Keep it under 16,000 characters. A general sheet search
+or a connected command is outside this permission. For a service, the timer adds only the time now
+on this computer. The service must supply any record time.
+
+**During work.** The timer gives Claude Code a private connection for this start. It offers list, read,
+earlier answers, a private draft and only your chosen lookups. The agent must first open a ticket
+that triggered this start. HappyToHelp checks that the same message still waits before sharing its
+number. A missing or doubtful fact goes back to the team. Check the draft against the current card.
+Neither a successful start nor a tool listing shows that your agent actually used a card.
+
+**If it stops.** `status` names the choices and checks local connections without contacting the services.
+When work is due the timer checks the desk and advertised tools. If a connection, key or definition
+changes, check it before running `on` again. A blocked start leaves the message for another look.
+A rejected setup leaves the old choices in place. Check `status`. A client that refuses a private
+MCP configuration cannot use this option. Codex cannot isolate these reads in the timer's read-only
+mode, so the timer refuses the option there.
+
+**Remove a tool** by running `on` again with the choices you want to keep. To remove them all, omit
+`--also`, `--share-ticket-number` and `--cards-for-model`. Check `status`. A request already under way can finish.
+This keeps the history of starts. It leaves facts in existing drafts, notes and other records.
+To revoke a key, stop it separately with the service that issued it. Check the agent’s connections too.
+
+**Going back to 0.4.153?** Follow the [return steps](https://github.com/just-every/run-happytohelp/blob/v0.4.154/RELEASE.md#returning-to-04153).
+Remove the card options first as above. The timer runs a copy of the program. Run `on` again from the
+0.4.153 folder with your other options. That version refuses the card options and leaves the previous
+timer in place if you include them. Never use `off` for an update or return. It erases the history.
+If you go back further to 0.4.152, [take one file along](#if-you-go-back-to-04152) too.
 
 #### Get a desktop notice for Freshdesk
 

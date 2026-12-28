@@ -10,6 +10,7 @@ import {checkDesk,waiting} from './desk.mjs';
 import {lastQueue,look,silentAfter} from './look.mjs';
 import {Trouble,home,keep,open,paths,settings,state} from './store.mjs';
 import {optIn} from './review.mjs';
+import {readerConnections,inspect,selections} from './readers.mjs';
 import {timer} from './timer.mjs';
 
 const every=[1,2,3,5,10,15,20,30,60];
@@ -27,6 +28,12 @@ const usage=`Starts your agent when a customer waits in the Zendesk or Freshdesk
   --every    minutes between two looks: ${every.join(', ')}
   --words    what your agent is told, in place of the usual words
   --folder   the folder your agent works in, such as one with your own CLAUDE.md or AGENTS.md
+  --also jobs.find --share-ticket-number
+             Claude Code only. Check that the account can only read. Repeat --also for each tool.
+             Allow each named service to receive a waiting ticket number and your model to see the card.
+             Codex read-only mode still allows shell commands and file reads, so job cards stay off there.
+  --cards-for-model DIR
+             Claude Code only. Let your model read a short local file such as 2199.txt for waiting ticket 2199.
   --server   the name of the connection in your agent, if it is not happytohelp`;
 const say=line=>process.stdout.write(line+'\n');
 const time=at=>at==null?'not recorded':new Date(at).toLocaleString();
@@ -38,20 +45,35 @@ function find(name,is=()=>true){
 // A timer starts with an almost empty environment. These say where the agent is and where it keeps its sign-in, and where rer keeps what runs. None is a secret.
 const carried=['PATH','CLAUDE_CONFIG_DIR','CODEX_HOME','LANG','RER_HOME','RER_SERVERS_DIR'];
 
+function permissions(chosen){
+ if(!chosen.readers){
+  say('No job card tools selected.'+(chosen.agent==='codex'?' Codex can still read files, run shell commands and use other allowed connections.':''));
+  return;
+ }
+ const {tools}=chosen.readers,remote=tools.filter(tool=>!tool.folder),local=tools.find(tool=>tool.folder);
+ if(remote.length)say(`Job cards: ${remote.map(tool=>tool.name).join(', ')}. Each may receive the ticket number.`);
+ if(local)say(`Job card folder: ${JSON.stringify(local.folder.path)}. One numbered text file per waiting ticket.`);
+ say('Permission to read a card alone is insufficient. Check your desk rules, --words and CLAUDE.md for older rules that forbid sharing what it says or confirming a job. The timer never changes your rules.');
+ say('If your firm agrees, a rule could say “You may read job cards and tell a customer what their own card records, with the time it was recorded.”');
+ say('Your model may see the card. A person checks and sends the reply. Run on again with your other options to remove card tools and keep history. This leaves keys and existing drafts in place.');
+}
 async function on(options){
  const minutes=Number(options.every??5),agent=options.agent??'claude';
  if(!every.includes(minutes))throw new Trouble(`--every takes one of ${every.join(', ')}.`);
  if(!Object.hasOwn(agents,agent))throw new Trouble('--agent takes claude or codex.');
+ const choices=selections(options);
  const command=find(agent);
  if(!command)throw new Trouble(`The command ${agent} was not found on this computer. Install ${agents[agent].name} and sign in to it first.`);
- const place=timer(),chosen={agent,command,server:options.server??'happytohelp',every:minutes,folder:options.folder?resolve(options.folder):paths.folder,words:options.words??(options.notify?'Follow the desk rules. Report briefly what you could not answer.':words),env:Object.fromEntries(carried.flatMap(name=>process.env[name]?[[name,process.env[name]]]:[]))};
+ const place=timer(),chosen={agent,command,server:options.server??'happytohelp',every:minutes,folder:options.folder?resolve(options.folder):paths.folder,words:options.words??(options.notify||choices?'Follow the desk rules. Report briefly what you could not answer.':words),env:Object.fromEntries(carried.flatMap(name=>process.env[name]?[[name,process.env[name]]]:[]))};
  if(options.folder&&!existsSync(chosen.folder))throw new Trouble(`There is no folder ${chosen.folder}.`);
  // Asked before anything is set, so that what is missing is said now and not found out one evening.
  const desk=connection(chosen);
  await checkDesk(desk);
+ if(choices)chosen.readers=await inspect(chosen,desk,choices);
  if(options.notify)chosen.notify=await optIn(desk,settings()?.notify);
  const read={},now=(await waiting(desk,undefined,read)).length;
  if(options.app)chosen.app=await ownCopy(desk.address);
+ if(choices)readerConnections(chosen,connection(chosen));
  open();mkdirSync(paths.folder,{recursive:true});
  // A copy, so that the timer still finds it when this folder is moved or replaced by a newer version.
  const here=realpathSync(fileURLToPath(new URL('.',import.meta.url)));
@@ -62,8 +84,9 @@ async function on(options){
  say(`On. This computer now asks HappyToHelp every ${minutes===1?'minute':`${minutes} minutes`} whether a customer waits, day and night while it is awake.
 ${agents[agent].name} starts only when somebody does, once for each message, and each start uses some of your plan.
 ${chosen.notify?'Freshdesk notices go to this signed-in desktop only. Check your open tickets. The desktop can hide notices. A new private note starting with the question reference and colon can use another start for one fresh draft. A person sends the answer.\n':''}${chosen.app?`It also brings back HappyToHelp in ${chosen.app} when that ended and you did not stop it: after you sign in again, or with the next look.\n`:/^https:/.test(desk.address)?'':'HappyToHelp runs on this computer. After a restart it stays off until you start it. To have it brought back, run on again with --app.\n'}Saved messages waiting: ${now}${read.partial?' or more':''}. The timer checks for changes before starting your agent.
-It uses the key that ${agents[agent].name} already has. When that key ends, give your agent a new one${chosen.notify?' and run on --notify again with your options':': this program then uses that'}.
+It uses the key that ${agents[agent].name} already has. When that key ends, give your agent a new one${chosen.notify||chosen.readers?' and run on again with all your options':''}.
 To end it: node ${join(paths.program,'main.mjs')} off`);
+ permissions(chosen);
 }
 function reportStart(run){
  const messages=run.for===1?'message':'messages';
@@ -81,6 +104,12 @@ function status(){
  const present=timer().on(),now=Date.now(),queue=lastQueue(seen);
  const attempt=trouble?trouble.last_at:looked_at,limit=silentAfter(chosen.every);
  say(`Timer ${present?'present':'missing'}. Configured for ${agents[chosen.agent].name} every ${chosen.every} min.`);
+ permissions(chosen);
+ if(chosen.readers){
+  Object.assign(process.env,chosen.env);
+  try{readerConnections(chosen,connection(chosen));say('Local connections match. The timer checks the desk and tool definitions before a start.');}
+  catch(error){if(!(error instanceof Trouble))throw error;say('TROUBLE: '+error.message);process.exitCode=1;}
+ }
  if(chosen.notify){
   say('Freshdesk notices on this desktop. A private answer with the question reference can use another start. A new key or desk needs on --notify again.');
   if(seen.notice)say(`Last notice attempt: ${time(seen.notice.at)}. ${seen.notice.accepted===true?'Desktop command succeeded. Display unknown.':seen.notice.accepted===false?'Desktop command failed. Check Freshdesk.':'Result unknown. Check Freshdesk.'}`);
@@ -129,9 +158,10 @@ async function once({timed}){
 }
 
 try{
- const {values,positionals:[command,...more]}=parseArgs({args:process.argv.slice(2),strict:true,allowPositionals:true,options:{notify:{type:'boolean'},app:{type:'boolean'},agent:{type:'string'},every:{type:'string'},words:{type:'string'},folder:{type:'string'},server:{type:'string'},timed:{type:'boolean'},help:{type:'boolean'}}});
+ const {values,positionals:[command,...more]}=parseArgs({args:process.argv.slice(2),strict:true,allowPositionals:true,options:{'cards-for-model':{type:'string'},also:{type:'string',multiple:true},'share-ticket-number':{type:'boolean'},notify:{type:'boolean'},app:{type:'boolean'},agent:{type:'string'},every:{type:'string'},words:{type:'string'},folder:{type:'string'},server:{type:'string'},timed:{type:'boolean'},help:{type:'boolean'}}});
  const run={on,status,off,look:once}[command];
  if(values.help||!command)say(usage);
+ else if(command!=='on'&&(values.also||values['share-ticket-number']||values['cards-for-model']!==undefined))throw new Trouble('Choose job card tools with on only.');
  else if(!run||more.length){process.stderr.write(usage+'\n');process.exitCode=2;}
  else await run(values);
 }catch(error){

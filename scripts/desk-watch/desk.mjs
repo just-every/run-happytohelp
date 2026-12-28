@@ -13,15 +13,22 @@ const refusals={
  policy_blocked:()=>new Trouble('Your rules at /agents block reading who waits.'),
  rate_limited:()=>new Trouble('HappyToHelp had too many calls in this minute.'),
 };
-async function call({address,key},name,args){
+/** Stateless MCP over HTTP. Discovery never includes a ticket. */
+export async function request({address,key},name,args){
+ const method=name?'tools/call':'tools/list',id=randomUUID();
+ const params={...(name?{name,arguments:args}:{}),_meta:{[prefix+'protocolVersion']:version,[prefix+'clientCapabilities']:{}}};
+ const response=await fetch(address,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30_000),
+  headers:{...(key?{Authorization:`Bearer ${key}`}:{}),'Content-Type':'application/json',Accept:'application/json, text/event-stream','MCP-Protocol-Version':version,'Mcp-Method':method,...(name?{'Mcp-Name':name}:{})},
+  body:JSON.stringify({jsonrpc:'2.0',id,method,params})});
+ const body=await response.json().catch(()=>null);
+ return {response,body,id};
+}
+export async function call(desk,name,args){
  let response,body;
  try{
-  response=await fetch(address,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30_000),
-   headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json',Accept:'application/json, text/event-stream','MCP-Protocol-Version':version,'Mcp-Method':'tools/call','Mcp-Name':name},
-   body:JSON.stringify({jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{[prefix+'protocolVersion']:version,[prefix+'clientCapabilities']:{}}}})});
-  body=await response.json().catch(()=>null);
- }catch{throw new Unanswered(`HappyToHelp did not answer at ${new URL(address).host}.`);}
- if(response.status>=500)throw new Trouble(`HappyToHelp did not answer at ${new URL(address).host} (${response.status}).`);
+  ({response,body}=await request(desk,name,args));
+ }catch{throw new Unanswered(`HappyToHelp did not answer at ${new URL(desk.address).host}.`);}
+ if(response.status>=500)throw new Trouble(`HappyToHelp did not answer at ${new URL(desk.address).host} (${response.status}).`);
  if(response.status===401)throw new Trouble(`HappyToHelp no longer takes the key. It ended or was stopped. ${newKey}`);
  const result=body?.result,code=body?.error?.data?.code??result?._meta?.['com.runeditrun/error']?.code;
  if(args.watch&&code==='insufficient_scope')throw new Trouble('--notify needs Freshdesk and a Look and work key without customer replies.');

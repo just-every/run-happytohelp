@@ -668,7 +668,13 @@ node scripts/desk-watch/main.mjs off       # takes the timer away again
   note. Each starts your agent once, and again only if that start failed. After five failed starts it is not tried again:
   [look yourself then](docs/keep-your-desk.md#when-five-starts-have-failed). Who already waited when you connected the desk
   starts nobody until they write again.
-- **What it then works on can be more.** The usual words send your agent through the list of known waits, older tickets too:
+- **Job cards are optional.** With Claude Code, [choose individual reading tools](docs/keep-your-desk.md#let-your-agent-check-a-job-card)
+  only after checking the service's permissions and who can see the information. First check your desk rules, `--words`
+  and `CLAUDE.md` for older rules against reading cards or telling customers what their own cards record.
+  You need both permissions. The timer never changes your rules. The timer can share
+  a waiting ticket number with each selected tool. Your model can see the card. Codex cannot isolate this access.
+  Run `on` without the card options to remove them and preserve history.
+- **What it then works on can be more.** Without job cards or desktop notices the usual words send your agent through the list of known waits, older tickets too:
   up to 100, on tickets that the person who connected the desk can see. One start can leave several notes or none. The guide says
   [how to narrow that](docs/keep-your-desk.md#start-your-agent-only-when-a-customer-waits).
 - **If someone writes while your agent works,** the timer checks again after a successful run. It can start your agent again
@@ -682,7 +688,7 @@ node scripts/desk-watch/main.mjs off       # takes the timer away again
   the agent from starting.
 - **What it cannot do.** A **Look and work** key leaves private notes only. A person on your team sends every answer.
 
-After an update of HappyToHelp, run `on` again with the same options. Before you go back to 0.4.152, [take one file along](docs/keep-your-desk.md#if-you-go-back-to-04152). Do not run `off` first: the timer then forgets which messages
+After an update of HappyToHelp, run `on` again with the same options. On return to 0.4.153 [remove the card options](docs/keep-your-desk.md#let-your-agent-check-a-job-card) first and repeat `on` from that version. Before going back to 0.4.152, [take one file along](docs/keep-your-desk.md#if-you-go-back-to-04152). Do not run `off` first: the timer then forgets which messages
 it already started your agent for.
 
 ### Remove a deployment

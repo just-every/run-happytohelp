@@ -6,6 +6,7 @@ import {handoff} from './follow-up.mjs'
 import {draftOrder} from './draft-order.mjs'
 import {deskWatch} from './desk-watch.mjs'
 import {deskReview} from './desk-watch-review.mjs'
+import {cardJourney} from './desk-watch-cards.mjs'
 import {notifyColleague} from './notify-colleague.mjs'
 import {deskWatchReturnJourney} from './desk-watch-return.mjs'
 import {deskWatchStatusJourney} from './desk-watch-status.mjs'
@@ -111,6 +112,7 @@ export async function ownKeyKeptDeskJourney(){
   deskWatchStatusJourney();await deskWatchReturnJourney()
 
   await notifyColleague({app,played,owner,desks,work,call,settle})
+  await cardJourney({watch,played,sync,pause:paused=>owner('/agents/api/pause',{paused})})
 
   // A key from before keys opened a kept desk goes on as it was made.
   await app.sql("UPDATE agent_door_installer_grants SET scopes=(SELECT json_group_array(value) FROM json_each(scopes) WHERE value NOT LIKE '%outside_desk%') WHERE id=?",look.id)

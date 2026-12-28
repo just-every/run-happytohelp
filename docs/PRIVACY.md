@@ -68,6 +68,14 @@ Its last agent output may include private information. `off` removes the timer's
 history or your agent's records. An answer with a question reference can start your agent again. Its model
 provider may then see ticket details and private notes just as on other starts.
 
+With [job card lookups](keep-your-desk.md#let-your-agent-check-a-job-card), each service you select
+learns when the timer checks its tools. On a lookup it receives the desk ticket number, using its
+own connection. For a local folder, the timer keeps its path and identity. The model provider can
+see the card even when it came from a local file. A draft and the last agent output may include
+facts from it. The timer saves tool names and fingerprints of the connections and definitions.
+It keeps the ticket and message identifiers for the current start. Replacing the selection keeps
+the history of starts. Removing the timer does not delete other services' records.
+
 [Asking Freshdesk to notify a colleague](keep-your-desk.md#ask-freshdesk-to-notify-a-colleague) is a separate
 choice. It can put private ticket text in email and phone previews, even on a local installation.
 

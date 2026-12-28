@@ -14,7 +14,7 @@ export async function deskWatch(app,key){
  const server=createServer(async(request,response)=>{
   const parts=[];for await(const part of request)parts.push(part)
   if(request.url==='/work'){
-   await work?.(Buffer.concat(parts).toString())
+   await work?.(Buffer.concat(parts).toString(),(await readFile(join(home,'args'),'utf8')).split('\0').slice(0,-1))
    response.end('0');return
   }
   const {authorization,'content-type':type,accept,'mcp-method':method,'mcp-name':name,'mcp-protocol-version':version}=request.headers
@@ -23,12 +23,14 @@ export async function deskWatch(app,key){
  })
  await new Promise(done=>server.listen(0,'127.0.0.1',done));await mkdir(bin)
  const script=async(name,lines)=>{await writeFile(join(bin,name),'#!/bin/sh\n'+lines);await chmod(join(bin,name),0o755)}
- await script('claude',`echo "$@" >>'${starts}'\nexit "$(curl --noproxy '*' -s --max-time 20 --data-binary @- http://127.0.0.1:${server.address().port}/work)"\n`)
+ await script('claude',`echo "$@" >>'${starts}'\nprintf '%s\\000' "$@" >'${home}/args'\nexit "$(curl --noproxy '*' -s --max-time 20 --data-binary @- http://127.0.0.1:${server.address().port}/work)"\n`)
+ await script('codex',`echo "$@" >>'${starts}'\nexit 1\n`)
  for(const name of ['osascript','notify-send'])await script(name,`echo "$@" >>'${alerts}'\n`)
  await script('crontab',`case "$1" in -l) cat '${noted}' 2>/dev/null;; -) cat >'${noted}';; esac\n`)
  await script('launchctl',`case "$1" in print) test -e '${noted}';; bootstrap) cat "$3" >'${noted}';; bootout) rm '${noted}';; esac\n`)
  await writeFile(join(home,'.claude.json'),JSON.stringify({mcpServers:{happytohelp:{type:'http',url:`http://127.0.0.1:${server.address().port}/mcp`,headers:{Authorization:'Bearer '+key}}}}))
  return {
+  home,
   run:(...args)=>new Promise((done,failed)=>{
    const child=spawn(process.execPath,[program,...args],{env:{HOME:home,PATH:`${bin}:${process.env.PATH}`}});let said=''
    child.stdout.on('data',part=>{said+=part});child.stderr.on('data',part=>{said+=part});child.once('error',failed)

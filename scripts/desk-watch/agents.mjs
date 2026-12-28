@@ -2,22 +2,37 @@ import {execFileSync,spawn} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {Trouble} from './store.mjs';
 
 const json=path=>{try{return JSON.parse(readFileSync(path,'utf8'));}catch{return null;}};
 /** The entry that the agent itself uses: the one for this folder alone goes before the one for every folder. */
 function claude({server,folder}){
  const own=json(join(process.env.CLAUDE_CONFIG_DIR??homedir(),'.claude.json'));
- const entry=[own?.projects?.[folder],own].map(place=>place?.mcpServers?.[server]).find(Boolean);
- return entry&&{address:entry.url,headers:entry.headers};
+ for(const place of [own?.projects?.[folder],own]){
+  if(!Object.hasOwn(place?.mcpServers??{},server))continue;
+  const entry=place.mcpServers[server];
+  return entry&&{address:entry.url,headers:entry.headers,entry};
+ }
 }
 function codex({server,command}){
  try{const {transport}=JSON.parse(execFileSync(command,['mcp','get',server,'--json'],{encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:30_000}));return {address:transport.url,headers:transport.http_headers};}
  catch{return null;}
 }
+function claudeArgs({server,session}){
+ const args=['-p','--permission-mode','dontAsk','--tools','ToolSearch'];
+ if(!session)return [...args,'--allowedTools',`mcp__${server}`];
+ // No addresses, keys, ticket identifiers or words in the command. This private
+ // stdio server dies with the start and exposes no pass-through MCP method.
+ const program=fileURLToPath(new URL('./card-session.mjs',import.meta.url));
+ const mcpServers={desk:{command:process.execPath,args:[program,session.id]}};
+ return [...args,'--strict-mcp-config','--mcp-config',JSON.stringify({mcpServers}),
+  '--setting-sources','project','--settings','{"disableAllHooks":true}','--disable-slash-commands',
+  '--no-chrome','--no-session-persistence','--allowedTools',session.names.map(name=>'mcp__desk__'+name).join(',')];
+}
 export const agents={
  // No tool of its own that reads files or runs commands: what a customer writes can ask for one.
- claude:{name:'Claude Code',connection:claude,args:({server})=>['-p','--permission-mode','dontAsk','--tools','ToolSearch','--allowedTools',`mcp__${server}`]},
+ claude:{name:'Claude Code',connection:claude,args:claudeArgs},
  codex:{name:'Codex',connection:codex,args:({server})=>['exec','--sandbox','read-only','--skip-git-repo-check','-c',`mcp_servers.${server}.default_tools_approval_mode="approve"`,'-']},
 };
 
@@ -27,9 +42,16 @@ export function connection(settings){
  if(!found?.address)throw new Trouble(`${agent.name} has no connection called “${settings.server}”. ${again}`);
  const key=/^Bearer (\S+)$/.exec(Object.entries(found.headers??{}).find(([name])=>name.toLowerCase()==='authorization')?.[1]??'')?.[1];
  if(!key||key.includes('${'))throw new Trouble(`The connection “${settings.server}” of ${agent.name} holds no key that this program can read. ${again}`);
- const {protocol,hostname}=new URL(found.address);
- if(protocol!=='https:'&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(hostname))throw new Trouble(`The connection “${settings.server}” does not use https, so the key is not sent.`);
+ if(!safeAddress(found.address))throw new Trouble(`Check the HTTPS address for “${settings.server}”. The key was not sent.`);
  return {address:found.address,key};
+}
+
+export function safeAddress(address){
+ try{
+  const {protocol,hostname,username,password,hash}=new URL(address);
+  return !username&&!password&&!hash&&!address.includes('${')&&
+   (protocol==='https:'||protocol==='http:'&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(hostname));
+ }catch{return false;}
 }
 
 /** Gives the agent its words and waits for it. Returns how it ended and the last it said. */

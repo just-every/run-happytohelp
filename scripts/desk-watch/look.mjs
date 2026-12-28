@@ -3,6 +3,7 @@ import {connection,start} from './agents.mjs';
 import {Stopped,bringBack} from './app.mjs';
 import {Paused,checkDesk,waiting} from './desk.mjs';
 import {confirm,instructions,notify,review,sameConnection} from './review.mjs';
+import {readerConnections,guidance,inspect,session} from './readers.mjs';
 import {Trouble,Unanswered,keep,lock,paths,settings as chosen,state,write} from './store.mjs';
 import {tell} from './timer.mjs';
 
@@ -75,7 +76,13 @@ async function once(settings,{timed,held,still,returnedAddress}){
   targets.clear();
   const read={},customers=await waiting(desk,targets,read);
   const result=settings.notify&&await review(desk,settings.notify,seen,checking);
+  // Discovery sends no ticket. Keep the live check after it, immediately before
+  // the start, and leave a blocked wait unconsumed for the next look.
+  if(settings.readers&&!checking&&(customers.some(id=>!seen.done.includes(id))||result?.answers.length)){
+   await inspect(settings,desk);
+  }
   const checks=await confirm(desk,targets,seen,{checking,now,answers:result?.answers});
+  if(settings.readers)readerConnections(settings,connection(settings));
   // A disconnected desk can also return an empty event list. Check the
   // connection before counting a disappearance or clearing an incomplete read.
   if(result||checks||checking||seen.partial){
@@ -96,6 +103,7 @@ async function once(settings,{timed,held,still,returnedAddress}){
  };
  try{
   desk=connection(settings);
+  if(settings.readers)readerConnections(settings,desk);
   if(returnedAddress&&desk.address!==returnedAddress)return {says:'The connection was changed meanwhile.'};
   try{ids=await queue();seen.app=undefined;}
   catch(error){
@@ -116,7 +124,7 @@ async function once(settings,{timed,held,still,returnedAddress}){
   if(!(error instanceof Trouble))throw error;
   const trouble={since:now,...seen.trouble,last_at:now,looks:(seen.trouble?.looks??0)+1,what:error.message};
   // A computer that wakes up has no network for a moment.
-  if(timed&&still()&&!trouble.told&&trouble.looks>2&&now-trouble.since>=tellAfter){tell(settings.notify?'The timer needs attention. Check status.':error.message);trouble.told=true;}
+  if(timed&&still()&&!trouble.told&&trouble.looks>2&&now-trouble.since>=tellAfter){tell(settings.notify||settings.readers?'The timer needs attention. Check status.':error.message);trouble.told=true;}
   save({...seen,stopped:undefined,trouble});return {says:error.message,failed:true};
  }
  Object.assign(seen,{looked_at:now,trouble:undefined,paused:undefined,stopped:undefined,waits:partial?undefined:ids.length,partial:partial||undefined});
@@ -131,12 +139,17 @@ async function once(settings,{timed,held,still,returnedAddress}){
  // A new message is tried at once, and that try does not use up one of the later ones.
  const begun={at:now,ids:fresh,count:early?retry.count:(retry?.count??0)+1,until:early?retry.at:undefined};
  let work=settings;
- if(settings.notify){
+ if(settings.notify||settings.readers){
   if(!sameConnection(settings,desk))return {says:'The connection was changed meanwhile.'};
   const extra=answers.filter(item=>fresh.includes(item.id));
   // A private answer asks for one attempt, even if the computer goes off before its result comes back.
   if(extra.length){begun.answers=extra.length;seen.handled.push(...extra.map(({id,at})=>({id,at})));}
   work={...settings,words:instructions(settings.words,fresh,targets,extra)};
+  if(settings.readers){
+   begun.session=session(settings,fresh,targets,extra);
+   work.session=begun.session;
+   work.words+=guidance(settings.readers);
+  }
  }
  if(!still())return {says:'The timer was changed meanwhile.'};
  // Written down before the start, so that a restart of the computer in the middle starts nobody twice at once.

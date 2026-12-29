@@ -6785,16 +6785,20 @@
     {
       "path": "src/vendor/agent-base/modules/agent-door/own-key-connection.ts",
       "originPath": "modules/agent-door/own-key-connection.ts",
-      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "revision": "71d0013214e9ea969cc97ad0ac8375b29382b822",
       "files": {
-        "src/vendor/agent-base/modules/agent-door/own-key-connection.ts": "ba618c417bae0dd7863b4b931e6938a14ee3f05e933942762d303565ee9dd022"
+        "src/vendor/agent-base/modules/agent-door/own-key-connection.ts": "a52bf6ea4bbe9b36a016ebf12f86e16a002a3b64d7325c24807acd7de147e7bc"
       },
       "modes": {
         "src/vendor/agent-base/modules/agent-door/own-key-connection.ts": "100644"
       },
       "originFiles": [
         "modules/agent-door/own-key-connection.ts"
-      ]
+      ],
+      "rerRelease": {
+        "version": "0.2.287",
+        "revision": "71d0013214e9ea969cc97ad0ac8375b29382b822"
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/own-key-script.ts",
@@ -6813,9 +6817,9 @@
     {
       "path": "src/vendor/agent-base/modules/agent-door/own-keys-page.ts",
       "originPath": "modules/agent-door/own-keys-page.ts",
-      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "revision": "71d0013214e9ea969cc97ad0ac8375b29382b822",
       "files": {
-        "src/vendor/agent-base/modules/agent-door/own-keys-page.ts": "fe7b4d974b53d9590a265fee1c6a38125a25ef0aba38441e52e89a66ad7b1c61"
+        "src/vendor/agent-base/modules/agent-door/own-keys-page.ts": "92ff4da3068d6b2e00e527b6d3ce00abdbe9c7b75ff8556fae274670554a0b52"
       },
       "modes": {
         "src/vendor/agent-base/modules/agent-door/own-keys-page.ts": "100644"
@@ -6823,12 +6827,16 @@
       "originFiles": [
         "modules/agent-door/own-keys-page.ts"
       ],
+      "rerRelease": {
+        "version": "0.2.287",
+        "revision": "71d0013214e9ea969cc97ad0ac8375b29382b822"
+      },
       "adapted": {
-        "src/vendor/agent-base/modules/agent-door/own-keys-page.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+        "src/vendor/agent-base/modules/agent-door/own-keys-page.ts": "71d0013214e9ea969cc97ad0ac8375b29382b822"
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/own-keys-page.ts": {
-          "sha256": "3d39b4eae9dfee2d213855fecb831c5baab5d08184e6774570ae145964887408",
+          "sha256": "d5acf665c9bdeb6f7b57d55228f9a1aa66d815e4f103e8dd183a12829d036d10",
           "mode": "100644"
         }
       }
@@ -6836,9 +6844,9 @@
     {
       "path": "src/vendor/agent-base/modules/agent-door/own-keys.ts",
       "originPath": "modules/agent-door/own-keys.ts",
-      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "revision": "71d0013214e9ea969cc97ad0ac8375b29382b822",
       "files": {
-        "src/vendor/agent-base/modules/agent-door/own-keys.ts": "be6e895bdb726269ceceb40b425221113deadacf6a7f10ad9adad4a792b3f7f1"
+        "src/vendor/agent-base/modules/agent-door/own-keys.ts": "fff342a13a3973a5c04d46711c743e2db22cce621104b5f240290ba7c2e8ff00"
       },
       "modes": {
         "src/vendor/agent-base/modules/agent-door/own-keys.ts": "100644"
@@ -6846,12 +6854,16 @@
       "originFiles": [
         "modules/agent-door/own-keys.ts"
       ],
+      "rerRelease": {
+        "version": "0.2.287",
+        "revision": "71d0013214e9ea969cc97ad0ac8375b29382b822"
+      },
       "adapted": {
-        "src/vendor/agent-base/modules/agent-door/own-keys.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+        "src/vendor/agent-base/modules/agent-door/own-keys.ts": "71d0013214e9ea969cc97ad0ac8375b29382b822"
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/own-keys.ts": {
-          "sha256": "316b861ad15dcccba98f7370d7ab60fb3b545ceae475e73dcdf34c630c1e8240",
+          "sha256": "4d967feb0bf59c6d646cf352a9c4db428539ec7a58784cc4d564eec95d9a7f0a",
           "mode": "100644"
         }
       }

@@ -2,7 +2,7 @@ import { auditInsert, newAudit } from './audit.ts'
 import type { Work } from './activity.ts'
 import { BodyTooLarge, REQUEST_BYTES, boundedText } from './body.ts'
 import { error, json } from './errors.ts'
-import { ownKeyConnection } from './own-key-connection.ts'
+import { OWN_KEY_TOKEN, ownKeyConnection } from './own-key-connection.ts'
 import { businessRole } from './people.ts'
 import { unproven } from './person-proof.ts'
 import type { AgentDoorOptions, Person, Principal, Runtime } from './types.ts'
@@ -30,7 +30,7 @@ export const OWN_KEYS_PAGE = '/agents/keys'
 export const OWN_KEYS_API = '/agents/api/keys'
 export const KEY_DAYS = [7, 30, 90] as const
 export const KEY_NAME_LENGTH = 60
-const MAX_DAYS = 90, DAY = 86400000, TOKEN = /^rerk_[0-9a-f]{64}$/, MADE = 'agent-door.agent-key.made'
+const MAX_DAYS = 90, DAY = 86400000, MADE = 'agent-door.agent-key.made'
 // Own keys share agent_door_installer_grants. Each is an agent of its own, `own:<id>`, where an installer's is `installer:<id>`;
 // `job` holds the choice and `kid` the maker's access version. A door that predates own keys finds no such kid and admits none.
 const OWN = "g.agent GLOB 'own:*'"
@@ -84,7 +84,7 @@ export function withOwnKeys(options: AgentDoorOptions): AgentDoorOptions {
   return { ...options, async localCredentials(request) {
     const token = request.headers.get('authorization')?.match(/^Bearer[ \t]+(rerk_\S*)$/i)?.[1]
     if (token === undefined) return await options.localCredentials?.(request) ?? null
-    if (!TOKEN.test(token)) return null
+    if (!OWN_KEY_TOKEN.test(token)) return null
     const row = await options.db.prepare(`SELECT g.*,COALESCE(a.revoked,0) AS agent_revoked FROM agent_door_installer_grants g
       LEFT JOIN agent_door_agents a ON a.id=g.agent WHERE g.token_hash=? AND ${OWN}`).bind(await digest(token)).first<KeyRow>()
     if (!row || keyState(options, row, (await ownerAccess(options, row.sponsor)).version) !== 'active') return null
@@ -138,7 +138,7 @@ async function makeOwnKey(rt: Runtime, request: Request, maker: Person): Promise
       .bind(id, await digest(token), agent, version, agent, name, access, JSON.stringify(scopes), person.id, madeAt, endsAt),
     await auditInsert(rt, row),
   ])
-  return json({ key: { id, agent, name, access, scopes, ends_at: new Date(endsAt).toISOString(), token }, connect: ownKeyConnection(rt.options, token) }, 201)
+  return json({ key: { id, agent, name, access, scopes, ends_at: new Date(endsAt).toISOString(), token }, connect: ownKeyConnection(rt.options, { id, token }) }, 201)
 }
 
 /** GET lists the keys, POST {name, access, days} makes one. The caller already holds a person's session on this origin.

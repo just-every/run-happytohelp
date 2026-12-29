@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "8c4d01a1c489b298a0adad25fe58ea21b9f2df691f41becce2cfb6da75f58e5e",
+      "sha256": "549b968344b6875a732d622dc7ec8b67e9e918521722a362dda06d7537a13077",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -17197,7 +17197,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/own-key-connection.ts": {
-      "sha256": "ba618c417bae0dd7863b4b931e6938a14ee3f05e933942762d303565ee9dd022",
+      "sha256": "a52bf6ea4bbe9b36a016ebf12f86e16a002a3b64d7325c24807acd7de147e7bc",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/own-key-script.ts": {
@@ -17205,11 +17205,11 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/own-keys-page.ts": {
-      "sha256": "3d39b4eae9dfee2d213855fecb831c5baab5d08184e6774570ae145964887408",
+      "sha256": "d5acf665c9bdeb6f7b57d55228f9a1aa66d815e4f103e8dd183a12829d036d10",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/own-keys.ts": {
-      "sha256": "316b861ad15dcccba98f7370d7ab60fb3b545ceae475e73dcdf34c630c1e8240",
+      "sha256": "4d967feb0bf59c6d646cf352a9c4db428539ec7a58784cc4d564eec95d9a7f0a",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/owner-response.ts": {

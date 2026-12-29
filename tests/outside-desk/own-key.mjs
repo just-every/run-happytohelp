@@ -73,7 +73,7 @@ export async function ownKeyKeptDeskJourney(){
   assert.deepEqual([await heard(),await time()],[[],0],'who already waited starts nobody')
 
   // The owner's computer asks who waits. It has its timer, and nobody is started for whoever waited before.
-  const watch=await deskWatch(app,work.token);ends.push(()=>watch.close());assert.equal((await watch.run('on')).code,0);assert.match(await watch.timer(),/desk-watch.*look/s);assert.ok(!(await watch.timer()).includes(work.token))
+  const watch=await deskWatch(app,work.token);ends.push(()=>watch.close());assert.equal((await watch.run('on','--server','happytohelp')).code,0);assert.match(await watch.timer(),/desk-watch.*look/s);assert.ok(!(await watch.timer()).includes(work.token))
   assert.equal((await watch.run('look')).code,0);assert.equal(await watch.started(),0)
 
   // A new message starts the agent once, which reads there and leaves a note there. No customer hears of it.
@@ -90,7 +90,7 @@ export async function ownKeyKeptDeskJourney(){
   // The saved event can outlive a public reply. It must neither start the agent
   // nor turn a good start into a failure when the reply comes during work.
   const sync=async()=>{await owner(desks+'/look',undefined,'POST');await settle()}
-  assert.equal((await watch.run('on')).code,0)
+  assert.equal((await watch.run('on','--server','happytohelp')).code,0)
   providerTime=Date.now()+1000
   const film=played.customerOpens('My prints','Can I collect my prints?')
   await sync()

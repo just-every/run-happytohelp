@@ -21,7 +21,7 @@ async function known(folder){
 /** The copy that this program belongs to, if it is the one that the agent's key opens. Only that one is ever started. */
 export async function ownCopy(address){
  const folder=realpathSync(fileURLToPath(new URL('../..',import.meta.url)));
- if(!existsSync(join(folder,'OPERATIONS.json')))throw new Trouble('--app needs the folder in which HappyToHelp runs. Go to run-happytohelp and run node scripts/desk-watch/main.mjs on --app there.');
+ if(!existsSync(join(folder,'OPERATIONS.json')))throw new Trouble('--app needs the folder in which HappyToHelp runs. Go to run-happytohelp and run node scripts/desk-watch/main.mjs on --server NAME --app there with your connection name and other options.');
  const {url}=await known(folder),{origin}=new URL(address);
  if(!url||new URL(url).origin!==origin)throw new Trouble(`--app brings back the HappyToHelp in ${folder}, but your agent uses the one at ${origin}. ${url?`This one runs at ${url}.`:'This one does not run now.'} Leave --app out, or give your agent a key of this one.`);
  return folder;

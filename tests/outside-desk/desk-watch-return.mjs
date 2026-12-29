@@ -4,12 +4,38 @@ import {playedComputer} from './desk-watch-computer.mjs'
 
 const minute=60_000
 const groups={
+ async 'a timer follows only the chosen connection, even with a prior name still present'(c){
+  const both={happytohelp:'prior','happytohelp-ridge':'ridge'}
+  await c.connections(both)
+  assert.equal((await c.run('on')).code,1)
+  assert.equal(await c.left(),false)
+  assert.equal(c.heard.reads,0)
+  const choose=name=>c.run('on','--server',name,'--every','10')
+  assert.equal((await choose('happytohelp-ridge')).code,0)
+  const before=await c.timer()
+  assert.equal((await c.run('on')).code,1)
+  assert.equal((await choose('unknown')).code,1)
+  assert.equal(await c.timer(),before)
+  await c.connections({happytohelp:'prior','happytohelp-ridge':'replacement'})
+  c.heard.reads=0
+  assert.equal((await c.look()).code,1)
+  assert.equal(c.heard.reads,0)
+  await c.connections({...both,'happytohelp-new':'replacement'})
+  assert.equal((await c.look()).code,0)
+  c.queue.add('first')
+  await c.look()
+  assert.equal((await choose('happytohelp-new')).code,0)
+  await c.connections({happytohelp:'prior','happytohelp-new':'replacement'})
+  assert.equal((await c.look()).code,0)
+  assert.equal(c.heard.works,1)
+  assert.deepEqual((await c.state()).done,['first'])
+ },
  async 'quiet: a look asks once, waits for nothing and starts nobody'(c){
-  await c.run('on');c.heard.reads=0
+  await c.run('on','--server','happytohelp');c.heard.reads=0
   await c.look();assert.deepEqual(c.heard,{reads:1,works:0,rests:[]})
  },
  async 'only a returning copy gets one more chance to see its first desk read'(c){
-  await c.run('on','--app');c.heard.reads=0
+  await c.run('on','--server','happytohelp','--app');c.heard.reads=0
   await c.look();assert.deepEqual(c.heard,{reads:1,works:0,rests:[]})
   await c.app({ended:'failed'})
   c.on.rest=()=>{c.queue.add('arrived while down')}
@@ -32,7 +58,7 @@ const groups={
   assert.equal((await c.state()).paused,true)
  },
  async 'busy: who writes while the agent works is served by the same look, each once'(c){
-  await c.run('on');c.queue.add('first')
+  await c.run('on','--server','happytohelp');c.queue.add('first')
   // The second one writes during the work, and HappyToHelp only learns of it afterwards. The third is known by the end of the second start.
   c.on.work=()=>{if(c.heard.works===1)c.queue.delete('first');if(c.heard.works===2){c.queue.clear();c.queue.add('third')}if(c.heard.works===3)c.queue.clear()}
   c.on.rest=()=>{if(c.heard.rests.length===1)c.queue.add('second')}
@@ -45,7 +71,7 @@ const groups={
   c.queue.add('fourth');c.heard.rests=[];await c.run('look');assert.equal(c.heard.works,4);assert.deepEqual(c.heard.rests,[])
  },
  async 'a pause, off or a failure during the work starts nobody more'(c){
-  await c.run('on');c.queue.add('first');c.on.work=()=>{c.queue.clear()};c.on.rest=()=>{c.queue.add('second');c.pause(true)}
+  await c.run('on','--server','happytohelp');c.queue.add('first');c.on.work=()=>{c.queue.clear()};c.on.rest=()=>{c.queue.add('second');c.pause(true)}
   await c.look();assert.equal(c.heard.works,1);assert.match((await c.run('status')).said,/Agents paused/)
   c.pause(false);c.on.work=()=>{c.queue.add('third');return 1};c.on.rest=null;assert.equal((await c.look()).code,1);assert.equal(c.heard.works,2,'a failed start waits for its time')
   await c.clock({ahead:40*minute});c.on.work=()=>{c.queue.clear()}
@@ -53,7 +79,7 @@ const groups={
   await c.look();assert.equal((await off).code,0);assert.equal(c.heard.works,3);assert.equal(await c.left(),false);assert.equal(await c.runs(),true,'off leaves HappyToHelp as it is')
  },
  async 'a restart brings HappyToHelp back, and what the timer did before is still known'(c){
-  await c.run('on','--app');assert.match(await c.timer(),/RunAtLoad<\/key><true|^\*\/5 /m)
+  await c.run('on','--server','happytohelp','--app');assert.match(await c.timer(),/RunAtLoad<\/key><true|^\*\/5 /m)
   c.queue.add('before');await c.look();assert.equal(c.heard.works,1)
   await c.app({ended:'restarted'});c.queue.add('overnight')
   await c.look();assert.deepEqual(await c.brought(),['dev --detach']);assert.equal(c.heard.works,2);assert.deepEqual((await c.state()).done,['before','overnight'])
@@ -61,8 +87,8 @@ const groups={
   await c.look();assert.equal((await c.brought()).length,1)
  },
  async 'it is brought back only where that was chosen, and never after a stop by hand'(c){
-  await c.run('on');await c.app({ended:'restarted'});assert.equal((await c.look()).code,1)
-  assert.deepEqual(await c.brought(),[]);await c.app({url:c.at});assert.equal((await c.run('on','--app')).code,0)
+  await c.run('on','--server','happytohelp');await c.app({ended:'restarted'});assert.equal((await c.look()).code,1)
+  assert.deepEqual(await c.brought(),[]);await c.app({url:c.at});assert.equal((await c.run('on','--server','happytohelp','--app')).code,0)
   for(const state of [{},{ended:'quiet'}]){
    await c.app(state);assert.equal((await c.look()).code,0);const {code,said}=await c.run('status');assert.equal(code,0);assert.match(said,/left like that/);assert.doesNotMatch(said,/TROUBLE/)
   }
@@ -71,13 +97,13 @@ const groups={
   assert.match((await c.run('off')).said,/Nothing brings it back/);assert.equal(await c.timer(),'');assert.deepEqual(await c.brought(),[]);assert.equal(await c.runs(),false)
  },
  async 'a copy that does not start is tried less and less often, and at once after a restart'(c){
-  await c.run('on','--app');await c.app({ended:'failed',broken:true})
+  await c.run('on','--server','happytohelp','--app');await c.app({ended:'failed',broken:true})
   const tries=async(ahead,booted=null)=>{await c.clock({ahead:ahead*minute,booted});assert.equal((await c.look()).code,1);return (await c.brought()).length}
   assert.deepEqual([await tries(0),await tries(2),await tries(6),await tries(12),await tries(17)],[1,1,2,2,3])
   assert.match((await c.run('status')).said,/TROUBLE.*rer dev --detach/s);assert.equal(await tries(18,Date.now()+17.5*minute),4)
  },
  async 'a look that is killed at work counts as a failed start, and its lock holds up nobody after a restart'(c){
-  await c.run('on');c.queue.add('first');let look
+  await c.run('on','--server','happytohelp');c.queue.add('first');let look
   c.on.work=async()=>{look.child.kill('SIGKILL');return 0}
   look=await c.fire();assert.equal((await look.done).signal,'SIGKILL');assert.match((await c.run('status')).said,/at work, or cut off/)
   c.on.work=null;await c.look();assert.equal(c.heard.works,1);assert.match((await c.run('status')).said,/cut off, and how it ended is not known/)

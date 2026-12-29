@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {Trouble,Unanswered} from './store.mjs';
 
 const version='2026-07-28',prefix='io.modelcontextprotocol/';
-const newKey='Make a new one at /agents/keys, give it to your agent and stop the old one.';
+const newKey='Check /agents/keys. For replacement use 0.4.156 or later, stop the old key and run on --server NAME with the new connection name and all your options.';
 /** Agents are paused, or the Business is stopped: somebody chose that, so it is no fault. */
 export class Paused extends Error{}
 

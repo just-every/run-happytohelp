@@ -1,10 +1,9 @@
-import {createHash,randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {agents,safeAddress} from './agents.mjs';
 import {cardFolder} from './card-folder.mjs';
 import {call,request} from './desk.mjs';
-import {Trouble} from './store.mjs';
+import {Trouble,fingerprint} from './store.mjs';
 
-const fingerprint=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const again='Check the connection and run on again with all your options.';
 const codex='Codex read-only mode still permits file reads, shell commands and other connections. This timer cannot isolate job cards there. Leave the card options out or use Claude Code.';
 const identifier=/^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
@@ -17,7 +16,7 @@ export function selections(options){
  if(!names.length&&!options['share-ticket-number']&&folder===undefined)return;
  if(options.agent==='codex')throw new Trouble(codex);
  if(Boolean(names.length)!==Boolean(options['share-ticket-number']))throw new Trouble('Use --also jobs.find with --share-ticket-number only after verifying read-only access. Each selected service can learn the ticket number. Your model can see the result.');
- const server=options.server??'happytohelp';
+ const {server}=options;
  if(!identifier.test(server)||server.includes('__'))throw new Trouble('Use a simple HappyToHelp connection name.');
  for(const name of names){
   const [source,...tool]=name.split('.');

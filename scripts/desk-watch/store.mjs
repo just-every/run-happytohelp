@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,renameSync,rmSync,statSync,utimesSync,writeFileSync} from 'node:fs';
 import {homedir,uptime} from 'node:os';
 import {join} from 'node:path';
@@ -7,6 +8,7 @@ export class Trouble extends Error{}
 /** Nobody answers at the address: HappyToHelp itself may not run. */
 export class Unanswered extends Trouble{}
 
+export const fingerprint=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 export const home=join(homedir(),'.config','happytohelp','desk-watch');
 export const paths={settings:join(home,'settings.json'),state:join(home,'state.json'),said:join(home,'last-run.txt'),program:join(home,'program'),folder:join(home,'folder'),lock:join(home,'lock')};
 export const open=()=>mkdirSync(home,{recursive:true,mode:0o700});

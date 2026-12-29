@@ -39,7 +39,7 @@ export async function confirm(desk,targets,seen,{checking,now,answers}){
 export async function review(desk,{since,destination},seen,checking=[]){
  const ask=async ticket=>{
   const result=await checkDesk(desk,{watch:{since,ticket}});
-  if(result.destination!==destination)throw new Trouble('The desk or agent changed. Check the connection and run on --notify again on the right computer.');
+  if(result.destination!==destination)throw new Trouble('The desk or agent changed. Check the connection and run on --server NAME --notify again with your other options on the right computer.');
   return result;
  };
  const {now,items}=await ask();

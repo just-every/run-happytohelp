@@ -656,13 +656,18 @@ This is for a Zendesk or Freshdesk that you keep and an agent with
 [a key that you made](docs/keep-your-desk.md#with-your-own-key-without-a-business). You can always ask that agent to look
 yourself. If it should also start without you, turn on the timer that comes with HappyToHelp, on the computer where your
 agent runs. It is off until you do. It works on a Mac or Linux, with Claude Code or Codex, and needs Node 20 or newer.
-Ask your agent to look once yourself first. Then, in the folder you deployed from:
+Ask your agent to look once yourself first. Check the address and replace `NAME` below with the exact
+connection name in your client. For Codex add `--agent codex`. In the folder you deployed from, run
 
 ```sh
-node scripts/desk-watch/main.mjs on        # for Codex: on --agent codex
+node scripts/desk-watch/main.mjs on --server NAME
 node scripts/desk-watch/main.mjs status    # what it did last, and what is wrong
-node scripts/desk-watch/main.mjs off       # takes the timer away again
 ```
+
+Each `on` needs `--server NAME` from 0.4.156. Repeat all desired options, even without cards or
+notices. [After replacing a key](docs/keep-your-desk.md#replace-a-key), use its new connection name.
+Check the client and name in `status`. Use `node scripts/desk-watch/main.mjs off` only to remove
+the timer and forget its history.
 
 - **What starts it.** A customer's message that HappyToHelp learnt of in the last 7 days and that has neither an answer nor a
   note. Each starts your agent once, and again only if that start failed. After five failed starts it is not tried again:
@@ -681,7 +686,7 @@ node scripts/desk-watch/main.mjs off       # takes the timer away again
   for a new message. If your desk is slow to report it, the message can still wait until a later check.
 - **What it costs.** Each start uses some of your Claude or Codex plan. A look that finds no new message starts nobody.
 - **When your agent stays off.** While the computer is off or asleep, or while you **Pause agents** on `/agents`.
-- **If HappyToHelp runs on this same computer,** it stays off after a restart until you start it. `on --app` lets the timer
+- **If HappyToHelp runs on this same computer,** it stays off after a restart until you start it. Adding `--app` lets the timer
   [bring it back](docs/keep-your-desk.md#bring-happytohelp-back-after-a-restart), unless you stopped it yourself.
   The app can respond to the timer before it reads your desk. If the timer brings it back and finds no work to start, it checks the
   queue once more after a short wait. A slow desk can still miss that check. Pause lets the app come back and keeps

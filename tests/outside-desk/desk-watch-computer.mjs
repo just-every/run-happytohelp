@@ -49,7 +49,10 @@ export async function playedComputer(){
  for(const name of ['osascript','notify-send'])await script(name,`echo "$@" >>'${home}/told'\n`)
  await script('crontab',`case "$1" in -l) cat '${noted}' 2>/dev/null;; -) cat >'${noted}';; esac\n`)
  await script('launchctl',`case "$1" in print) test -e '${noted}';; bootstrap) cat "$3" >'${noted}';; bootout) rm '${noted}';; esac\n`)
- await writeFile(join(home,'.claude.json'),JSON.stringify({mcpServers:{happytohelp:{type:'http',url:at+'/mcp',headers:{Authorization:'Bearer played'}}}}))
+ const connections=names=>writeFile(join(home,'.claude.json'),JSON.stringify({mcpServers:Object.fromEntries(
+  Object.entries(names).map(([name,key])=>[name,{type:'http',url:at+'/mcp',headers:{Authorization:'Bearer '+key}}])
+ )}))
+ await connections({happytohelp:'played'})
  await writeFile(join(home,'clock.mjs'),clock)
  const app=state=>writeFile(join(home,'copy.json'),JSON.stringify({at,...state})),sets=value=>writeFile(time,JSON.stringify({ahead:0,booted:null,...value}))
  await app({url:at});await sets({})
@@ -67,7 +70,7 @@ export async function playedComputer(){
   return words.length?start(words[0],words.slice(1)):start('/bin/sh',['-c','exec '+line[1]])
  }
  return {
-  at,queue,heard,on,app,clock:sets,fire,timer:()=>read('timer'),pause(value){paused=value},
+  at,queue,heard,on,app,connections,clock:sets,fire,timer:()=>read('timer'),pause(value){paused=value},
   run:(...args)=>start(process.execPath,[join(copy,'scripts/desk-watch/main.mjs'),...args],{PATH:`${bin}:${process.env.PATH}`}).done,
   look:async()=>(await fire()).done,runs,
   brought:async()=>(await read('rer')).split('\n').filter(Boolean),

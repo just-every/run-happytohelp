@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {Trouble} from './store.mjs';
+import {Trouble,fingerprint} from './store.mjs';
 
 const json=path=>{try{return JSON.parse(readFileSync(path,'utf8'));}catch{return null;}};
 /** The entry that the agent itself uses: the one for this folder alone goes before the one for every folder. */
@@ -16,7 +16,11 @@ function claude({server,folder}){
  }
 }
 function codex({server,command}){
- try{const {transport}=JSON.parse(execFileSync(command,['mcp','get',server,'--json'],{encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:30_000}));return {address:transport.url,headers:transport.http_headers};}
+ try{
+  const {enabled,transport}=JSON.parse(execFileSync(command,['mcp','get',server,'--json'],{encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:30_000}));
+  if(enabled===false)return null;
+  return {address:transport.url,headers:transport.http_headers};
+ }
  catch{return null;}
 }
 function claudeArgs({server,session}){
@@ -38,12 +42,17 @@ export const agents={
 
 /** The address and the key that the agent already has. The key is read for each look, kept nowhere else and never shown. */
 export function connection(settings){
- const agent=agents[settings.agent],found=agent.connection(settings),again='Make a key at /agents/keys on your HappyToHelp address and run the line that the page shows for it.';
- if(!found?.address)throw new Trouble(`${agent.name} has no connection called “${settings.server}”. ${again}`);
+ const agent=agents[settings.agent],found=agent.connection(settings);
+ const setup=settings.agent==='claude'?'Paste the key only at the hidden prompt. Never run a command containing it.':'Save the Codex block in private settings. It contains the key.';
+ const again=`Check the connection name and address in your agent against /agents/keys. For new setup use HappyToHelp 0.4.156 or later. ${setup} Run on --server NAME with the exact connection name and all your options.`;
+ if(!found?.address)throw new Trouble(`${agent.name} has no active connection called “${settings.server}”. ${again}`);
  const key=/^Bearer (\S+)$/.exec(Object.entries(found.headers??{}).find(([name])=>name.toLowerCase()==='authorization')?.[1]??'')?.[1];
  if(!key||key.includes('${'))throw new Trouble(`The connection “${settings.server}” of ${agent.name} holds no key that this program can read. ${again}`);
  if(!safeAddress(found.address))throw new Trouble(`Check the HTTPS address for “${settings.server}”. The key was not sent.`);
- return {address:found.address,key};
+ const desk={address:found.address,key};
+ if(settings.connection&&settings.connection!==fingerprint(desk))
+  throw new Trouble('The address or key for this connection changed. Check the desk and run on --server NAME again with all your options.');
+ return desk;
 }
 
 export function safeAddress(address){

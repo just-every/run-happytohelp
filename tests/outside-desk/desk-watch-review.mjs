@@ -7,7 +7,7 @@ export async function deskReview({watch,played,look,work,call,sync,pause}){
  const count=async()=>[await watch.started(),(await watch.alerts()).length]
  const tool=(verb,args)=>call(work,'outside_desk.'+verb,args)
  assert.equal((await call(look,'outside_desk.list',{watch:{}})).refused,'insufficient_scope')
- await timer('on','--notify')
+ await timer('on','--server','happytohelp','--notify')
  const number=played.customerOpens('Confidential sail pick-up','Can I collect the sail on Tuesday?')
  await sync()
  const read=()=>tool('read',{number:String(number)})
@@ -46,7 +46,7 @@ export async function deskReview({watch,played,look,work,call,sync,pause}){
  await timer('look');await sync();await timer('look')
  assert.deepEqual(await count(),[before+1,2])
  assert.deepEqual((await read()).questions.map(q=>q.state),['stands','answered'])
- await timer('look');await timer('on','--notify');await timer('look')
+ await timer('look');await timer('on','--server','happytohelp','--notify');await timer('look')
  assert.deepEqual(await count(),[before+1,2])
  assert.doesNotMatch((await watch.alerts()).join(' '),/sail|Tuesday|noon|Lee|Toni|Q[0-9A-F]{6}/i)
  privateNote(first+': Locker 18.');await sync()

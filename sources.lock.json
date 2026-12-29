@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "c4408972ce26c20c631cbff9b4d73fa17aaa9e0647f672bae86724cd2037c58e",
+      "sha256": "8b8ac583226aecd4c4a5135786d294844c87c2d6d26f0cab956cabf036b4b8a2",
       "executable": false
     },
     "AGENTS.md": {
@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "a3f159b78f63a57604d1d6934e780729d8175dff0e1a0a386b78ca981f3737fa",
+      "sha256": "e4912c0049ee44d1b169597641289c4b452d6b1d391fcd90eed1e52960832a9b",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3233,11 +3233,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f11af51e6bb1fbb9dd69ac8755344b4efc832c05e87b046ad2acfa4daf9045fb",
+      "sha256": "a6774706afd6788cf6e6ebfd114ecdee9ccf52bfd1762f27d5a169d45a52c7ba",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "df8e98de22c877ad7ded63aab3f4be4a83b637d22fbd963ca65d4700bb95206c",
+      "sha256": "15b00697e950929b22f0ebe97ad4f68c492835d11119b6950e545d236c7c4b62",
       "executable": false
     },
     "rer-project.json": {
@@ -19613,7 +19613,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/waiting-queue.mjs": {
-      "sha256": "885a0d20279970b2acb4432ec25381077e658886182047742796b2c39525684f",
+      "sha256": "64e910664764f684b16d366e2d5b7de959688de5a935655287fa8f0b4f318d2a",
       "executable": false
     },
     "tests/helpers/ai/advice-procedures-browser.mjs": {
@@ -21149,7 +21149,7 @@
       "executable": false
     },
     "tests/helpers/widget/owner-installation.mjs": {
-      "sha256": "1831e34cb982d80877c89fca96a096586d7cfb4efd6e2c479ece9eda3c920168",
+      "sha256": "29b96a99048f5df81e5f00db87ad05a32828ffae05343af517322a1fd0ab847a",
       "executable": false
     },
     "tests/helpers/widget/socket.mjs": {
@@ -21849,7 +21849,7 @@
       "executable": false
     },
     "tests/move-in/zendesk-offline-browser.mjs": {
-      "sha256": "4b3f8afbf8e82dcdc956c454a8f5b232652bcfaa596f7382ff531e724db587ec",
+      "sha256": "edfa04e33c4e89dc22a8427e2bd1c6caeb70569dd8d09da53e06516eb6be64ec",
       "executable": false
     },
     "tests/move-in/zendesk-offline-fixture.mjs": {

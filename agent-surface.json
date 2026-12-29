@@ -2427,6 +2427,46 @@
                   ],
                   "additionalProperties": false
                 },
+                "merged_waiting": {
+                  "type": "object",
+                  "description": "Only while a customer question waits that came with a merged ticket. It stands on that ticket, so needs_reply_message_id does not name it.",
+                  "properties": {
+                    "ticket_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The merged ticket. Read it with happytohelp.conversations.read. Null when you may not open it."
+                    },
+                    "message_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The first question there that nobody answered."
+                    },
+                    "since": {
+                      "type": "integer",
+                      "description": "When it was asked, in milliseconds."
+                    },
+                    "since_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "since as an ISO time in UTC. Absent when since is null."
+                    },
+                    "reply_here_reaches": {
+                      "type": "boolean",
+                      "description": "True: a public reply on this ticket answers it. False: the reply goes to somebody else. Undo the merge to answer, or ask a teammate to."
+                    }
+                  },
+                  "required": [
+                    "ticket_id",
+                    "message_id",
+                    "since",
+                    "reply_here_reaches"
+                  ],
+                  "additionalProperties": false
+                },
                 "needs_reply_message_revision": {
                   "type": [
                     "integer",
@@ -2495,7 +2535,7 @@
                     "integer",
                     "null"
                   ],
-                  "description": "First continuously unanswered inbound after the last staff response, Unix milliseconds. Null if answered or unknown."
+                  "description": "First continuously unanswered inbound after the last staff response, Unix milliseconds. Null if answered or unknown. A question on a merged ticket counts."
                 },
                 "continuous_wait_since_iso": {
                   "type": "string",

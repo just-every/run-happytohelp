@@ -180,8 +180,8 @@ export async function waitingQueueJourney(){
    assert.equal(denied.data.result?.structuredContent,undefined)
   }
   await busyQueue(app.db,owner,requester,call)
-  await queueHistory(f,{page,ok,refused,call,list,read,requester,at})
   await mergedQuestions(f,requester,page)
+  await queueHistory(f,{page,ok,refused,call,list,read,requester,at})
   console.log('Signed queue passed: 101 tied, 101 newer answered, 101 newer waiting, restart and rescan, exact turn behind 1000 notices, reassignment, erasure and revocation')
  }finally{await app.close()}
 }

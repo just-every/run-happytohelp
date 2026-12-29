@@ -14,7 +14,7 @@ updating and backing up an installation, see
 
 **Tickets you closed before the update are corrected too**, each time a figure is read, from the saved history of their answers. No stored record is changed. CSV files that were already downloaded or mailed keep the old figures, so do not compare them with new ones.
 
-**Merging no longer hides a customer who still waits.** A question on a merged ticket now waits on the ticket you keep. Its Inbox row says **Merged question waits**, the Ticket panel says since when, the response target counts from the question, and the agent's waiting list keeps the ticket. Your next public reply there ends the wait, and undoing the merge gives the question back. If the merged ticket belongs to a different customer, a reply on the kept ticket does not reach them: the page says so. Merges made before this version are covered as well: the waiting mark at once, the response target when the ticket is next opened or changed. A merged ticket is still left out of the team report. [Merging](https://github.com/just-every/run-happytohelp/blob/v0.4.160/docs/macros-and-teamwork.md#merge-duplicates-and-work-with-partners).
+**Merging no longer hides a customer who still waits.** A question on a merged ticket now waits on the ticket you keep. Its Inbox row says **Merged question waits**, **Merges and partner threads** in the Ticket panel says since when, the response target counts from the question, and the agent's waiting list keeps the ticket. Your next public reply there ends the wait, and undoing the merge gives the question back. If the merged ticket belongs to a different customer, a reply on the kept ticket does not reach them: the page says so. Merges made before this version are covered as well: the waiting mark at once, the response target when the ticket is next opened or changed. A merged ticket is still left out of the team report. [Merging](https://github.com/just-every/run-happytohelp/blob/v0.4.160/docs/macros-and-teamwork.md#merge-duplicates-and-work-with-partners).
 
 **For an owner who moves from another desk**
 - **Inbox check** says when the newest message in the uploaded Zendesk file was written, with the time zone. Later tickets and replies are not in the file. A review from before 0.4.160 says so only after **Review again**.
@@ -31,7 +31,7 @@ updating and backing up an installation, see
 - `happytohelp.switch_on.read` marks an outside answer from before the message with `before_message`.
 
 **Known limits**
-- The response target of a merged question uses the policy of the ticket you keep. A question from a different customer gets no target there, only the waiting mark.
+- The response target of a merged question uses the policy of the ticket you keep. A question from a different customer gets no target there, only the waiting mark, and so does a question on a kept ticket that is Solved or Closed.
 - Under a lasting yes, the same bill in other words, or a bill meant for another customer, is still sent. The agent is now told about the earlier email, but nothing stops it.
 - The file comparison is by content. A bill saved again as a new PDF counts as another file.
 - A displayed short reference such as `#MI_35D87` can return no search results. Use the original ticket number.

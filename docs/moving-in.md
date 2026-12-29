@@ -87,9 +87,12 @@ These steps are the same for every service. For Zendesk,
    customers from the old service before you have seen here whether the answer left.
    Release or drop held mail too: what is held is in no conversation yet.
 4. **Carry over what exists only here.** **Reports → Export workspace conversations
-   (JSON)** holds every conversation with its private notes and the names of its
-   files; save the files from the conversation page. A Business agent takes everything,
-   files included, with `happytohelp.conversations.export` or the script under
+   (JSON)** covers all dates. The workspace owner can export every conversation.
+   A role limited to selected tickets exports only permitted conversations. Check
+   `scope` in the JSON and ask the owner to verify coverage before you move.
+   The download includes messages, private notes and attachment names. **Save
+   the files separately** from each conversation page. For a Business agent
+   with the required access, use `happytohelp.conversations.export` or the script under
    [Take conversations out](AGENT-DOOR.md#take-conversations-out). Write what was said
    here on an old ticket into that ticket as private notes, and a conversation that began
    here into a new ticket, with its `mark` in the external ID. Write an answer that has

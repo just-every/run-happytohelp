@@ -1809,7 +1809,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "f53662e20549ae69edabf50da81c96ecd86e0b285cf796fad048ca17bc41a0b1",
+      "sha256": "f44136aabfcc25272842fd2868836b763e7272ef8c345c198fcd5159933827c3",
       "executable": false
     },
     "docs/NAVIGATION.md": {
@@ -3225,7 +3225,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "17628d72add336527cc95424242a6fb8b70f2e3bde2d24fdc56432f111c1c4c9",
+      "sha256": "19f2ab7fa9a344c20ff6b072dcff26d5989aeebb260d1685f678fb80af7d9108",
       "executable": false
     },
     "RELEASE.json": {
@@ -11973,7 +11973,7 @@
       "executable": false
     },
     "src/modules/reports/routes.ts": {
-      "sha256": "97d01a7447268b2a762cdd16d51deae946494aa6ec76fa96fb5fc632e16ab2a5",
+      "sha256": "fecea2a197902afcb6afab83bc3fd42d2a66db0e4f362b14677167075a3f1a81",
       "executable": false
     },
     "src/modules/reports/schedule-calendar.ts": {
@@ -12057,7 +12057,7 @@
       "executable": false
     },
     "src/modules/reports/transcripts.ts": {
-      "sha256": "723ba7c97c7e73f9ab79e0945063b654eeedc0a39bd2c14e55be0f258fe59b9a",
+      "sha256": "a334a3703f22bba105f344fad9aba1c5d7184180eef476b54050990169136c45",
       "executable": false
     },
     "src/modules/sendgrid-email/module.json": {
@@ -20901,7 +20901,7 @@
       "executable": false
     },
     "tests/helpers/reports/ticket-scope.mjs": {
-      "sha256": "1b1e7b607a6333523a33ddbc16f681abc44130927eb652cd3a8ecb7bd954a91a",
+      "sha256": "955815b7771d89796aca6e19689a62384e4bd748054a0d6811a01ad7cd91376f",
       "executable": false
     },
     "tests/helpers/request-forms-journey.mjs": {

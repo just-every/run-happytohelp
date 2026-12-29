@@ -121,16 +121,20 @@ export async function reportTicketScopeAssertions(){
     assert.equal(brand.data.data.aggregate.volume,count+1)
     if(filtered)for(const result of [report,csv,summary,transcript,survey,surveyCSV,brand])assert.doesNotMatch(JSON.stringify(result.data),/synthetic-hh-(?:b|d|e)(?:[" ,]|-(?:question|answer|private|media|resolution|note|object))|synthetic-hh-(?:comment|private|imported-private|attachment|survey)-(?:b|d|e)/)
     for(const c of transcript.data.conversations){assert.ok(c.privateNotes.some(n=>n.content==='synthetic-hh-private-'+c.id.at(-1)));assert.ok(c.privateNotes.some(n=>n.content==='synthetic-hh-imported-private-'+c.id.at(-1)));assert.ok(c.attachments.some(m=>m.filename==='synthetic-hh-attachment-'+c.id.at(-1)+'.txt'))}
-    const {exportedAt,...stableTranscript}=transcript.data
+    const {exportedAt,scope:coverage,...stableTranscript}=transcript.data
+    // A selection still limits the exporter when it happens to cover every current group.
+    assert.equal(coverage,filtered||principal==='all'?'permitted_conversations':'all_workspace_conversations')
+    const audit=await app.first("SELECT detail_json FROM audit_events WHERE project_id=? AND action='reports.exported' AND json_extract(detail_json,'$.format')='transcripts.json' ORDER BY rowid DESC LIMIT 1",p)
+    assert.deepEqual(JSON.parse(audit.detail_json),{format:'transcripts.json',scope:coverage})
     snapshot[principal]=digest([report.data,csv.data,summary.data,stableTranscript,survey.data,surveyCSV.data,brand.data])
    }
    record('P5',principal+' GET conversations.csv / summary.csv',{status:csv.status,rows:denied?null:csv.data.trim().split('\r\n').length-1,hiddenComment:JSON.stringify(csv.data).includes('synthetic-hh-comment-b')})
-   record('P6',principal+' GET transcripts.json',{status:transcript.status,ids:transcript.data.conversations?.map(c=>c.id),hiddenNote:JSON.stringify(transcript.data).includes('synthetic-hh-private-b'),hiddenAttachment:JSON.stringify(transcript.data).includes('synthetic-hh-attachment-b.txt')})
+   record('P6',principal+' GET transcripts.json',{status:transcript.status,scope:transcript.data.scope,ids:transcript.data.conversations?.map(c=>c.id),hiddenNote:JSON.stringify(transcript.data).includes('synthetic-hh-private-b'),hiddenAttachment:JSON.stringify(transcript.data).includes('synthetic-hh-attachment-b.txt')})
    record('P7',principal+' GET results / results.csv',{status:survey.status,summary:survey.data.summary,ids:survey.data.results?.map(r=>r.conversationId)})
    record('P8',principal+' GET brands/reports',{status:brand.status,aggregate:brand.data.data?.aggregate})
   }
   assert.equal(snapshot.owner,snapshot.all);assert.equal(snapshot.owner,snapshot.null);assert.equal(snapshot.owner,snapshot.admin)
-  record('P9','all / NULL / owner / admin every ordinary door',{identical:snapshot.owner===snapshot.all&&snapshot.owner===snapshot.null&&snapshot.owner===snapshot.admin,digest:snapshot.owner})
+  record('P9','all / NULL / owner / admin same rows across ordinary reports',{identical:snapshot.owner===snapshot.all&&snapshot.owner===snapshot.null&&snapshot.owner===snapshot.admin,digest:snapshot.owner})
   // Frozen custody keeps the same outcome even for the empty ticket selection.
   const fixed=Date.parse('2026-11-01T00:00:00Z'),headers={'x-test-report-now':String(fixed)},options={token:tokens.empty,headers}
   const team=await app.call(path.replace('/reports?','/reports/team?'),options),timer=await app.call(D+'/conversations/synthetic-hh-b/timer',options),scheduled=await app.call(D+'/report-schedules',options)

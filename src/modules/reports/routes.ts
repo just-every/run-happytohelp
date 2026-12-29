@@ -21,7 +21,7 @@ reports.route('/',teamReports)
 reports.get('/projects/:projectId/reports',async c=>{
  const actor=await scope(c)
  await requireReportPermission(c,actor,'reports.view')
- const {check}=await ordinaryReportGuard(c.env,actor.projectId,actor.id)
+ const {check,scoped}=await ordinaryReportGuard(c.env,actor.projectId,actor.id)
  const settings=await c.env.DB.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(actor.projectId).first<{settings_json:string}>(),timezone=JSON.parse(settings?.settings_json||'{}').timezone||'UTC'
  if(!validTimezone(timezone))throw new HTTPException(422,{message:'Choose a valid workspace timezone in Project settings before opening Reports'})
  const query=c.req.query(),range=reportRange(query,timezone)
@@ -30,8 +30,9 @@ reports.get('/projects/:projectId/reports',async c=>{
   await requireReportPermission(c,actor,'data.export')
   await requireStepUp(c,actor,'reports.export')
   const transcripts=query.format==='transcripts.json'
-  await afterReads(c,auditStatement(c.env.DB,{projectId:actor.projectId,category:'data',action:'reports.exported',actor:{type:'user',id:actor.id},source:requestSource(c),detail:{format:query.format,...(transcripts?{scope:'all_workspace_conversations'}:{start:range.start,end:range.end})}}))
-  const body=transcripts?exportTranscripts(c.env,actor.projectId,actor.id,check):query.format==='summary.csv'?summaryCSV(await readReport(c.env,actor.projectId,range,actor.id)):exportCSV(c.env,actor.projectId,range,actor.id,check)
+  const transcriptScope=scoped?'permitted_conversations':'all_workspace_conversations'
+  await afterReads(c,auditStatement(c.env.DB,{projectId:actor.projectId,category:'data',action:'reports.exported',actor:{type:'user',id:actor.id},source:requestSource(c),detail:{format:query.format,...(transcripts?{scope:transcriptScope}:{start:range.start,end:range.end})}}))
+  const body=transcripts?exportTranscripts(c.env,actor.projectId,actor.id,check,transcriptScope):query.format==='summary.csv'?summaryCSV(await readReport(c.env,actor.projectId,range,actor.id)):exportCSV(c.env,actor.projectId,range,actor.id,check)
   await check()
   return new Response(body,{status:200,headers:{'Content-Type':`${transcripts?'application/json':'text/csv'}; charset=utf-8`,'Content-Disposition':`attachment; filename="${query.format}"`,'Cache-Control':'no-store'}})
  }

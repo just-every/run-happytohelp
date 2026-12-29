@@ -441,9 +441,11 @@ display name. Local development suppresses HappyToHelp's own email without stori
 ## Export conversations
 
 In **Reports**, choose **Export workspace conversations (JSON)**. The `transcripts.json`
-download includes every workspace conversation across all dates and imports, with
-its messages, private notes and attachment names and metadata. Attachment bytes
-remain in the workspace; use the portable backup for those. Exports ask for recent
+download covers all dates and imports. The owner's export includes every workspace
+conversation (`all_workspace_conversations`). A role with a ticket selection gets
+only permitted conversations (`permitted_conversations`). Each includes messages,
+private notes and attachment metadata. Save the files separately from the
+conversation page or use the portable backup. Exports ask for recent
 confirmation: accounts without a second factor can choose **Email me a sign-in link**,
 press **Sign in** from their mailbox in the same browser, then return and press
 **Continue**. This also works for older email-claimed owners whose generated

@@ -1,5 +1,5 @@
 import type {standingYes} from '../../vendor/agent-base/modules/agent-door/standing'
-import {ARTICLE} from './customer-kinds'
+import {ARTICLE,WORKFLOW_NOTICE} from './customer-kinds'
 
 // Bind the saved first ask to the owner's mark, its completed receipt and
 // the operation committed with the article. Replay keys expire and the
@@ -65,7 +65,18 @@ export async function publicationHistory(db:D1Database,response:Response){
  return Response.json(body,{headers:{'Cache-Control':'no-store'}})
 }
 
-type Proposal={id:string;business:string;installation:string;owner:string;native:string;rule:string;classes:string;approval:string;version:number;saved:string}
+// A first workflow yes may cover future changes only when the requested
+// change actually committed with its own audience. Never replace an earlier
+// standing decision or derive one from pre-upgrade wording.
+const changedWithAudience=`(a.state='executed' AND json_extract(a.saved,'$.standing.surface')=s.surface
+ AND json_extract(a.result,'$.outcome')='done' AND json_extract(a.result,'$.receipt.approval_id')=a.id
+ AND json_extract(a.result,'$.receipt.decision_id')=json_extract(a.saved,'$.decision_id')
+ AND json_extract(a.result,'$.receipt.approved_by')=json_array(s.native_owner)
+ AND EXISTS(SELECT 1 FROM h2h_agent_operations op WHERE op.id=json_extract(a.result,'$.result.operation')
+  AND op.tool=json_extract(a.saved,'$.tool') AND op.target_type='conversation'
+  AND op.target_id=json_extract(a.saved,'$.args.id') AND json_array_length(op.result_json,'$.notice_proofs')>0))`
+
+type Proposal={surface:string;id:string;business:string;installation:string;owner:string;native:string;rule:string;classes:string;approval:string;version:number;saved:string}
 type Snapshot={seq:number;generation:number}
 // Standing rows are immutable except for take-back. Counting even revoked
 // rows detects a competing grant that came AND went during this execution.
@@ -75,7 +86,7 @@ const generation=`(SELECT count(*) FROM agent_door_standing_approvals WHERE busi
 // run ended the request itself. One that comes back after somebody else looked
 // up how it ended grants nothing: the owner was told that nothing stands.
 function completion(db:D1Database,p:Proposal,snapshot:Snapshot){
- const scope=[p.business,p.installation,ARTICLE]
+ const scope=[p.business,p.installation,p.surface]
  return db.prepare(`INSERT INTO agent_door_standing_approvals
    (id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval)
    SELECT s.id,s.business,s.installation,s.owner,s.native_owner,s.surface,s.rule,s.classes,?,s.granted_by_approval
@@ -98,32 +109,34 @@ function completion(db:D1Database,p:Proposal,snapshot:Snapshot){
       WHERE c.agent=json_extract(a.saved,'$.principal.agent.id') AND c.key=json_extract(a.saved,'$.claimKey')
       AND c.decision_id=json_extract(a.saved,'$.decision_id') AND c.digest=json_extract(a.saved,'$.digest')
       AND c.state='done' AND c.outcome=a.result)
-    AND ${generation}=? AND ${confirmed}
+    AND ${generation}=? AND ${p.surface===WORKFLOW_NOTICE?changedWithAudience:confirmed}
     AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE granted_by_approval=s.granted_by_approval)
     AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE business=s.business AND installation=s.installation
      AND surface=s.surface AND revoked_at IS NULL)`)
-   .bind(new Date().toISOString(),p.id,p.business,p.installation,p.owner,p.native,ARTICLE,p.rule,p.classes,p.approval,
+   .bind(new Date().toISOString(),p.id,p.business,p.installation,p.owner,p.native,p.surface,p.rule,p.classes,p.approval,
     p.version,p.saved,snapshot.seq,...scope,snapshot.generation)
 }
 
 // Only the winning owner mark can offer a grant. Snapshot even revoked
 // generations so a competing yes followed by take-back wins permanently.
-export async function markPublication(db:D1Database,mark:D1PreparedStatement,standing:Awaited<ReturnType<typeof standingYes>>,
+export async function markForReceipt(db:D1Database,mark:D1PreparedStatement,standing:Awaited<ReturnType<typeof standingYes>>,
  native:string,row:{id:string;version:number;saved:string}){
  if(!standing)return (await mark.run()).meta.changes?db:null
  const {kind,business,installation}=standing
- const scope=[business,installation,ARTICLE]
+ const surface=kind.surface,notice=surface===WORKFLOW_NOTICE
+ const scope=[business,installation,surface]
  const [changed,observed]=await db.batch<Snapshot>([mark,db.prepare(`SELECT json_extract(envelope,'$.seq') seq,
   ${generation} generation FROM agent_door_state WHERE changes()=1 AND id=1 AND local_paused=0 AND json_extract(envelope,'$.paused')=0
   AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals s WHERE business=? AND installation=? AND surface=?
-   AND revoked_at IS NULL AND ${confirmed})`).bind(...scope,...scope),
+   AND revoked_at IS NULL AND ${notice?'1':confirmed})`).bind(...scope,...scope),
+  ...notice?[]:[
   db.prepare(`UPDATE agent_door_standing_approvals AS s SET revoked_at=?,revoked_by='system:publication-unconfirmed'
    WHERE changes()=1 AND business=? AND installation=? AND surface=? AND revoked_at IS NULL AND NOT ${confirmed}`)
-   .bind(new Date().toISOString(),...scope)])
+   .bind(new Date().toISOString(),...scope)]])
  if(!changed!.meta.changes)return null
  const snapshot=observed!.results[0]
  if(!snapshot)return db
- const proposal={id:crypto.randomUUID(),business,installation,native,owner:kind.owner,rule:kind.rule,
+ const proposal={surface,id:crypto.randomUUID(),business,installation,native,owner:kind.owner,rule:kind.rule,
   classes:JSON.stringify(kind.classes),approval:row.id,version:row.version+1,saved:row.saved}
  // Base has no receipt-commit hook. Extend only this executeApproval's
  // transactions. The admission batch sees 'executing' and cannot grant.

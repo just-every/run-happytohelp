@@ -5,7 +5,8 @@ import {canonical} from '../../vendor/agent-base/modules/agent-door/policy/docum
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/errors'
 import {notificationContextValues} from '../integrations/triggers/context'
 import {renderNotificationTemplate} from '../integrations/triggers/templates'
-import {notificationRecipients,customerNoticeAddress,type NotificationContact} from '../integrations/notification-recipients'
+import {noticeAudience} from './change-notice'
+import type {NotificationContact} from '../integrations/notification-recipients'
 import {mailbox} from '../integrations/inbound-routing'
 import {previewReplyAddress} from '../integrations/email-reply-address'
 import {reviewedNoticeProvider} from '../integrations/email-config'
@@ -20,19 +21,17 @@ export interface NoticeEffect {
 }
 export const digestNotice=(notice:NoticeEffect)=>hashToken(canonical(notice))
 
-type NoticeInput={projectId:string;conversationId:string;kind:string;message?:string;ticket?:{priority?:string|null;subject?:string}}
+type NoticeInput={projectId:string;conversationId:string;kind:string;message?:string;ticket?:{priority?:string|null;subject?:string;status_category?:string}}
 /** The one literal notice a workflow would mail now: its words, sender and proven customer recipients. */
-export async function renderWorkflowNotice(env:Env,input:NoticeInput){
+export async function renderWorkflowNotice(env:Env,input:NoticeInput,snapshot?:NonNullable<Awaited<ReturnType<typeof noticeAudience>>>){
  const {projectId,conversationId,kind}=input
- const params=[conversationId,projectId]
- const row=await env.DB.prepare(noticeInputsSql).bind(...params).first<{facts:string}>()
+ const row=snapshot??await noticeAudience(env,projectId,conversationId)
  const provider=reviewedNoticeProvider(env)
  if(!row||!customerNoticeKind(kind)||!provider)throw new ToolRefusal('notice_evidence_unavailable')
- const facts=JSON.parse(row.facts),settings=facts.settings
- if(settings?.is_enabled===0||kind==='solved'&&!['solved','closed'].includes(facts.status_category))throw new ToolRefusal('notice_evidence_unavailable')
- const contacts=facts.contacts as NotificationContact[],primary=contacts.find(c=>c.id===facts.contact_id)
+ const {ticket:facts,recipients}=row,settings=facts.settings
+ if(settings?.is_enabled===0||kind==='solved'&&!['solved','closed'].includes(input.ticket?.status_category??facts.status_category))throw new ToolRefusal('notice_evidence_unavailable')
+ const primary=(facts.contacts as NotificationContact[]).find(c=>c.id===facts.contact_id)
  if(!primary)throw new ToolRefusal('notice_evidence_unavailable')
- const {recipients}=notificationRecipients(contacts.filter(c=>c.notice_eligible===1),undefined,undefined,c=>customerNoticeAddress(c,facts.channel==='widget'?facts.contact_id:undefined))
  if(!recipients.length)throw new ToolRefusal('notice_audience_unavailable')
  const ticket={...facts,priority:input.ticket?.priority??facts.priority,subject:input.ticket?.subject??facts.subject}
  const context=notificationContextValues(env,ticket,{customer:true},JSON.parse(primary.metadata_json||'{}'),primary.email??undefined,facts.fields,facts.assignee)

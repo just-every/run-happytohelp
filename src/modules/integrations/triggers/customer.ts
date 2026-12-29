@@ -1,3 +1,4 @@
+import {reviewNotice} from '../../workflows/change-notice'
 import {audienceChanged,publicationMail,publicationSql} from '../notification-publication'
 import {noticeAllowedSql} from './control'
 import {asksForNoMoreMail} from '../../customers/asks-no-mail'
@@ -16,14 +17,14 @@ import {consumedReplyGrantSql} from '../notice-address-proof'
 import type {TicketNotificationEvent} from '../triggers'
 import {notificationTicket,notificationTicketSql} from './eligibility'
 import {defaultTriggers,renderNotificationTemplate} from './templates'
-import {legacyWorkflowNotice} from '../legacy-workflow-mail'
+import {legacyWorkflowNotice,type LegacyNotice} from '../legacy-workflow-mail'
 import {delegatedNoticeMail,noticeAssertions,type DelegatedNoticeMail} from '../delegated-notice-mail'
 
 /** Whether the request `?` already has a public answer, from staff, an agent or AI. "We will get back to you" is then untrue.
  * An answer whose email failed did not reach the customer, so the receipt still goes. */
 const requestAnsweredSql=`EXISTS(SELECT 1 FROM messages request WHERE request.id=? AND ${laterAnswerSql('request')})`
 
-export async function customerTicketNotification(env:Env,event:TicketNotificationEvent & {publicationId?:string;[legacyWorkflowNotice]?:boolean;delegated?:DelegatedNoticeMail;claimEvent?:string;template?:{subject:string;body:string};guard?:{sql:string;params:unknown[]}}){
+export async function customerTicketNotification(env:Env,event:TicketNotificationEvent & {publicationId?:string;[legacyWorkflowNotice]?:LegacyNotice;delegated?:DelegatedNoticeMail;claimEvent?:string;template?:{subject:string;body:string};guard?:{sql:string;params:unknown[]}}){
  const claimEvent=event.claimEvent??event.event
  const id=`ticket-notice:${event.projectId}:${event.conversationId}:${claimEvent}`
  const prior=await env.DB.prepare('SELECT state,outcome_json FROM notification_trigger_claims WHERE id=?').bind(id).first<any>()
@@ -74,6 +75,9 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
  }
  if(!proof.results.length)return stop()
  const {recipients,state:audience}=notificationRecipients(contacts.results,undefined,undefined,contact=>customerNoticeAddress(contact,ticket.channel==='widget'?ticket.contact_id:undefined))
+ const change=event[legacyWorkflowNotice]
+ if(typeof change==='object'&&(recipients.length!==change.recipients.length||
+  recipients.some(({id,email},i)=>id!==change.recipients[i].id||email!==change.recipients[i].email)))return stop()
  if(!recipients.length)return {state:audience}
  // A ticket that came in through a connected mailbox takes the customer's answer there, and its receipt and solved
  // notices leave from there too, as teammates' replies do. A rule's own mail keeps the workspace's sender.
@@ -129,8 +133,8 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
  try{
   const outcomes=await sendEmails(env,inputs)
   const failed=outcomes.some(row=>row.state==='failed')
-  const changed=failed&&publication&&await env.DB.prepare(`SELECT 1 FROM email_deliveries WHERE project_id=?
-   AND (id=? OR substr(id,1,?)=?) AND state='failed' AND error=?`).bind(event.projectId,id,id.length+1,id+':',audienceChanged).first()
+  const changed=failed&&(publication||typeof change==='object')&&await env.DB.prepare(`SELECT 1 FROM email_deliveries WHERE project_id=?
+   AND (id=? OR substr(id,1,?)=?) AND state='failed' AND error=?`).bind(event.projectId,id,id.length+1,id+':',typeof change==='object'?reviewNotice:audienceChanged).first()
   const state=outcomes.some(row=>['sending','uncertain'].includes(row.state))?'uncertain':changed?'recipient_changed':
    failed?'failed':outcomes.every(row=>row.state==='suppressed')?'suppressed':'complete'
   await env.DB.prepare('UPDATE notification_trigger_claims SET state=?,outcome_json=? WHERE id=?').bind(state,JSON.stringify({deliveries:outcomes.map(({state})=>({state}))}),id).run()

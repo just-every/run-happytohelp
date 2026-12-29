@@ -1,3 +1,4 @@
+import {changeNoticeProofs} from '../../modules/workflows/change-notice'
 import {noticeClauses,noticeReport,noticeWrite,readNotices} from './notices'
 import {conversationList} from './conversation-list'
 import {articleList,articleListInput} from './article-list'
@@ -185,6 +186,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   const run=async(args:Record<string,unknown>,ctx:ToolContext,bind?:(authority:Awaited<ReturnType<typeof agentAuthority>>)=>void)=>{
    if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
    const actor=await actorFor(env,ctx,permission),authority=await agentAuthority(env,actor,ctx,'happytohelp.'+name,permission)
+   if(notice&&!bind)Object.assign(authority,{[changeNoticeProofs]:notice.proofs(args)})
    bind?.(authority)
    let result:any
    try{result=await effect(args,ctx,actor,authority)}catch(error){
@@ -247,7 +249,8 @@ export function happyTools(env:Env):ToolDefinition[]{
     if(Array.isArray(args.add_tags))items.push(...args.add_tags.map(name=>'Add tag: '+name))
     if(Array.isArray(args.remove_tags))items.push(...args.remove_tags.map(name=>'Remove tag: '+name))
    }
-   return {target:{id:ticket.id,name:ticket.subject||'Support ticket'},items:[...items,...notice?.items(args)??[]]}
+   const preview=await notice?.preview(args,ctx)
+   return {target:{id:ticket.id,name:ticket.subject||'Support ticket'},...preview,items:[...items,...preview?.items??[]]}
   },
   run,
  },run)

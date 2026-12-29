@@ -1,3 +1,4 @@
+import {changeNoticeJourney} from '../helpers/agent-door/change-notice.mjs'
 import {fileTransferJourney} from '../helpers/agent-door/file-transfer.mjs'
 import {fileReplayJourney} from '../helpers/agent-door/file-replay.mjs'
 import {askOwnerJourney,keptAnswerJourney,oneKindJourney} from '../helpers/agent-door/ask-owner.mjs'
@@ -171,7 +172,10 @@ test('an import-off installation binds its attested owner for signed support rea
   }
 })
 
-test('signed Business effects on native workflow dispatch', effectWorkflowJourney)
+test('signed Business effects on native workflow dispatch', async t => {
+  await effectWorkflowJourney()
+  await changeNoticeJourney(t)
+})
 
 test('the signed owner reviews the whole request on Today and answers it once, and the mail they approve is the mail that leaves', async t => {
   await nativePressJourney(t)

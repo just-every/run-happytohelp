@@ -7,11 +7,11 @@ import {renderNotificationTemplate} from './triggers/templates'
 import {emailConfigured,sendEmails,type EmailInput} from './email'
 import {loopSuppressionHeaders} from './notification-delivery'
 import {recipientReplyAddress} from './email-reply-address'
-import {legacyWorkflowNotice} from './legacy-workflow-mail'
+import {legacyWorkflowNotice,type LegacyNotice} from './legacy-workflow-mail'
 import type {DelegatedNoticeMail} from './delegated-notice-mail'
 export interface TicketNotificationAction {
  publicationId?:string
- [legacyWorkflowNotice]?:boolean;delegated?:DelegatedNoticeMail;
+ [legacyWorkflowNotice]?:LegacyNotice;delegated?:DelegatedNoticeMail;
  projectId:string;conversationId:string;eventId:string;audience:'requester'|'assignee'|'group'|'followers'|'member';recipientId?:string;
  guard?:{sql:string;params:unknown[]};customerEvent?:'request_received'|'ticket_solved';
  template:{subject:string;body:string};actorId?:string;source?:'native'|'import'|'merge'|'isolated';expectedReplyTime?:string

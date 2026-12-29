@@ -5,8 +5,8 @@ import {appendEvents,decidedEvent} from '../../vendor/agent-base/modules/agent-d
 import {executeApproval,EFFECT_CHANGED,type ShownYes} from '../../vendor/agent-base/modules/agent-door/approval-execution'
 import {retire} from '../../vendor/agent-base/modules/agent-door/retired-refs'
 import type {EffectGuard} from '../../vendor/agent-base/modules/agent-door/effect-types'
-import {ARTICLE} from './customer-kinds'
-import {markPublication} from './publication-standing'
+import {ARTICLE,WORKFLOW_NOTICE} from './customer-kinds'
+import {markForReceipt} from './publication-standing'
 
 type Grant=Awaited<ReturnType<typeof standingYes>>
 interface Answer {
@@ -15,11 +15,11 @@ interface Answer {
  note?:string
 }
 
-/** Base grants reply permission with the mark. Publication grants only with the receipt.
+/** Base grants reply permission with the mark. Publication and workflow notices require a completed operation.
  * A competing approval with the same next version must never authorize our grant statements. */
 async function claim(rt:Runtime,mark:D1PreparedStatement,approval:ApprovalRecord,grant:Grant,person:Person){
  const db=rt.options.db
- if(!grant||grant.kind.surface===ARTICLE)return markPublication(db,mark,grant,person.id,approval)
+ if(!grant||grant.kind.surface===ARTICLE||grant.kind.surface===WORKFLOW_NOTICE)return markForReceipt(db,mark,grant,person.id,approval)
  try{
   await db.batch([mark,db.prepare('INSERT INTO ik_d1_assertions(ok) SELECT 0 WHERE changes()<>1'),
    ...grantStatements(rt,{id:approval.id,version:approval.version+1},grant.kind,grant.business,grant.installation,person.id)])

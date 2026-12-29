@@ -22,7 +22,7 @@ import {sendViaMailbox} from './mailboxes/send'
 import {mailAsItLeaves,mailChanged,mailDigest,senderFor} from './email-sender'
 import {auditStatement} from '../audit/record'
 import {mailboxForDelivery} from './mailboxes/store'
-import {legacyWorkflowFetch,legacyWorkflowNotice} from './legacy-workflow-mail'
+import {legacyWorkflowFetch,legacyWorkflowNotice,type LegacyNotice} from './legacy-workflow-mail'
 import {claimDelegatedDelivery,delegatedNoticeMail,type DelegatedNoticeMail} from './delegated-notice-mail'
 import {businessReplyMail,type BusinessReplyMail} from './business-reply-mail'
 import {hasNoticeRoom} from './notice-room'
@@ -30,7 +30,7 @@ import {hasNoticeRoom} from './notice-room'
 /** `headers` are extra message headers (loop suppression on notifications); like every
  * other field they are part of the delivery identity. */
 export interface EmailAttachment {filename:string;content:string;contentType:string;contentId?:string}
-export interface EmailInput {[publicationMail]?:PublicationSlot;[legacyWorkflowNotice]?:boolean;[delegatedNoticeMail]?:DelegatedNoticeMail;[operatorTicketMessage]?:boolean;[businessReplyMail]?:BusinessReplyMail;to:string;cc?:readonly string[];bcc?:readonly string[];mailboxId?:string;agentId?:string;fromAddress?:string;subject:string;text:string;html?:string;attachments?:readonly EmailAttachment[];projectId?:string;idempotencyKey:string;replyTo?:string;headers?:Readonly<Record<string,string>>}
+export interface EmailInput {[publicationMail]?:PublicationSlot;[legacyWorkflowNotice]?:LegacyNotice;[delegatedNoticeMail]?:DelegatedNoticeMail;[operatorTicketMessage]?:boolean;[businessReplyMail]?:BusinessReplyMail;to:string;cc?:readonly string[];bcc?:readonly string[];mailboxId?:string;agentId?:string;fromAddress?:string;subject:string;text:string;html?:string;attachments?:readonly EmailAttachment[];projectId?:string;idempotencyKey:string;replyTo?:string;headers?:Readonly<Record<string,string>>}
 /** The host retains provider execution only after every sending claim is durable. */
 export type DeferEmailDelivery=(delivery:Promise<unknown>)=>void
 type DeliveryRow={state:string;provider_id:string|null;intent_hash:string}
@@ -60,7 +60,7 @@ async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,
   const {text,html}=await mailAsItLeaves(env,input)
   input={...input,text,html:html||undefined}
  }
- const send=input[legacyWorkflowNotice]?legacyWorkflowFetch(env,input.idempotencyKey):notificationFetch
+ const send=input[legacyWorkflowNotice]?legacyWorkflowFetch(env,input):notificationFetch
  if(rerMail(env))return sendRerMail(env,input,Boolean(hold),send)
  await claimSubmission(env,input)
  if(selectedEmailProvider(env)==='sendgrid'){
@@ -235,12 +235,13 @@ export async function sendEmails(env:Env,inputs:readonly EmailInput[],defer?:Def
  }
  const delivery=withNotificationSendWindow(prepared.map(({input})=>input.idempotencyKey),now,async()=>{
   const delegated=prepared[0].input[delegatedNoticeMail]
-  if(!delegated&&!prepared[0].input[publicationMail])return Promise.all(prepared.map(submit))
+  const guarded=typeof prepared[0].input[legacyWorkflowNotice]==='object'
+  if(!delegated&&!guarded&&!prepared[0].input[publicationMail])return Promise.all(prepared.map(submit))
   // Check each published copy in turn so an intervening change stops later copies.
   // A Stop or uncertain outcome on one recipient fences every subsequent one.
   const outcomes:EmailOutcome[]=[]
   for(const entry of prepared){
-   if(delegated&&outcomes.length&&outcomes[outcomes.length-1].state!=='sent'){
+   if((delegated||guarded)&&outcomes.length&&outcomes[outcomes.length-1].state!=='sent'){
     await updateDelivery(env,entry.input.idempotencyKey,'failed','An earlier delegated delivery did not complete')
     outcomes.push({state:'failed',id:null,recipient:entry.input.to})
    }else outcomes.push(await submit(entry))

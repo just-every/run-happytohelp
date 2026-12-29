@@ -1,3 +1,4 @@
+import type {changeNoticeProofs} from '../workflows/change-notice'
 import type {delegatedUpdate,ReviewedUpdate} from './delegated-update'
 import type {blockRequester} from './spam'
 import {requesterReadFields} from '../customers/no-requester'
@@ -14,7 +15,7 @@ import {audit,type AuditSource} from '../audit/record'
 import {contactAvailableSql} from '../conversations/contact-privacy'
 /** Only authenticated in-process adapters can supply external authority; JSON cannot mint this symbol. */
 export const externalTicketAuthority=Symbol('externalTicketAuthority')
-export type TicketAuthority={[delegatedUpdate]?:ReviewedUpdate;[blockRequester]?:true;[externalTicketAuthority]?:{sql:string;params:unknown[]};sessionHash?:string;tokenAuthority?:TokenAuthority;source?:AuditSource;guard?:{sql:string;params:unknown[]}}&Partial<NativeAgentAuthority>
+export type TicketAuthority={[changeNoticeProofs]?:string[];[delegatedUpdate]?:ReviewedUpdate;[blockRequester]?:true;[externalTicketAuthority]?:{sql:string;params:unknown[]};sessionHash?:string;tokenAuthority?:TokenAuthority;source?:AuditSource;guard?:{sql:string;params:unknown[]}}&Partial<NativeAgentAuthority>
 export const categories=['new','open','pending','on_hold','solved','closed'] as const
 export const priorities=['low','normal','high','urgent'] as const
 export function invalid(message:string):never{throw new HTTPException(400,{message})}

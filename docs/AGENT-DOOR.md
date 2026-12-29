@@ -431,8 +431,26 @@ replayed receipt reports the original action even if the page has since changed.
 
 Even when policy lets a paired Business agent act alone, its first customer
 reply and first ticket change that sends a customer notice each wait for the
-Business owner. The owner sees the exact words. A yes sends them once and lets
-the agent send that kind until the owner takes it back.
+Business owner. A first yes can also cover later work of that kind until the
+owner takes it back.
+
+**When a ticket change triggers a notice**, open the request and check the **To**
+line, including everyone in copy. Compare the action and published rule with the
+ticket. If the final email preview is unavailable, check the rule and sender
+before deciding. A first yes to workflow notices can cover later changes only
+after this change succeeds with confirmed recipients. A rule that asks every
+time still applies. A change approved for one audience cannot redirect that
+notice to a different address or add a recipient, even under a lasting yes.
+
+**Check the result separately.** An executed decision records the ticket change.
+Open **Rule execution history** and check each delivery. A stop can leave some
+copies already sent. A lost answer can leave delivery uncertain. Reconcile each
+address before following up. Never replay a notice or redo the change to send it.
+Leave older pending requests with their reviewers. A request from before 0.4.158
+can lack the current recipient list and be refused when answered. An older queued
+change without proof stops even if the addresses appear unchanged. For any
+message still needed, reopen the ticket and have someone review the current
+recipients, content and permission afresh.
 
 A yes to replies also has a last day. The approval page proposes one 90 days ahead, and the
 owner can pick 30 days or a year instead. Up to and including that day (UTC) ordinary replies

@@ -9,12 +9,12 @@ import {standingYes} from '../../vendor/agent-base/modules/agent-door/standing'
 import {error,json} from '../../vendor/agent-base/modules/agent-door/errors'
 import {unproven} from '../../vendor/agent-base/modules/agent-door/person-proof'
 import {START_TOOL} from '../../platform/agent-message-tools'
-import {ARTICLE,standsOnce} from './customer-kinds'
+import {ARTICLE,standsOnce,WORKFLOW_NOTICE} from './customer-kinds'
 import {decideOwner} from './owner-decision'
 
 // Base grants standing in the mark batch. Keep that path for other kinds. A
 // kind the owner is asked about every time takes this path and grants none.
-// For an article first ask the mark ONLY claims execution. Use Base's live
+// For an article or notice first ask the mark ONLY claims execution. Use Base's live
 // principal, policy, summary, plan and tool checks in executeApproval.
 export async function approvePublication(options:AgentDoorOptions,request:Request,id:string,row:ApprovalRecord|null){
  const {db,people}=options
@@ -23,7 +23,8 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
  if(!row)return null
  const saved:SavedApproval=JSON.parse(row.saved)
  const once=!!saved.standing&&standsOnce(saved.standing.surface)
- if(!saved.standing||!once&&saved.standing.surface!==ARTICLE)return null
+ const notice=saved.standing?.surface===WORKFLOW_NOTICE
+ if(!saved.standing||!once&&!notice&&saved.standing.surface!==ARTICLE)return null
  if(request.headers.has('authorization'))return error('person_session_required',403)
  const person=await people.session(request)
  if(!person?.active)return error('unauthenticated',401)
@@ -47,7 +48,9 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
  const member=await people.businessMember?.(person)
  if(member?.role!=='owner'||(ref!=='role:owner'&&ref!=='person:'+member.id))return error('forbidden',403)
  const bound=saved.evidence.effect
- if(saved.tool!==(once?START_TOOL:'happytohelp.articles.publish')||saved.approvers.length!==1||saved.standing.owner&&saved.standing.owner!==member.id||
+ const expected=notice?!bound&&['update','status','assign'].some(name=>saved.tool==='happytohelp.conversations.'+name)
+  :saved.tool===(once?START_TOOL:'happytohelp.articles.publish')
+ if(!expected||saved.approvers.length!==1||saved.standing.owner&&saved.standing.owner!==member.id||
     bound&&(bound.ownerResponse||bound.owner!==member.id||bound.nativeOwner!==person.id||bound.surface!==ARTICLE))
   return error('approval_evidence_changed',409)
  // Nothing is marked while the Business policy has run out: the request waits for the same yes again.

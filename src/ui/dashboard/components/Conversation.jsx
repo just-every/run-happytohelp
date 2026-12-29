@@ -28,7 +28,7 @@ import TicketActionDialogs from './composer/TicketActionDialogs';
 import {nativeRequest} from '../../native/transport';
 import {mergeReferences} from '../../native/knowledge-references/reference-text';
 import {openReplyEditor} from '../utils/replyEditor';
-import {clearSentReplyEdit, readSavedReplyEdit, savedReplyEditKey, writeSavedReplyEdit} from '../utils/savedReplyEdit';
+import {clearSentReplyEdit, readSavedReplyEdit, replyEditStorage, savedReplyEditKey, writeSavedReplyEdit} from '../utils/savedReplyEdit';
 
 // A request can outlive a ticket view, including a return through the Inbox list.
 const pendingReplySends = new Map();
@@ -118,16 +118,19 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
     const canManage = useCan(conversationProjectId, 'conversations.manage');
     const isContactErased = Boolean(conversation?.contact?.is_erased || conversation?.contact?.is_erasing);
     const currentDraftRead = draftRead?.key === savedEditKey ? draftRead : null;
-    const draftReadError = isContactErased ? null : currentDraftRead?.error;
-    const draftLoadState = isContactErased ? null : currentDraftRead?.locked ? 'error' : currentDraftRead ? null : 'loading';
+    const draftReadError = isContactErased ? null : currentDraftRead?.locked && currentDraftRead.hasTabText
+        ? `Retry the check or continue with the reply you typed in this tab. ${currentDraftRead.error}`
+        : currentDraftRead?.error;
     const restoreLocalReply = (local, draft) => {
         setContent(local.content);
         setDraftFiles(local.files ?? draft?.media ?? []);
         setDraftOrigin(local.origin ?? null);
         setEscalationDraftId(local.escalationDraftId ?? null);
     };
-    const restorePlainReply = () => {
-        const local = readSavedReplyEdit(savedEditKey);
+    const lockUnreadableEdit = () => setDraftRead({
+        key: savedEditKey, locked: true, retryOnly: true, error: 'Couldn’t read the draft in this tab.',
+    });
+    const restorePlainReply = local => {
         if (local?.id === null || local?.discarded) restoreLocalReply(local);
     };
     const persistReply = (text, media, origin, escalation) => {
@@ -206,7 +209,9 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
         setDraftReadAttempt({key: savedEditKey});
     };
     const continueWithoutDraft = () => {
-        restorePlainReply();
+        const local = readSavedReplyEdit(savedEditKey);
+        if (local === undefined) return lockUnreadableEdit();
+        restorePlainReply(local);
         setDraftRead({...currentDraftRead, locked: false});
     };
     // Ticket and workflow tools stay hidden in a demo project.
@@ -234,6 +239,12 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
         setConversationData,
         lastConnected,
     });
+    let draftLoadState = null;
+    if (!isContactErased) {
+        if (!isConversationReady) draftLoadState = loadError ? 'unavailable' : 'waiting';
+        else if (!currentDraftRead) draftLoadState = 'loading';
+        else if (currentDraftRead.locked) draftLoadState = 'error';
+    }
     useEffect(() => {
         if (![401,403,404].includes(loadError?.status)) return;
         draftEditVersion.current++; draftAdoptionRef.current = null; savedReplyRef.current = null;
@@ -405,7 +416,13 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
     }, [ conversationId ]);
 
     useEffect(() => {
-        if (!isConversationReady) return;
+        if (!isConversationReady) {
+            // Changing Inbox views can reopen the same ticket. Its previous read
+            // no longer covers the new editor. A quiet refresh keeps it open.
+            setDraftRead(null);
+            setDraftReadAttempt(null);
+            return;
+        }
         // Erasure removes saved drafts and closes their ticket door. The retained
         // transcript is still readable, so do not request that unavailable draft.
         if (isContactErased) {
@@ -429,10 +446,11 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
         const result = Promise.all([editor?.ready, pending?.catch(() => {})]).then(() => active ? read() : undefined);
         result.then(result => {
                 if (!active || draftView.discarded) return;
-                setDraftRead({key: savedEditKey});
-                if (draftEditVersion.current !== editVersion) return;
                 const draft = result.data;
                 const local = readSavedReplyEdit(savedEditKey);
+                if (!draft && local === undefined) return lockUnreadableEdit();
+                setDraftRead({key: savedEditKey});
+                if (draftEditVersion.current !== editVersion) return;
                 // A newer server draft belongs to a different use. If our own
                 // clear already reached the server, restore only what we typed
                 // afterward, without reviving the discarded template or media.
@@ -459,13 +477,20 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
             }).catch(error => {
                 if (!active || draftView.discarded) return;
                 if (!reserved) {
-                    setDraftRead({key:savedEditKey, locked:true, reservationFailed:true, error:'Couldn’t open the reply editor. Retry to keep your edits protected.'});
+                    setDraftRead({key:savedEditKey, locked:true, retryOnly:true, error:'Couldn’t open the reply editor. Retry to keep your edits protected.'});
                     return;
                 }
+                // A failed macro read can allow the operator to continue with a
+                // plain reply, but only if we could check this tab's own text.
+                const local = readSavedReplyEdit(savedEditKey);
+                if (local === undefined) return lockUnreadableEdit();
                 const definitive = error.status >= 400 && error.status < 500;
                 const locked = !definitive && draftReadAttempt?.key !== savedEditKey;
-                if (!locked && draftEditVersion.current === editVersion) restorePlainReply();
-                setDraftRead({key: savedEditKey, locked, error: `Couldn’t load your saved macro draft: ${error.message}`});
+                if (!locked && draftEditVersion.current === editVersion) restorePlainReply(local);
+                const hasTabText = local?.id === null && !local.origin && !local.escalationDraftId && Boolean(local.content.trim());
+                const message = hasTabText ? `Couldn’t check for a saved macro. ${error.message}`
+                    : `Couldn’t load your saved macro draft: ${error.message}`;
+                setDraftRead({key: savedEditKey, locked, hasTabText, error: message});
             });
         return () => { active = false; editor?.close(); };
     }, [draftPath,isConversationReady,isContactErased,savedEditKey,draftReadAttempt,canReply]);
@@ -557,6 +582,8 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
     const draftContent = isDraftCurrent ? content : '';
     const draftFiles = isDraftCurrent ? files : [];
     const draftLoadingContent = isDraftCurrent ? loadingContent : '';
+    const draftStorage = savedEditKey && draftContent.trim() && !savedReplyRef.current && !draftOrigin && !escalationDraftId
+        ? replyEditStorage(savedEditKey) : null;
     const infiniteRef = useInfiniteScroll({
         loading: isLoading || isRefreshing || isLoadingMore,
         hasNextPage: isConversationReady && hasNextPage && !loadMoreError,
@@ -614,7 +641,10 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
                     <EmailFollowups projectId={conversationProjectId} conversationId={conversationId}/>
                     <ScrollToBottom className="chat-content" followButtonClassName="follow-button-hide" forwardRef={ infiniteRef }>
                         { loadError && <p className="conversation-load-error px-2 py-2" role="alert">
-                            Couldn’t refresh this conversation. <button type="button" onClick={ retryConversationLoad }>Retry</button>
+                            {canReply && draftLoadState === 'unavailable'
+                                ? 'Couldn’t refresh this conversation or check for a draft.'
+                                : 'Couldn’t refresh this conversation.'}{' '}
+                            <button type="button" onClick={ retryConversationLoad }>Retry</button>
                         </p> }
                         { (isBusy || isTranscriptBusy) && <p className="conversation-busy-notice px-2 py-2" role="status">The workspace is busy. Trying again in a few seconds…</p> }
                         { visibleTranscriptError && <p className="conversation-load-error px-2 py-2" role="alert">
@@ -655,8 +685,9 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
                             isSwitching={ isSwitchingConversation }
                             isSendingReply={ isSendingReply }
                             draftLoadState={ draftLoadState }
+                            draftStorage={ draftStorage }
                             onRetryDraftRead={ retryDraftRead }
-                            onContinueWithoutDraft={ currentDraftRead?.reservationFailed ? undefined : continueWithoutDraft }
+                            onContinueWithoutDraft={ currentDraftRead?.retryOnly ? undefined : continueWithoutDraft }
                             presence={ presence }
                             noteDraft={ noteDraft }
                             draftError={ draftError || draftReadError }

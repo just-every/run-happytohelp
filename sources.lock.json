@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "b84bc8952b94934ff6c9ea793dc9f73cc834521603732c6c791ba4d32bbe5c4d",
+      "sha256": "27c9ed8a65e261358ced0d5cdeb65aa680dcb93f1c5740c87566cb337e7ba892",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -13957,7 +13957,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/Conversation.jsx": {
-      "sha256": "7787cce28634591cf4f1eb781274272e277e1ea83f3cc468210ff8799f8e8d99",
+      "sha256": "73a73d78e854cdf5d3b647d9af404558d52a8f5b616a2e38786db3e247fe26b3",
       "executable": false
     },
     "src/ui/dashboard/components/conversation/ai-controls.css": {
@@ -14029,11 +14029,11 @@
       "executable": false
     },
     "src/ui/dashboard/components/ConversationDraftStatus.jsx": {
-      "sha256": "b5263b9466ac988edaebf939bb5a5f77db47202f4fd56e1332219c506f94aa99",
+      "sha256": "a2e3331f4ed3cbefd12186fedaa9f0d1380e073d5e5c1afec3c7a5071cbc0071",
       "executable": false
     },
     "src/ui/dashboard/components/ConversationForm.jsx": {
-      "sha256": "57804cfc50d32eee8bb126702023abe93a1af180377819ba2466fd1b31c3ebc7",
+      "sha256": "47b9f31970eac756b4ffdf9906e16663e7280ed8c73d0570b2bdd59699127f06",
       "executable": false
     },
     "src/ui/dashboard/components/ConversationHeader.jsx": {
@@ -14801,7 +14801,7 @@
       "executable": false
     },
     "src/ui/dashboard/styles/layouts/_conversation-composer.scss": {
-      "sha256": "8af8d5a9601e518d001305c09b4fa450fc898240541cd70d8486e3c0696a106c",
+      "sha256": "351e1d64c84ad7ef7ce8b37199a0cb44ba331490868a17111ca1990783c1b93e",
       "executable": false
     },
     "src/ui/dashboard/styles/layouts/_conversation-delegation-results.scss": {
@@ -14949,7 +14949,7 @@
       "executable": false
     },
     "src/ui/dashboard/utils/savedReplyEdit.js": {
-      "sha256": "43756e0a072f00347e98abb6f1cf2062c2bfbc4322f9937aea19c99c061fddeb",
+      "sha256": "a968909fbeb539dc408c65a3d5224fe1a5b46516310ab50933ea42dd012cd0d3",
       "executable": false
     },
     "src/ui/dashboard/utils/submitInstructionsOnEnter.js": {
@@ -20429,7 +20429,7 @@
       "executable": false
     },
     "tests/helpers/inbox/reply-switch-browser.mjs": {
-      "sha256": "4e602aa0a6c7441a22324378bea6b2067c0aaeffff411c677f9b1627b1eb347b",
+      "sha256": "8f246dada81cf365e67cfbf44793925b5106cc9782cc9f55c6f3045d0eb8b907",
       "executable": false
     },
     "tests/helpers/inbox/sla-reopen.mjs": {

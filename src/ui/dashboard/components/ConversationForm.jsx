@@ -9,7 +9,7 @@ import {mergeReferences, separateReferences} from '../../native/knowledge-refere
 import usePluginMessageEvent from '../hooks/usePluginMessageEvent';
 import FormMedia from './FormMedia';
 import ConversationComposerTools from './ConversationComposerTools';
-import ConversationDraftStatus from './ConversationDraftStatus';
+import ConversationDraftStatus, { DraftCheckStatus } from './ConversationDraftStatus';
 import ReplyIcon from './reply-icons/ReplyIcon';
 import { insertSavedReply } from '../utils/insertSavedReply';
 import { parseEmailRecipients, emailRecipientsError } from './EmailRecipients';
@@ -35,7 +35,8 @@ ConversationForm.propTypes = {
     isResolved: PropTypes.bool,
     isSwitching: PropTypes.bool,
     isSendingReply: PropTypes.bool,
-    draftLoadState: PropTypes.oneOf(['loading', 'error']),
+    draftLoadState: PropTypes.oneOf(['waiting', 'loading', 'unavailable', 'error']),
+    draftStorage: PropTypes.oneOf(['tab', 'memory']),
     onRetryDraftRead: PropTypes.func,
     onContinueWithoutDraft: PropTypes.func,
     loadingContent: PropTypes.string,
@@ -78,6 +79,7 @@ export default function ConversationForm({
     isSwitching,
     isSendingReply,
     draftLoadState,
+    draftStorage,
     onRetryDraftRead,
     onContinueWithoutDraft,
     loadingContent,
@@ -118,10 +120,12 @@ export default function ConversationForm({
     const isLoading = Boolean(loadingContent);
     const isComposerLocked = isLoading || Boolean(finalReason);
     const isComposerUnavailable = isSwitching || isDiscarding || Boolean(draftLoadState);
-    const loadingLabel = isSwitching ? 'Loading conversation' : draftLoadState === 'loading' ? 'Loading draft'
+    const waitingForConversation = isSwitching || draftLoadState === 'waiting';
+    const draftPending = waitingForConversation || draftLoadState === 'loading';
+    const loadingLabel = waitingForConversation ? 'Loading conversation' : draftLoadState === 'loading' ? 'Loading draft'
         : isSendingReply ? 'Sending reply' : 'Uploading attachment';
     const placeholder = isSwitching ? 'Loading…' : finalReason || (
-        draftLoadState === 'loading' ? 'Loading draft…' : draftLoadState === 'error' ? 'Draft unavailable' : 'Type your reply…'
+        draftPending ? `${loadingLabel}…` : draftLoadState ? 'Draft unavailable' : 'Type your reply…'
     );
     const unresolved = [...new Set([...(content || '').matchAll(/{{\s*([^{}]+?)\s*}}/g)].map(match=>match[1].split('|')[0].trim()))];
     const canSend = Boolean(isEnabled && !helper && !isComposerLocked && hasContent && !unresolved.length && !recipientError);
@@ -306,7 +310,7 @@ export default function ConversationForm({
                         {referencePreview.pending && editorReferences.length > 0 && <p role="status" className="knowledge-reference-notice">Checking article visibility…</p>}
                         {referencePreview.error && <p role="alert" className="conversation-composer__error">Could not check article visibility: {referencePreview.error}</p>}
                         <ReferenceEditor
-                            aria-busy={referencePreview.pending || draftLoadState === 'loading'}
+                            aria-busy={referencePreview.pending || draftPending}
                             textareaRef={ textareaRef }
                             references={ editorReferences }
                             className="form-control form-control-flush"
@@ -330,11 +334,12 @@ export default function ConversationForm({
                             { files.map(file => <FormMedia key={ file.id } media={ file } onRemove={ onFileRemove } />) }
                         </div> }
                         <div className="col-auto flex-grow-1 d-flex gap-2 justify-content-end">
-                            { !isEnabled && !helper && draftLoadState !== 'error' && <span className="btn btn-ico rounded-circle text-gray-600 active" role="status" aria-live="polite">
+                            { !helper && draftPending && <DraftCheckStatus label={loadingLabel} hasContent={hasContent} /> }
+                            { !isEnabled && !helper && !draftPending && !draftLoadState && <span className="btn btn-ico rounded-circle text-gray-600 active" role="status" aria-live="polite">
                                 <span className="visually-hidden">{loadingLabel}</span>
                                 <span className="spinner-border spinner-border-sm" aria-hidden="true"></span>
                             </span> }
-                            <ConversationDraftStatus />
+                            <ConversationDraftStatus storage={isEnabled && !isComposerLocked && !helper ? draftStorage : null} />
                             <div className="conversation-composer__actions">
                                 <ConversationComposerTools
                                     disabled={ !isEnabled }

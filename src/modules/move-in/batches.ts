@@ -1,3 +1,4 @@
+import {uploadKey} from './upload-history'
 import {advanceUndoConflictReport} from './undo-conflicts'
 import {retainedSourcePredicates} from './retained-sources'
 import {categoryPublicationPredicates} from './category-publication'
@@ -39,7 +40,7 @@ export async function advanceBatch(env:Env,run:Run){
  const batch=await env.DB.prepare(`SELECT * FROM move_in_batches WHERE run_id=? AND state<>? ORDER BY ordinal ${undo?'DESC':'ASC'} LIMIT 1`).bind(run.id,undo?'undone':'completed').first<Batch>();if(!batch)throw new Error('import_batch_missing')
  if(undo&&!batch.kit_job_id){await skipUnstartedUndo(env,run,batch.ordinal);return}
  if(undo)await assertUndoReferences(env,run,batch.kit_job_id??undefined)
- const fence={sql:`EXISTS(SELECT 1 FROM move_in_runs WHERE id=? AND state=? AND artifact_hash=? AND object_key=? AND bytes=? AND json_extract(plan_json,'$.fingerprint')=? AND review_fingerprint=json_extract(plan_json,'$.fingerprint') AND total=?) AND (SELECT json_group_array(json_array(ordinal,plan_key,fingerprint,total)) FROM (SELECT ordinal,plan_key,fingerprint,total FROM move_in_batches WHERE run_id=? ORDER BY ordinal))=? AND EXISTS(SELECT 1 FROM move_in_batches WHERE run_id=? AND ordinal=? AND kit_job_id IS ?)`,params:[run.id,run.state,review.original.sha256,review.original.key,review.original.size,review.fingerprint,review.batches.reduce((n,child)=>n+child.total,0),run.id,JSON.stringify(review.batches.map(child=>[child.ordinal,child.key,child.fingerprint,child.total])),run.id,batch.ordinal,batch.kit_job_id]}
+ const fence={sql:`EXISTS(SELECT 1 FROM move_in_runs WHERE id=? AND state=? AND artifact_hash=? AND object_key=? AND bytes=? AND json_extract(plan_json,'$.fingerprint')=? AND review_fingerprint=json_extract(plan_json,'$.fingerprint') AND total=?) AND (SELECT json_group_array(json_array(ordinal,plan_key,fingerprint,total)) FROM (SELECT ordinal,plan_key,fingerprint,total FROM move_in_batches WHERE run_id=? ORDER BY ordinal))=? AND EXISTS(SELECT 1 FROM move_in_batches WHERE run_id=? AND ordinal=? AND kit_job_id IS ?)`,params:[run.id,run.state,uploadKey(review.original.sha256,review.reviewNumber??1),review.original.key,review.original.size,review.fingerprint,review.batches.reduce((n,child)=>n+child.total,0),run.id,JSON.stringify(review.batches.map(child=>[child.ordinal,child.key,child.fingerprint,child.total])),run.id,batch.ordinal,batch.kit_job_id]}
  const categoryPredicates=undo?[]:categoryPublicationPredicates(run.project_id,review.categories??[])
  const retained=undo?[]:retainedSourcePredicates(run.project_id,run.vendor,review.retainedSources??[])
  const publication=undo?[]:[...publicationPredicates(run.project_id,await reviewedContacts(env,review)),...peopleStillHere(run.project_id,review.people??[])]

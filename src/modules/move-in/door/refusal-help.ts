@@ -17,7 +17,7 @@ function records(vendor:DoorVendor):Record<string,string>{
  const sendPerson=`Send the ${ticket} again ${later}, with ${requester} and ${author}.`
  const carryOver=`Read in ${desk} what is new there, and carry over what matters with ${note}.`
  return {
-  source_changed_conflict:stays+` It was imported earlier and reads otherwise in ${desk} now. `+(vendor==='helpscout'?`A conversation from Help Scout comes in once. ${carryOver}`:`Of a message, only that message is left out. If the new words matter, add them with ${note}.`),
+  source_changed_conflict:stays+` It was imported earlier and reads otherwise in ${desk} now. `+(vendor==='helpscout'?`A conversation from Help Scout comes in once. ${carryOver}`:`For a changed message, only that message is left out. New messages may still come in. A correction added with ${note} is private and cannot replace a public reply.`),
   native_target_conflict:stays+` It is held here under the same ${desk} ID with other contents. Change it here if ${desk} is right.`,
   native_target_missing:'It was imported and has been removed here since. It is not brought back.',
   ticket_group_access_unavailable:`Send the ticket again ${later}, with the {"group":…} line of its group. The group must have "is_public":true. Tickets of a private group stay in ${desk}.`,

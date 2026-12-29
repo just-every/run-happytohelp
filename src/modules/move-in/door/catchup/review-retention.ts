@@ -7,6 +7,7 @@ import {archive,restoreCheck} from '../../../import-kit/src/door/archive'
 import {CHUNK_BYTES,uploads} from '../../../import-kit/src/door/uploads'
 import {sql} from '../../../import-kit/src/door/store'
 import {sha256} from '../../../import-kit/src/provenance/identity'
+import {uploadDigest} from '../../upload-history'
 import {discardableUpload} from '../../discard'
 import {type Run,LIMITS} from '../../types'
 import {catchupAccess,catchupRequest} from './access'
@@ -41,13 +42,16 @@ export async function reviewRetention(env:Env,ctx:ToolContext,label:string,prese
  const effects:EffectPlan['effects']=[]
  if(preserve&&ledger.discarded_at!==null)return held()
  if(ledger.discarded_at!==null)return {effects:[{kind:'internal',write:'read-discard-receipt'}],evidence}
- const run=await env.DB.prepare(`SELECT id,filename,artifact_hash,bytes,object_key,created_at,state FROM move_in_runs
+ const stored=await env.DB.prepare(`SELECT id,filename,artifact_hash,bytes,object_key,created_at,state FROM move_in_runs
   WHERE id=? AND project_id=? AND actor_id=? AND vendor='zendesk' AND review_fingerprint=?
    AND state IN ('ready','discarding') AND ${discardableUpload}`).bind(ledger.run_id,order.project_id,ledger.reviewer_id,ledger.fingerprint).first<Review>()
- if(!run||run.object_key!==`move-in/${order.project_id}/${run.id}/original`||run.bytes<1||run.bytes>LIMITS.inputBytes)return held()
+ if(!stored)return held()
+ // Archives verify the exact file bytes. The database guard still names this particular review.
+ const run={...stored,artifact_hash:uploadDigest(stored)}
+ if(run.object_key!==`move-in/${order.project_id}/${run.id}/original`||run.bytes<1||run.bytes>LIMITS.inputBytes)return held()
  const guard=preserve?[sql(`EXISTS(SELECT 1 FROM move_in_runs WHERE id=? AND project_id=? AND actor_id=? AND vendor='zendesk'
   AND review_fingerprint=? AND artifact_hash=? AND bytes=? AND state IN ('ready','discarding') AND ${discardableUpload})`,
-  run.id,order.project_id,ledger.reviewer_id,ledger.fingerprint,run.artifact_hash,run.bytes)]:[]
+  run.id,order.project_id,ledger.reviewer_id,ledger.fingerprint,stored.artifact_hash,run.bytes)]:[]
  const upload='review-original-'+sha256(JSON.stringify([order.digest,run.id,run.artifact_hash]))
  const retention:Retention={review:run,upload}
  const saved=await env.DB.prepare(`SELECT id FROM ik_door_archives WHERE installation_id=? AND namespace='zendesk' AND upload_id=? AND bundle_sha256=?

@@ -2,6 +2,7 @@ import {reviewRanges} from './review-ranges'
 import {publicationCategory,type PublicationCategory} from './category-publication'
 import {putPrivateAll} from './private-custody'
 import {Buffer} from 'node:buffer'
+import {reviewNumber,uploadDigest} from './upload-history'
 import type {Env} from '../../platform/env'
 import {canonicalJson,sha256,type SourceBundle} from '../import-kit/src/d1/index'
 import {buildImportPlan} from '../import-kit/src/plan/index'
@@ -15,7 +16,7 @@ import {LIMITS,MAPPING_REVISION,MAPPING_VERSION,recordKey,RECORD_LIMITS,type Run
 /** The words a report link shows for an imported record: its subject, name or title. */
 function targetLabel(value:any){const t=value?.tables??{},label=t.companies?.[0]?.name||t.move_in_conversations?.[0]?.subject||t.contacts?.[0]?.name||t.contacts?.[0]?.email||t.knowledge_articles?.[0]?.title||t.macros?.[0]?.title||t.knowledge_categories?.[0]?.name||t.workspace_tags?.[0]?.name||t.workflow_rules?.[0]?.name||t.sla_policies?.[0]?.name||t.workflow_calendars?.[0]?.name||t.ticket_groups?.[0]?.name||t.ticket_views?.[0]?.name||t.ticket_fields?.[0]?.name||(t.request_forms?.[0]?JSON.parse(t.request_forms[0].config_json).title:null);return typeof label==='string'&&label.trim()?label.trim().slice(0,120):undefined}
 export interface ChildPlan {ordinal:number;key:string;fingerprint:string;total:number;bytes:number}
-export interface ReviewManifest {version:1;projectId:string;actorId:string;vendor:string;mappingVersion:string;mappingRevision?:number;batches:ChildPlan[];contacts?:PublicationContact[];people?:string[];retainedSources?:SourceClaim[];categories?:PublicationCategory[];staffRole?:'admin'|'operator';original:CustodyFile;artifacts:CustodyFile[];diagnostics:any[];fingerprint:string}
+export interface ReviewManifest {version:1;projectId:string;actorId:string;vendor:string;mappingVersion:string;mappingRevision?:number;batches:ChildPlan[];contacts?:PublicationContact[];people?:string[];retainedSources?:SourceClaim[];categories?:PublicationCategory[];staffRole?:'admin'|'operator';reviewNumber?:number;original:CustodyFile;artifacts:CustodyFile[];diagnostics:any[];fingerprint:string}
 export function reviewFingerprint(manifest:Omit<ReviewManifest,'fingerprint'>|ReviewManifest){const {fingerprint:_,...content}=manifest as ReviewManifest;return sha256(canonicalJson(content))}
 /** One review binds all ordered child plans. A child owns a bounded set of
  * source decisions; exact original file custody remains in the reviewed group R2 manifest.
@@ -116,8 +117,8 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
    if(included)decision.carriedWith={kind:parent.targetKind,id:parent.targetId}
   }
  }
- const [original,...artifacts]=await custodyVersions(env,run,[{key:run.object_key,sha256:run.artifact_hash,size:run.bytes},...JSON.parse(run.files_json).map((file:any)=>({key:file.key,sha256:file.sha256,size:file.size}))])
- const manifest:ReviewManifest={version:1,projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,mappingVersion:MAPPING_VERSION,mappingRevision:MAPPING_REVISION,batches,contacts,...(people.size?{people:[...people]}:{}),...(prepared.retained?.size?{retainedSources:[...prepared.retained.values()]}:{}),...(categories.length?{categories}:{}),...(staffRole?{staffRole}:{}),original,artifacts,diagnostics:source.diagnostics,fingerprint:''};manifest.fingerprint=reviewFingerprint(manifest)
+ const [original,...artifacts]=await custodyVersions(env,run,[{key:run.object_key,sha256:uploadDigest(run),size:run.bytes},...JSON.parse(run.files_json).map((file:any)=>({key:file.key,sha256:file.sha256,size:file.size}))])
+ const manifest:ReviewManifest={version:1,projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,mappingVersion:MAPPING_VERSION,mappingRevision:MAPPING_REVISION,batches,contacts,...(people.size?{people:[...people]}:{}),...(prepared.retained?.size?{retainedSources:[...prepared.retained.values()]}:{}),...(categories.length?{categories}:{}),...(staffRole?{staffRole}:{}),...(reviewNumber(run)>1?{reviewNumber:reviewNumber(run)}:{}),original,artifacts,diagnostics:source.diagnostics,fingerprint:''};manifest.fingerprint=reviewFingerprint(manifest)
  const byDecision=new Map(decisions.map(decision=>[`${decision.kind}/${decision.sourceId}`,decision]))
  const key=objectKey(run,`review/${manifest.fingerprint}`),staff=source.records.filter(r=>r.kind==='user'&&(run.vendor==='helpscout'||run.vendor==='zendesk'&&['agent','admin'].includes((r.payload as any).role))).map(r=>{
   const p=r.payload as any

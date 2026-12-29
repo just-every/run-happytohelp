@@ -10,6 +10,8 @@ import {outcomesJourney} from '../move-in/outcomes.mjs'
 import {vendorRepliesJourney} from '../move-in/vendor-replies.mjs'
 import {vendors} from '../move-in/vendor-reply-kit.mjs'
 import {reviewImportJourney} from '../move-in/review-import.mjs'
+import {correctedOwnerJourney,correctedAgentJourney} from '../move-in/corrected-zendesk.mjs'
+import {reviewAgainJourney} from '../move-in/review-again.mjs'
 
 // Each phase owns fresh installations. Await registrations as well as phases so
 // this file stays sequential even when the caller enables test concurrency.
@@ -19,6 +21,12 @@ async function phases(journeys){
   try{await journey()}finally{console.log('IMPORT_ADMISSION_PHASE',JSON.stringify({journey:journey.name,duration_ms:Date.now()-start}))}
  }
 }
+
+await test('a corrected Zendesk upload needs a fresh owner review after undo, while an agent keeps the disputed comment',{timeout:240_000},async()=>{
+ await phases([correctedOwnerJourney,correctedAgentJourney])
+})
+
+await test('a corrected Zendesk file keeps private originals, a single pending review and erasure across reviews',{timeout:180_000},reviewAgainJourney)
 
 await test('review an export, import its history and private notes, repeat and repackage without effects, then undo exactly',{timeout:480_000},async()=>{
  await phases([reviewImportJourney,async function zendeskAndHelpScoutReplies(){await vendorRepliesJourney(vendors.slice(0,2))},legacyAdoptionJourney])

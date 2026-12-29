@@ -17,6 +17,8 @@ import {guarded} from './context'
 import {putPrivate} from './private-custody'
 import {updateRun} from './run-store'
 import {undoProgress} from './undo-progress'
+import {checkTickets,undoScope} from './ticket-check'
+import {canReviewAgain,latestUpload,previousReviewGuard,reviewNumber,reviewOriginal,uploadDigest,uploadKey,zendeskUpload} from './upload-history'
 import {requireAuditedCustody} from './legacy-identities'
 import {AdmissionError} from './readers/admission-error'
 import {uploadIdentities,erasedUpload,identityStatements} from './identities'
@@ -31,8 +33,18 @@ import {zendeskAttachmentRoutes} from './zendesk-attachments/routes'
 export async function importActor(c:Context<AppEnv>){const actor=await requireActor(c),project=c.req.param('projectId')!;if(actor.role==='contact')throw new HTTPException(403);const membership=await c.env.DB.prepare(`SELECT m.role FROM memberships m JOIN projects p ON p.id=m.project_id WHERE m.project_id=? AND m.user_id=? AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=m.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL)`).bind(project,actor.id).first<{role:string}>();if(!membership)throw new HTTPException(404);if(!['owner','admin'].includes(membership.role))throw new HTTPException(403,{message:'Workspace owner or admin required'});const token=c.req.header('Authorization')?.replace(/^Bearer /,'')||c.req.header('Cookie')?.match(/(?:^|;\s*)h2h_session=([^;]+)/)?.[1];return {project_id:project,actor_id:actor.id,session_hash:await hashToken(token!),role:membership.role as 'owner'|'admin'}}
 async function owned(c:Context<AppEnv>){const actor=await importActor(c),run=await getRun(c.env,c.req.param('runId')!);if(!run||run.project_id!==actor.project_id||run.actor_id!==actor.actor_id)throw new HTTPException(404);return {run,actor}}
 /** One run with its full review report; the list returns summaries. */
-async function runView(env:Env,run:Run){return {...publicRun(run),plan:await reviewPlan(env,run),...(['undoing','undone'].includes(run.state)?{report:{...(run.report_json?JSON.parse(run.report_json):{}),state:run.state,...await undoProgress(env,run)}}:{})}}
-export function publicRun(run:Run){return {id:run.id,source:run.source??'upload',vendor:run.vendor,filename:run.filename,bytes:run.bytes,state:run.state,cursor:run.cursor,parsed:run.parsed_total,error:run.error,createdAt:run.created_at,plan:planSummary(run.plan_json),report:run.report_json?JSON.parse(run.report_json):null}}
+async function runView(env:Env,run:Run){
+ const plan=await reviewPlan(env,run),stopped=!!run.error&&['applying','undoing'].includes(run.state)
+ const undoable=run.state==='completed'||stopped&&run.state==='applying'
+ const latest=canReviewAgain(run)?await latestUpload(env,run.project_id,uploadDigest(run)):null
+ const tickets=zendeskUpload(run)&&plan?.decisions&&(stopped||['ready','completed','undone'].includes(run.state))
+  ?await checkTickets(env,run,plan.decisions):undefined
+ return {...publicRun(run),plan,ticketCheck:tickets,
+  ...(latest&&latest.actor_id===run.actor_id&&latest.state!=='erased'?{latestReviewId:latest.id}:{}),
+  ...(undoable?{undoScope:await undoScope(env,run)}:{}),
+  ...(['undoing','undone'].includes(run.state)?{report:{...(run.report_json?JSON.parse(run.report_json):{}),state:run.state,...await undoProgress(env,run)}}:{})}
+}
+export function publicRun(run:Run){return {id:run.id,...(zendeskUpload(run)?{reviewNumber:reviewNumber(run)}:{}),source:run.source??'upload',vendor:run.vendor,filename:run.filename,bytes:run.bytes,state:run.state,cursor:run.cursor,parsed:run.parsed_total,error:run.error,createdAt:run.created_at,plan:planSummary(run.plan_json),report:run.report_json?JSON.parse(run.report_json):null}}
 async function uploadBytes(request:Request){if(Number(request.headers.get('content-length'))>LIMITS.inputBytes)throw new HTTPException(413,{message:'Upload limit is 2 MiB'});const reader=request.body?.getReader();if(!reader)return new Uint8Array(0);let length=0;const chunks:Uint8Array[]=[];try{for(;;){const next=await reader.read();if(next.done)break;length+=next.value.length;if(length>LIMITS.inputBytes){await reader.cancel();throw new HTTPException(413,{message:'Upload limit is 2 MiB'})}chunks.push(next.value)}}finally{reader.releaseLock()}const result=new Uint8Array(length);let offset=0;for(const chunk of chunks){result.set(chunk,offset);offset+=chunk.length}return result}
 export const moveInRoutes=new Hono<AppEnv>()
 moveInRoutes.route('/',importDoorSettings)
@@ -55,7 +67,7 @@ async function recordImport(c:Context<AppEnv>,next:Next){
  const result=await c.res.clone().json().catch(()=>null) as {alreadyImported?:boolean;writes?:number;data?:{id?:string}}|null
  // An upload already on record is a no-op that writes nothing, the log included.
  if(result?.alreadyImported||result?.writes===0)return
- const run=c.req.param('runId')||result?.data?.id
+ const run=step==='review-again'?result?.data?.id:c.req.param('runId')||result?.data?.id
  await auditStatement(c.env.DB,{projectId:c.req.param('projectId')!,category:'data',action,actor:{type:'user',id:actor.id},source:requestSource(c),...(run?{target:{type:'import',id:String(run)}}:{}),detail:{vendor:c.req.query('vendor')||null}}).run()
 }
 function filenameHeader(value:string|undefined){try{return value?decodeURIComponent(value):''}catch{throw new HTTPException(400,{message:'Invalid encoded filename'})}}
@@ -65,14 +77,61 @@ export type ImportActor={project_id:string;actor_id:string;session_hash:string;r
 /** Every export enters Move in here: an upload, or a batch a Zendesk pull packed.
  * Identity indexing, erased-identity refusals, private custody and the queued
  * review are the same for both; a pull run only carries its source's record bounds. */
-export async function admitExport(env:Env,actor:ImportActor,vendor:Vendor,filename:string,bytes:Uint8Array,source:RunSource='upload'):Promise<{status:number;body:any}>{const hash=sha256(bytes),prior=await env.DB.prepare('SELECT * FROM move_in_runs WHERE project_id=? AND vendor=? AND artifact_hash=?').bind(actor.project_id,vendor,hash).first<Run>();if(prior){if(prior.actor_id!==actor.actor_id)throw new HTTPException(409,{message:'This export belongs to another import reviewer'});if(prior.state==='erased')throw new HTTPException(410,{message:'This export contains erased data and cannot be replayed'});if(prior.state==='uploading'){try{await requireAuditedCustody(env,{...prior,...actor})}catch{throw new HTTPException(409,{message:'This older export cannot yet be fully indexed. Its existing custody is retained; native contact erasure remains available.'})}const retained=await uploadIdentities(actor.project_id,vendor,filename,bytes);if(!retained.complete)await putUninterpretedIndex(env,{...prior,...actor},retained.uninterpreted);await putPrivate(env,{...prior,...actor},prior.object_key,bytes,{httpMetadata:{contentType:'application/octet-stream'}});await updateRun(env,{...prior,...actor},{state:'uploaded',session_hash:actor.session_hash});const resumed=(await getRun(env,prior.id))!;await enqueue(env,resumed);return {status:201,body:{data:await runView(env,resumed)}}}return {status:200,body:{data:await runView(env,prior),alreadyImported:prior.state==='completed',writes:0}}}
+export async function admitExport(env:Env,actor:ImportActor,vendor:Vendor,filename:string,bytes:Uint8Array,source:RunSource='upload'):Promise<{status:number;body:any}>{
+ const hash=sha256(bytes)
+ const prior=vendor==='zendesk'&&source==='upload'
+  ?await latestUpload(env,actor.project_id,hash)
+  :await env.DB.prepare('SELECT * FROM move_in_runs WHERE project_id=? AND vendor=? AND artifact_hash=?').bind(actor.project_id,vendor,hash).first<Run>()
+ if(!prior)return storeUpload(env,actor,vendor,filename,bytes,source,hash)
+ if(prior.actor_id!==actor.actor_id)throw new HTTPException(409,{message:'This export belongs to another import reviewer'})
+ if(prior.state==='erased')throw new HTTPException(410,{message:'This export contains erased data and cannot be replayed'})
+ if(prior.state==='uploading'){
+  try{await requireAuditedCustody(env,{...prior,...actor})}catch{throw new HTTPException(409,{message:'This older export cannot yet be fully indexed. Its existing custody is retained; native contact erasure remains available.'})}
+  const retained=await uploadIdentities(actor.project_id,vendor,prior.filename,bytes)
+  if(!retained.complete)await putUninterpretedIndex(env,{...prior,...actor},retained.uninterpreted)
+  await putPrivate(env,{...prior,...actor},prior.object_key,bytes,{httpMetadata:{contentType:'application/octet-stream'}})
+  await updateRun(env,{...prior,...actor},{state:'uploaded',session_hash:actor.session_hash})
+  const resumed=(await getRun(env,prior.id))!
+  await enqueue(env,resumed)
+  return {status:201,body:{data:await runView(env,resumed)}}
+ }
+ const data=await runView(env,prior)
+ const alreadyImported=prior.state==='completed'&&!data.ticketCheck?.tickets.some(t=>t.refused||!t.conversationId)
+ return {status:200,body:{data,alreadyImported,writes:0}}
+}
+
+// A new review is an explicit request against a particular historical plan.
+// It follows normal upload admission and never carries approval forward.
+moveInRoutes.post(`${root}/:runId/review-again`,async c=>{
+ const {run,actor}=await owned(c),body=await c.req.json().catch(()=>null)
+ const bytes=await reviewOriginal(c.env,run,body?.fingerprint)
+ const hash=uploadDigest(run),latest=await latestUpload(c.env,actor.project_id,hash)
+ if(latest?.id!==run.id||latest.state!==run.state)throw reviewChanged()
+ await requireAuditedCustody(c.env,{...run,...actor})
+ const result=await storeUpload(c.env,actor,run.vendor,run.filename,bytes,'upload',hash,run)
+ if(result.body.data?.id)c.header('Location',c.req.path.replace(/[^/]+\/review-again$/,result.body.data.id))
+ return c.json(result.body,result.status as 201)
+})
+const reviewChanged=()=>new HTTPException(409,{message:'This import has changed. Open the latest review for this file in Your imports.'})
+
+async function storeUpload(env:Env,actor:ImportActor,vendor:Vendor,filename:string,bytes:Uint8Array,source:RunSource,digest:string,previous?:Run):Promise<{status:number;body:any}>{
+ const hash=previous?uploadKey(digest,reviewNumber(previous)+1):digest
  let indexed;try{indexed=await uploadIdentities(actor.project_id,vendor,filename,bytes)}catch(error){if(error instanceof AdmissionError)return {status:422,body:{error:`Upload refused: ${error.artifact}, line ${error.row}, path ${error.pointer||'/'}: ${error.message}. No source files or import were saved.`,diagnostic:error.diagnostic}};throw error}const {links:identities,complete,uninterpreted}=indexed;if(await env.DB.prepare("SELECT 1 FROM move_in_runs WHERE project_id=? AND vendor=? AND state='erased' AND identity_audited<>1 LIMIT 1").bind(actor.project_id,vendor).first())throw new HTTPException(410,{message:'An older export could not be fully indexed before contact erasure. New imports of this format are refused because its erased identities cannot be checked'});if(await erasedUpload(env,actor.project_id,identities))return {status:410,body:{error:'This export contains erased identities and cannot be restored',code:'erased_identity_match'}}
  if(!complete&&await env.DB.prepare('SELECT 1 FROM move_in_erased_identities WHERE project_id=? LIMIT 1').bind(actor.project_id).first()){
   const diagnostic=indexed.incomplete!,{artifact,row,pointer}=diagnostic.location
   return {status:410,body:{error:`This export's identity check is incomplete, so it cannot be checked safely against this workspace's erased identities. ${artifact}, line ${row}, path ${pointer||'/'}: ${diagnostic.code.replaceAll('_',' ')}${diagnostic.reason?` (${diagnostic.reason.replaceAll('_',' ')})`:''}. Supply a complete supported export and upload again. No source files or import were saved.`,code:'source_identity_index_incomplete',diagnostic}}
  }
  const id=crypto.randomUUID(),key=`move-in/${actor.project_id}/${id}/original`,now=Date.now();
- try{await guarded(env,actor as Run,[env.DB.prepare("INSERT INTO move_in_runs(id,source,project_id,actor_id,session_hash,vendor,filename,artifact_hash,object_key,bytes,state,created_at,updated_at,identity_complete,identity_audited) VALUES(?,?,?,?,?,?,?,?,?,?,'uploading',?,?,?,1)").bind(id,source,actor.project_id,actor.actor_id,actor.session_hash,vendor,filename,hash,key,bytes.length,now,now,complete?1:0),...identityStatements(env,actor.project_id,id,identities),env.DB.prepare("INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM move_in_runs WHERE project_id=? AND vendor=? AND state='erased' AND identity_audited<>1) THEN 1 ELSE 0 END").bind(actor.project_id,vendor),env.DB.prepare('INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN ? OR NOT EXISTS(SELECT 1 FROM move_in_erased_identities WHERE project_id=?) THEN 1 ELSE 0 END').bind(complete?1:0,actor.project_id)])}catch(error){await env.FILES.delete(key);throw error}
+ try{await guarded(env,actor as Run,[
+  ...(previous?[previousReviewGuard(env,previous)]:[]),
+  env.DB.prepare("INSERT INTO move_in_runs(id,source,project_id,actor_id,session_hash,vendor,filename,artifact_hash,object_key,bytes,state,created_at,updated_at,identity_complete,identity_audited) VALUES(?,?,?,?,?,?,?,?,?,?,'uploading',?,?,?,1)").bind(id,source,actor.project_id,actor.actor_id,actor.session_hash,vendor,filename,hash,key,bytes.length,now,now,complete?1:0),...identityStatements(env,actor.project_id,id,identities),env.DB.prepare("INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM move_in_runs WHERE project_id=? AND vendor=? AND state='erased' AND identity_audited<>1) THEN 1 ELSE 0 END").bind(actor.project_id,vendor),env.DB.prepare('INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN ? OR NOT EXISTS(SELECT 1 FROM move_in_erased_identities WHERE project_id=?) THEN 1 ELSE 0 END').bind(complete?1:0,actor.project_id)])}catch(error){
+  // A concurrent review can win the unique key. Never queue a second one.
+  if(previous){
+   const current=await latestUpload(env,actor.project_id,digest)
+   if(current?.id!==previous.id||current.state!==previous.state)throw reviewChanged()
+  }
+  throw error
+ }
  let run=(await getRun(env,id))!;if(!complete)await putUninterpretedIndex(env,run,uninterpreted);await putPrivate(env,run,key,bytes,{httpMetadata:{contentType:'application/octet-stream'},customMetadata:{projectId:actor.project_id,runId:id}});await updateRun(env,run,{state:'uploaded'});run=(await getRun(env,id))!;await enqueue(env,run);return {status:201,body:{data:await runView(env,run)}}
 }
 moveInRoutes.get(`${root}/:runId`,async c=>{const {run}=await owned(c);return c.json({data:await runView(c.env,run)})})

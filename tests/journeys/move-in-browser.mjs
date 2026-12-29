@@ -1,4 +1,5 @@
 import {undoConflictBrowser} from '../move-in/undo-conflict-browser.mjs'
+import {correctedBrowser} from '../move-in/corrected-browser.mjs'
 import {legacyPackageBrowserFlow} from '../move-in/legacy-adoption-integration/browser.mjs'
 import {zendeskResumeBrowserFlow} from '../move-in/zendesk-resume-browser.mjs'
 import {zendeskConnectBrowserFlow} from '../move-in/zendesk-connect-browser.mjs'
@@ -65,6 +66,10 @@ test('an owner connects Zendesk twice, reviews an export, imports and filters it
  await legacyPackageBrowserFlow({page,runtime,project,inspect})
  const conflicts=await undoConflictBrowser({page,origin:runtime.origin,project,shot})
  await writeFile(shot('undo-conflicts.json'),JSON.stringify(conflicts,null,2))
+}))
+
+test('an owner recovers a corrected Zendesk file and the control ticket after a restart',guarded(async()=>{
+ await correctedBrowser({page,runtime,project,inspect})
 }))
 
 

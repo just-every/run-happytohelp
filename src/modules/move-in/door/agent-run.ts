@@ -181,6 +181,8 @@ async function finishedImport(request:DoorRequest,planId:string){
 
 const ALREADY_APPLIED='This same file was applied before. The counts are from then. Nothing is new in it, and applying it again changes nothing.'
 const REFUSED_THEN='This same file was applied before. This is the review from then, and applying it again changes nothing. What it refused did not come in with it, and may now: send those records again in another file, with the people they name. The very same file always gets this answer.'
+const COMMENT_CONFLICT='This review refused a change to an earlier Zendesk comment. New replies and private notes may still come in. Completion and the arrived counts cover only accepted changes. Check public replies with happytohelp.conversations.read and private notes separately with happytohelp.notes.read before relying on the transcript.'
+const REPEATED_CONFLICT='This is the earlier review. Applying it again changes nothing. The changed comment was refused and the file cannot replace its earlier wording.'
 
 /** Plan and status answers carry review dispositions, never source values. */
 export async function reviewedResult(request:DoorRequest,action:string,result:any){
@@ -194,7 +196,15 @@ export async function reviewedResult(request:DoorRequest,action:string,result:an
  const {unmapped,counts,diagnostics}=doorReviewDispositions(snapshot.plan),refused=refusedEarlier(snapshot)
  // The kit answers a file it knows with the review it had then.
  const applied=action==='plan'&&row.job_id&&await request.options.database.prepare("SELECT 1 FROM ik_jobs WHERE id=? AND state='completed'").bind(row.job_id).first()
- return fittedReview({...result,...(action==='status'&&result.job?.state==='completed'?await arrived(request,snapshot):{}),...(action==='plan'?{counts,diagnostics,...refused,...recordHelp(request.access.namespace as DoorVendor,[...result.rejected,...refused.refusedEarlier??[]].map(({reason})=>reason)),...ownConversations(snapshot.plan),...(applied?{alreadyApplied:result.rejected.length?REFUSED_THEN:ALREADY_APPLIED}:ticketReview(snapshot))}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
+ // A complete catch-up can hold every new reply while keeping an old comment.
+ // Keep the warning on later status reads without returning any comment text.
+ const changedComment=request.access.namespace==='zendesk'&&snapshot.plan.entries.some(e=>e.source.kind==='ticket_comment'&&e.rejection==='source_changed_conflict')
+ return fittedReview({...result,...(changedComment?{reviewWarning:COMMENT_CONFLICT}:{}),
+  ...(action==='status'&&result.job?.state==='completed'?await arrived(request,snapshot):{}),
+  ...(action==='plan'?{counts,diagnostics,...refused,...recordHelp(request.access.namespace as DoorVendor,[...result.rejected,...refused.refusedEarlier??[]].map(({reason})=>reason)),...ownConversations(snapshot.plan),
+   ...(applied?{alreadyApplied:changedComment?REPEATED_CONFLICT:result.rejected.length?REFUSED_THEN:ALREADY_APPLIED}:{}),
+   ...(!applied||changedComment?ticketReview(snapshot):{})}:{}),
+  ...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
   unmapped:unmapped.map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reasons:entry.unmapped.map(item=>item.reason)}))})
 }
 

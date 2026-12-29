@@ -32,6 +32,13 @@ export async function filesAndAddressesJourney(t){
  for(const [request,file] of [[held.approval,id],[other.approval,second.id]])assert.ok(together.includes(`value="${request}"`)&&together.includes(`href="/agents/files/${file}"`))
  assert.equal(await decide(held.approval),'executed');assert.equal(await mailed(words),1);assert.equal(await mailed('Your other bill'),0,'a yes sends its own mail only')
  assert.deepEqual(attached(words),[['bill-2031.pdf',sha256(bill)]])
+ assert.match(await page('/agents/approvals/'+held.approval),new RegExp(`data-mail-state="sent"[\\s\\S]*href="[^"]*${ann}"`),'his page says how the mail stands and links its ticket')
+ // The same bytes for the same person, and for somebody else: the agent reads who has them, whatever the words, and nothing stops it.
+ for(const [whom,own] of [[ann,true],['ann@example.test',true],[bob,false]]){
+  const {earlier_mails:{mails}}=(await hand(bill,whom)).content
+  assert.deepEqual(mails.map(mail=>[mail.ticket_id,mail.to_this_person,mail.email_status.state]),[[ann,own,'sent']])
+ }
+ assert.deepEqual((await hand(pdf('Ann, 73 euros'),ann)).content.earlier_mails.mails,[],'a corrected bill is another file')
 
  // One address the owner names. Files follow his choice. Other addresses and sums still ask.
  const first=await call(reply,{...await args(ann,'We collect the beans on Friday.'),ask_for_address:true}),asked=await view(first.approval)
@@ -47,7 +54,15 @@ export async function filesAndAddressesJourney(t){
  await files('ask')
  const next=(await hand(bill,ann)).content.file
  assert.equal(await put(next.id,bill),200)
- assert.ok((await call(start,letter('ann','For next Friday.',{file_ids:[next.id]}))).approval)
+ const waits=(await call(start,letter('ann','For next Friday.',{file_ids:[next.id]}))).approval,{revision,summary_sha256,yes:once}=await view(waits)
+ // A Pause holds the mail and keeps the question: the page says so and has no Approve, and a yes that comes all the same is not used up.
+ assert.equal((await person('/agents/api/pause',{paused:true})).status,200)
+ const quiet=await page('/agents/approvals/'+waits);assert.ok(quiet.includes('data-agents-paused')&&!quiet.includes('data-approval-action="approve"'))
+ const early=await person(`/agents/api/approvals/${waits}/approve`,{revision,summary_sha256,yes:once})
+ assert.deepEqual([early.status,early.data.code,early.data.approval.state],[409,'agents_paused','pending'])
+ assert.equal((await person('/agents/api/pause',{paused:false})).status,200)
+ assert.equal(await mailed('For next Friday'),0,'the end of a Pause sends nothing')
+ assert.equal(await decide(waits),'executed');assert.equal(await mailed('For next Friday'),1)
  for(const more of [await call(reply,await args(bob,'Friday at nine is fine.')),await call(start,letter('bob','Two more sacks.')),await call(start,letter('ann','For both.',{people:['ann@example.test','bob@example.test']})),
   await call(reply,await args(ann,'That makes 412.70 euros.')),await call(reply,await args(ann,'You get a tenth back.',undefined,'decides'))])assert.ok(more.approval,JSON.stringify(more))
  await app.db.prepare('INSERT INTO conversation_participants(id,conversation_id,contact_id,created_at,joined_via) SELECT ?,?,contact_id,?,? FROM conversations WHERE id=?').bind(randomUUID(),ann,Date.now(),'operator',bob).run()

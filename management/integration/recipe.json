@@ -1627,6 +1627,12 @@
         "name": "388_freshdesk_reviewer.sql",
         "sha256": "5e66e54ddbcdebf27ce5bf3cb98d150db5de94fd6aaa57705e9177642139f5cf",
         "sql": "-- No choice on an existing connection. The choice goes with the desk on disconnect.\nALTER TABLE outside_desks ADD COLUMN reviewer_json TEXT;\n"
+      },
+      {
+        "binding": "DB",
+        "name": "389_sent_files.sql",
+        "sha256": "7d4823d960cd51613d31b4e05bc822f62ec54fb2bd454054630d24101412bc94",
+        "sql": "-- Finds the earlier mails that carried a file of this size (agent-door/sent-before.ts). Their bytes are then compared by SHA-256.\nCREATE INDEX media_sent_size ON media(project_id,size) WHERE message_id IS NOT NULL;\n"
       }
     ],
     "compatibilityDate": "2026-09-08",

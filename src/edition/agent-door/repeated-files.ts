@@ -1,5 +1,6 @@
 import type {Actor,Env} from '../../platform/env'
 import type {AgentFile} from '../../modules/agent-files/store'
+import {storedSha256} from '../../modules/agent-files/fingerprint'
 import {agentMessageMailSql,mailNotSentSql,mailUnclearSql,recordedMessageMail} from '../../modules/integrations/message-mail-status'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index'
 import {fileIdsOf} from './files-with-mail'
@@ -12,20 +13,11 @@ export type RepeatCheck=Awaited<ReturnType<typeof repeatCheck>>
 const unavailable=()=>new ToolRefusal('file_identity_unavailable',undefined,{uncertain:true,
  reason:'The bytes of a file could not be verified. Nothing was sent. Check the earlier mail with the owner before writing again.'})
 
-/** R2 keeps the SHA-256 supplied on upload even after the agent_files row has become media.
- * Ordinary ticket uploads can lack that checksum. Hash their stored bytes one file at a time. */
+/** A repeat is judged by the bytes alone, so a file that cannot be read stops the mail. */
 async function fingerprint(env:Env,file:MailFile){
- try{
-  const object=await env.FILES.head(file.object_key)
-  if(!object||object.size!==file.size)throw unavailable()
-  let hash=object.checksums.sha256
-  if(!hash){
-   const stored=await env.FILES.get(file.object_key)
-   if(!stored||stored.size!==file.size)throw unavailable()
-   hash=await crypto.subtle.digest('SHA-256',await stored.arrayBuffer())
-  }
-  return Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')
- }catch{throw unavailable()}
+ const sha256=await storedSha256(env,file).catch(()=>null)
+ if(!sha256)throw unavailable()
+ return sha256
 }
 
 /** Sort whole tuples so two files of one name retain both their fingerprints, in either upload order. */

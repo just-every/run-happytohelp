@@ -105,7 +105,8 @@ export async function firstAskWaitJourney(t){
  await unavailable(refund.lasting,stopped.lasting)
  await f.setPaused(false)
  await stands(refund,'pending')
- await stands(stopped,'refused')
+ await stands(stopped,'pending')
+ await stopped.open();assert.equal((await stopped.answer('reject')).state,'rejected','it waited for another answer')
  await unavailable(refund.read,stopped.read)
  assert.equal((await declined.answer('reject')).state,'rejected')
  await stands(declined,'rejected')
@@ -133,8 +134,7 @@ export async function firstAskWaitJourney(t){
  await app.db.batch(busy)
  const page=(await person('/agents')).data
  for(const waiting of [refund,shipping])assert.ok(page.includes(`data-approval-id="${waiting.id}"`),'still listed for the owner')
- assert.equal((await stopped.collect()).code,'agents_paused')
- assert.equal((await declined.collect()).code,'approval_rejected')
+ for(const held of [stopped,declined])assert.equal((await held.collect()).code,'approval_rejected')
  assert.equal((await edited.answer()).code,'revision_conflict')
  for(const held of [edited,stopped,declined])assert.equal((await held.page()).status,404)
 

@@ -572,7 +572,9 @@ With `policy`, check the rules for this mail and for sensitive information. Eith
 2. **Put the bytes there.** The answer has `file.upload`, one line for the computer that has the file:
    `curl -sS -T PATH_OF_THE_FILE ADDRESS`. The address needs no key. It takes only bytes of the size and the SHA-256 that you
    announced, and once.
-3. **Name it.** Put the id in `file_ids` of `happytohelp.conversations.reply` or `happytohelp.conversations.start`. A first
+3. **Read who already got it.** `earlier_mails` in the same answer names each earlier mail that carried exactly
+   these bytes; [what it says](#who-already-got-this-file) is below. Nothing is refused, and nobody is asked.
+4. **Name it.** Put the id in `file_ids` of `happytohelp.conversations.reply` or `happytohelp.conversations.start`. A first
    message with a file goes to one person: call once for each.
 
 When the mail waits, the request links to the exact bytes the owner can open and approve in HappyToHelp,
@@ -597,15 +599,54 @@ The sent message keeps its files. The delivery record names the recipient and sh
 A file that goes with no mail is deleted after a day, and one that a waiting request names stays as long as that request waits. Erasing a
 person deletes their files, sent or not. `file_ids` does not go with `send_at`, or with an answer in a desk the company keeps.
 
+#### Who already got this file
+
+`earlier_mails.says` puts the answer in words, and `earlier_mails.mails` lists the mails: to this person first, then the
+newest, up to 10. It covers replies and first emails, by an agent or a teammate, whatever their words were.
+
+| Field | What it says |
+| --- | --- |
+| `ticket_id` | The ticket the mail is on. |
+| `to_this_person` | `true` when a copy went to the person this file is for. |
+| `to` | The addresses, when you may read people. |
+| `at` | When the mail was written. |
+| `email_status` | What the mail provider said. `uncertain` means that nobody knows whether the mail left: ask the owner to look there before you send that person another copy. |
+
+A reminder with the same bill, or one leaflet for many customers, is ordinary: send it. When a mail to somebody else carried a
+file that is meant for one person, stop and check whose it is.
+
+- `on_other_tickets: true` means that a mail on a ticket you may not read carried these bytes too. You learn nothing more
+  about it here. Ask the owner when the file is meant for one person.
+- `incomplete: true` means that there are more, or that not every earlier file of this size could be compared.
+
+It compares the bytes and never reads them. A corrected bill is a different file. It does not see a file that still waits
+for its mail or on a request, or one in a mail sent outside HappyToHelp.
+
 ### Answer several mails on one page
 
 When several mails wait, **Agents** has a link to `/agents/together`. The owner reads each one whole there, up to 40: who
 gets it, its subject, the words with each line that names a sum in bold, and its files. No mail is ticked beforehand. They tick those that may go
-and press once. Each ticked mail goes by its own request, as if they had said yes on its own page. A mail that
+and press once. Each ticked mail goes by its own request, as if they had said yes on its own page, and that page then shows
+what became of the email. While agents are paused nothing can be ticked. A mail that
 changed meanwhile stays, and says so. A request whose yes would do more than send that one mail, or whose ticket has something
 new, is listed to open on its own page.
 
 For thirty bills, make thirty calls, each with its own file, and give the owner that one address.
+
+### What became of an approved mail
+
+**Approved** on the page of a request says that the owner's yes was carried out. It does not say that the mail left. Under
+**What became of the email** the page shows how each mail stands now, in the words the inbox uses, such as **Email outcome
+unknown · check your provider before resending**, and links the ticket. A reply that waits for its hour says when it goes.
+`GET /agents/api/approvals/{id}` has the same in `approval.mails`: `state`, `words`, `ticket_url`, and `to` where a
+first message went to several people.
+
+### A yes while agents are paused
+
+While agents are paused here or in the Business, the page of a waiting request says so, links to where they are resumed, and has no
+Approve. Decline still works. The request keeps waiting until it expires. A yes that comes all the same, from a page opened
+earlier or over the API, sends nothing and is not used: the answer is `agents_paused` with status 409, `approval.paused`
+says what to do, and the request waits for a new yes. Resuming sends nothing by itself.
 
 ### When a yes is interrupted
 
@@ -650,10 +691,12 @@ smaller one: a yes to one kind.
 4. **Take no for an answer.** After `no`, `only_that_one` or `taken_back` do not offer that kind again,
    unless the owner asks for it.
 
-The owner's page shows what the yes does, that you decide what belongs to the kind, what still asks,
-and the record with the last tickets. The owner says yes to the kind until an end date, sends only this
+The owner's page shows what the yes does, who gets such replies, whether files go with them at present, that
+you decide what belongs to the kind, what still asks, and the record with the last tickets. Such a reply goes to the customer and
+to everybody else who takes part in the ticket because they wrote there or the team added them, also when they join later. One with a
+file goes only when the customer alone gets it. The owner says yes to the kind until an end date, sends only this
 one answer, or declines. Over `/agents/api/approvals/{id}/approve`, `yes` takes `standing` for the kind
-and `once` for this answer only; `approval.kind` holds what the page shows.
+and `once` for this answer only; `approval.kind` and `approval.reach` hold what the page shows.
 
 A yes to a kind counts for that kind, in that workspace and for that tool alone: replies to tickets
 here and answers in the other desk are separate, also under the same name. Every answer under it passes
@@ -1134,7 +1177,7 @@ the company has promised is held only when you mark it, so if you are not sure, 
   before: a new policy revision reads `ended`, and a passed deadline 404.
 - The yes checks everything again. A changed draft, recipient or ticket, or
   withdrawn access refuses the old words. Resume agents before answering: a yes
-  while agents are paused closes the request unsent.
+  while agents are paused is not used, and the request [keeps waiting](#a-yes-while-agents-are-paused).
 - A new policy from the Business does not end a request by itself. The policy in
   force when the owner answers decides, however many came in between:
 

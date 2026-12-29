@@ -14,6 +14,9 @@ import {nativePress} from './native-press'
 import {PRESS_HEADER} from './native-press-wire'
 import {withTicketSince,yesToShown} from './owner-answers'
 import {withLastingYes} from './lasting-yes'
+import {withMailState} from './approved-mail'
+import {withPause,yesWhilePaused} from './paused-answer'
+import {withReach} from './yes-reach'
 import {noticeStanding} from './notice-standing'
 import {markDeclined} from './answer-kinds'
 import {kindOfCall,kindOfRequest,withoutKinds} from './kind-door'
@@ -36,7 +39,7 @@ import {INSTALLER_GRANT_PATH} from '../../vendor/agent-base/modules/agent-door/i
 import {handleInstallerIssue} from './installer-issue'
 import {approvalPeople} from './installer-approval'
 import type {AgentDoorOptions,Person} from '../../vendor/agent-base/modules/agent-door/index'
-import type {ApprovalRecord} from '../../vendor/agent-base/modules/agent-door/approvals'
+import type {ApprovalRecord,SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
 import {installationTrust} from './trust'
 import {followCompanyRule,startUnderCompanyRule} from './quiet-start'
 import {followStop} from './ai-stop'
@@ -111,6 +114,8 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  const kind=await kindOfRequest(options,asking,approvalId?request.clone() as Request:undefined)
  const address=await addressOfRequest(options,asking,approvalId?request.clone() as Request:undefined)
  if(approvalId){
+  const paused=await yesWhilePaused(options,request.clone() as Request,asking)
+  if(paused)return paused
   const publication=await approvePublication(options,request,approvalId,asking)
   if(publication)return publication
   const shown=await yesToShown(env,options,request,approvalId,!!owner)
@@ -143,15 +148,17 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  if(shownId&&response){
   if(request.method==='GET'&&response.ok&&!owner)await noteOpened(env,request,shownId)
   const current=await withPublicationView(env,options,request,asking,response)
-  const shown=await withLastingYes(env,shownId,await withTimePassed(env,shownId,await withTicketSince(env,request,shownId,current)))
-  return withOwnLines(kind?await withKind(env,origin,kind,shown):address?await withAddress(address,shown):shown)
+  const shown=await withMailState(env,request,shownId,await withLastingYes(env,shownId,await withTimePassed(env,shownId,await withTicketSince(env,request,shownId,current))))
+  const named=kind?await withKind(env,origin,kind,shown):address?await withAddress(address,shown):shown
+  return withOwnLines(await withPause(options,await withReach(env,options,asking&&(JSON.parse(asking.saved) as SavedApproval).standing?.surface,named)))
  }
  const declined=request.method==='POST'&&response?.ok?/^\/agents\/api\/approvals\/([^/]+)\/reject$/.exec(path)?.[1]:undefined
  if(declined)await markDeclined(env,declined)
  if(declined&&owner)await noteDecline(env,declined,noted!)
  if(!response?.ok||!history&&!standing&&path!=='/agents')return response
  const records=await noticeStanding(env.DB,history?await publicationHistory(env.DB,response):response,standing)
- return withStandingAddresses(env,request,await withStandingKinds(env,request,records,options))
+ const named=await withStandingAddresses(env,request,await withStandingKinds(env,request,records,options))
+ return standing&&request.method==='GET'?withReach(env,options,(await env.DB.prepare('SELECT surface FROM agent_door_standing_approvals WHERE id=?').bind(decodeURIComponent(standing)).first<{surface:string}>())?.surface,named):named
 }
 const originOf=(request:Request,env:Env)=>typeof env.APP_ORIGIN==='string'?new URL(env.APP_ORIGIN).origin:new URL(request.url).origin
 /** While the Business may ask and not enter, all it sends ends here. Null: the setting is off, or the request is somebody else's. */

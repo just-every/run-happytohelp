@@ -13,6 +13,8 @@ import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/age
 import {actorFor} from './read'
 import {targetId} from './input'
 import {invalidArgument} from './refusals'
+import {seesPeople} from './requester'
+import {sentBefore,sentBeforeSchema} from './sent-before'
 
 export const FILE_TOOL='happytohelp.files.add'
 /** Several mails that wait, on one page (together.ts). */
@@ -52,28 +54,28 @@ export function filesTool(env:Env):ToolDefinition{
   const actor=await actorFor(env,ctx,'conversations.reply'),file=checked(args)
   return {actor,file,person:await whom(env,actor,String(args.for))}
  }
- const answer=(ctx:ToolContext,id:string)=>{
+ const answer=(ctx:ToolContext,id:string,earlier:Awaited<ReturnType<typeof sentBefore>>)=>{
   const url=ctx.origin+filePath(id)
   return {file:{id,state:'waits_for_its_bytes',upload_url:url,upload:`curl -sS -T PATH_OF_THE_FILE ${url}`,
-   next:'Run that command with the path of the file on your computer, or PUT its bytes there in another way. It needs no key. When the answer says ready, name this id in file_ids of your reply or first message. A file that goes with no mail is deleted after a day.'}}
+   next:'Run that command with the path of the file on your computer, or PUT its bytes there in another way. It needs no key. When the answer says ready, name this id in file_ids of your reply or first message. A file that goes with no mail is deleted after a day.'},earlier_mails:earlier}
  }
  const execute=async(args:Record<string,unknown>,ctx:ToolContext,fence?:{sql:string;values:(string|number|null)[]})=>{
   const {actor,file,person}=await own(args,ctx),authority=await agentAuthority(env,actor,ctx,FILE_TOOL,'conversations.reply'),guard=authority[nativeAgentAuthority]
   if(fence){guard.sql+=' AND ('+fence.sql+')';guard.params.push(...fence.values)}
-  const id=ctx.operationId,now=Date.now()
+  const id=ctx.operationId,now=Date.now(),earlier=await sentBefore(env,actor,file,person,seesPeople(ctx))
   const added=await env.DB.prepare(`INSERT INTO agent_files(id,project_id,added_by,agent_id,contact_id,email,object_key,filename,content_type,size,sha256,created_at,expires_at)
    SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(${guard.sql}) AND (SELECT count(*) FROM agent_files WHERE project_id=?)<?`)
    .bind(id,actor.projectId,actor.id,ctx.agent.id,person.contactId,person.email,agentFileKey(actor.projectId,id),file.filename,file.kind.type,file.size,file.sha256,now,now+fileWaits,...guard.params,actor.projectId,maxWaiting).run()
   if(!added.meta.changes)throw new ToolRefusal('too_many_files',undefined,{reason:`${maxWaiting} files already wait here for their mail, or your access has just changed. Send or withdraw what waits first. A file that goes with no mail is deleted after a day`})
-  return {result:answer(ctx,id)}
+  return {result:answer(ctx,id,earlier)}
  }
  return {name:FILE_TOOL,scope:REPLY_TOOL,title:'Hand over a file that goes with a mail',
-  description:`Hand over a file from your computer, such as a bill as a PDF, to send with happytohelp.conversations.reply or happytohelp.conversations.start. First call this with its name, size and sha256. The answer has an address: put the bytes there with one command. Then name the id in file_ids. ${acceptedKinds}, up to ${sizeWords(maxFileBytes)} each. A file is for one person: for names their ticket, contact id or email address, and it cannot go to anybody else. A reply or first email with a file follows the company’s mail and sensitive information rules. Check replies.files in happytohelp.integrations.read. The owner can choose to review every file. HappyToHelp cannot read its contents. Hand over each new version separately. When several mails wait, one page shows them all with their files, and one press sends those the owner ticks: ${TOGETHER_PATH} at this address, so give the owner that one link. Uses the grant for happytohelp.conversations.reply.`,
+  description:`Hand over a file from your computer, such as a bill as a PDF, to send with happytohelp.conversations.reply or happytohelp.conversations.start. First call this with its name, size and sha256. The answer has an address: put the bytes there with one command. Then name the id in file_ids. ${acceptedKinds}, up to ${sizeWords(maxFileBytes)} each. A file is for one person: for names their ticket, contact id or email address, and it cannot go to anybody else. A reply or first email with a file follows the company’s mail and sensitive information rules. Check replies.files in happytohelp.integrations.read. The owner can choose to review every file. HappyToHelp cannot read its contents. Hand over each new version separately. Read earlier_mails in the answer before you send: it names each earlier mail that carried exactly these bytes, to whom, when, on which ticket and what the mail provider said, also when nobody knows whether it left. It stops nothing. You decide whether this is a reminder, a second copy by mistake or somebody else’s file. When several mails wait, one page shows them all with their files, and one press sends those the owner ticks: ${TOGETHER_PATH} at this address, so give the owner that one link. Uses the grant for happytohelp.conversations.reply.`,
   readOnly:false,classes:['standard'],clauses:['CONVERSATION-001','MAIL-001'],
   inputSchema:{type:'object',properties:{filename:{type:'string',minLength:1,maxLength:120,description:'The name your customer sees, with its ending.',examples:['bill-2031.pdf']},
    size:{type:'integer',minimum:1,description:'Its size in bytes.'},sha256:{type:'string',pattern:'^[0-9a-fA-F]{64}$',description:'The SHA-256 of its bytes, in hex: shasum -a 256 FILE, or sha256sum FILE.'},
    for:{...targetId,maxLength:320,description:'Whom it is for: the id of the ticket you answer, or the contact id or email address of the person you write to.'}},required:['filename','size','sha256','for'],additionalProperties:false},
-  outputSchema:{type:'object',properties:{file:{type:'object',properties:{id:targetId,state:{type:'string'},upload_url:{type:'string'},upload:{type:'string'},next:{type:'string'}},required:['id','state','upload_url','upload','next'],additionalProperties:false}},required:['file'],additionalProperties:false},
+  outputSchema:{type:'object',properties:{file:{type:'object',properties:{id:targetId,state:{type:'string'},upload_url:{type:'string'},upload:{type:'string'},next:{type:'string'}},required:['id','state','upload_url','upload','next'],additionalProperties:false},earlier_mails:sentBeforeSchema},required:['file','earlier_mails'],additionalProperties:false},
   async classify(args,ctx){await own(args,ctx);return [{class:'standard',facts:{measure:1}}]},
   async target(args,ctx){return (await own(args,ctx)).person.target},
   async summary(args,ctx){
@@ -82,8 +84,8 @@ export function filesTool(env:Env):ToolDefinition{
   },
   run:execute,
   async committedResult(args,ctx){
-   const {actor}=await own(args,ctx),[file]=await agentFiles(env,actor.projectId,[ctx.operationId])
-   return file?answer(ctx,file.id):null
+   const {actor,file,person}=await own(args,ctx),[kept]=await agentFiles(env,actor.projectId,[ctx.operationId])
+   return kept?answer(ctx,kept.id,await sentBefore(env,actor,file,person,seesPeople(ctx))):null
   },
   effectPolicy:{surfaces:[FILE_TOOL],async prepare(args,ctx){
    const {actor,file,person}=await own(args,ctx)

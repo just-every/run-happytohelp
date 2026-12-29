@@ -32,7 +32,7 @@ const ONE_KIND='Your yes sends this answer and lets your manager send later ones
 /** Ordinary answers to customers: a yes to all of them, to one kind the agent names (answer-kind-names.ts), or to one address (address-yes.ts). Neither is known
  * beforehand, so `words` answers for each of this tool's when it is asked for one. */
 export function answerKind(tool:string,every:string){
- const all=externalKind(every),named=(surface:unknown)=>isKind(surface,tool)?ONE_KIND+(tool===REPLY_TOOL?' Files follow your choice under Agent policy.':''):tool===REPLY_TOOL&&isAddress(surface)?ADDRESS_YES:null
+ const all=externalKind(every),named=(surface:unknown)=>isKind(surface,tool)?ONE_KIND:tool===REPLY_TOOL&&isAddress(surface)?ADDRESS_YES:null
  return {...all,words:new Proxy(all.words,{get:(words,surface)=>named(surface)??Reflect.get(words,surface),
    getOwnPropertyDescriptor:(words,surface)=>named(surface)?{value:named(surface),enumerable:true,configurable:true}:Reflect.getOwnPropertyDescriptor(words,surface)}),
   kind:(args:Record<string,unknown>,ctx:unknown,classes:readonly ClassAndFacts[])=>{

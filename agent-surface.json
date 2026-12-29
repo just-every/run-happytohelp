@@ -4973,10 +4973,83 @@
               "next"
             ],
             "additionalProperties": false
+          },
+          "earlier_mails": {
+            "type": "object",
+            "description": "The earlier mails from this workspace that carried exactly these bytes, by an agent or a teammate, whatever their words, also when nobody knows whether they left. It is information for you: it changes no approval and refuses nothing. says puts it in words.",
+            "properties": {
+              "says": {
+                "type": "string"
+              },
+              "mails": {
+                "type": "array",
+                "description": "Those on tickets that you may read: to this person first, then the newest.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ticket_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "to_this_person": {
+                      "type": "boolean",
+                      "description": "Whether a copy went to the person this file is for."
+                    },
+                    "to": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The addresses, when you may read people."
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "email_status": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string"
+                        },
+                        "detail": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "ticket_id",
+                    "to_this_person",
+                    "at",
+                    "email_status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "on_other_tickets": {
+                "type": "boolean",
+                "description": "true: a mail on a ticket that you may not read carried them too."
+              },
+              "incomplete": {
+                "type": "boolean",
+                "description": "true: there are more, or not every earlier file of this size could be compared."
+              }
+            },
+            "required": [
+              "says",
+              "mails"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
-          "file"
+          "file",
+          "earlier_mails"
         ],
         "additionalProperties": false
       }

@@ -8,6 +8,8 @@
 
 **Check what you saved.** In Reports, the owner's transcript JSON still covers all workspace conversations. A role with a ticket selection gets only permitted conversations. The JSON and audit now identify that scope as `permitted_conversations`. Earlier labels could overstate coverage. Save actual attachment files separately.
 
+**Existing limits.** Keep mail paused if recipients change after approval. Delivery can follow a changed address or added CC. Saved reports can be stale after a restart, so open the ticket by number and check the latest messages and notes before reusing a draft.
+
 ### Upgrading from 0.4.156
 
 Keep rer 0.2.282, local edits, settings and grants. There is no migration. For older versions read the [intervening releases](https://github.com/just-every/run-happytohelp/blob/v0.4.157/CHANGELOG.md) in order.

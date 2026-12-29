@@ -1,4 +1,5 @@
 import {approvePublication} from './publication-approval'
+import {withPublicationView} from './publication-view'
 import {publicationHistory,publicationReads} from './publication-standing'
 import {catchupScope} from '../../modules/move-in/door/catchup/order'
 import {receiverDeployment} from './receiver-deployment'
@@ -140,7 +141,8 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)
  if(shownId&&response){
   if(request.method==='GET'&&response.ok&&!owner)await noteOpened(env,request,shownId)
-  const shown=await withLastingYes(env,shownId,await withTimePassed(env,shownId,await withTicketSince(env,request,shownId,response)))
+  const current=await withPublicationView(env,options,request,asking,response)
+  const shown=await withLastingYes(env,shownId,await withTimePassed(env,shownId,await withTicketSince(env,request,shownId,current)))
   return withOwnLines(kind?await withKind(env,origin,kind,shown):address?await withAddress(address,shown):shown)
  }
  const declined=request.method==='POST'&&response?.ok?/^\/agents\/api\/approvals\/([^/]+)\/reject$/.exec(path)?.[1]:undefined

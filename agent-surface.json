@@ -834,6 +834,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 217,
+            "description": "Pass next_cursor with the same other arguments. Each call applies current access. On queue_restart_required start again without cursor."
           }
         },
         "required": [
@@ -846,6 +852,56 @@
         "properties": {
           "article": {
             "type": "object",
+            "properties": {
+              "publication_operation": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The operation for your unchanged publication, if any. The current grant and policy still decide whether you can take it down."
+              },
+              "publication_requests": {
+                "type": "array",
+                "maxItems": 100,
+                "description": "Your publication requests for this article. Compare source_revision with the article. same_text compares the saved slug, title, summary and body and is null when the old request cannot prove them. current_draft also checks the version and draft status. Only a stale, unanswered request can be withdrawn.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "approval_id": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "source_revision": {
+                      "type": "integer"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "same_text": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "current_draft": {
+                      "type": "boolean"
+                    },
+                    "withdrawable": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "next_cursor": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Null when nothing more is available. Otherwise pass as cursor for the next page."
+              }
+            },
             "description": "public_url is the link to give a customer; null while the article is a draft or limited to some readers."
           }
         },
@@ -928,6 +984,142 @@
         },
         "required": [
           "article",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.articles.unpublish",
+      "scope": "happytohelp.articles.publish",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "KNOWLEDGE-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "source_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "publication_operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id",
+          "source_revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "article": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "status": {
+                "const": "draft"
+              }
+            },
+            "required": [
+              "id",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "article",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.articles.withdraw",
+      "scope": "happytohelp.articles.publish",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "KNOWLEDGE-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "approval_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id",
+          "approval_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "withdrawn": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "approval_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "id",
+              "approval_id"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "withdrawn",
           "operation"
         ],
         "additionalProperties": false
@@ -12250,6 +12442,35 @@
       ]
     },
     {
+      "id": "withdraw-obsolete-publication",
+      "tool": "happytohelp.articles.withdraw",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/obsolete/id"
+        },
+        "approval_id": {
+          "$fixture": "external",
+          "pointer": "/obsolete/approval_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "article",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/obsolete/id"
+        }
+      }
+    },
+    {
       "id": "publish-help-article",
       "tool": "happytohelp.articles.publish",
       "args": {
@@ -12260,7 +12481,8 @@
         "source_revision": {
           "$fixture": "external",
           "pointer": "/source_revision"
-        }
+        },
+        "money": "none"
       },
       "expect": [
         {
@@ -12275,6 +12497,67 @@
           "facts": {
             "measure": 1,
             "kind": "protected-content"
+          }
+        }
+      ],
+      "target": {
+        "kind": "article",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        }
+      }
+    },
+    {
+      "id": "read-published-version",
+      "tool": "happytohelp.articles.read",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ],
+      "target": {
+        "kind": "article",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        }
+      }
+    },
+    {
+      "id": "unpublish-help-article",
+      "tool": "happytohelp.articles.unpublish",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        },
+        "source_revision": {
+          "$from": "read-published-version",
+          "pointer": "/article/source_revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ],

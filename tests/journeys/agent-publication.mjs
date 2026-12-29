@@ -3,12 +3,14 @@ import {readFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import test from 'node:test'
 import {firstAskWaitJourney} from '../helpers/agent-door/first-ask-wait.mjs'
+import {ordinaryArticleJourney,selectedArticlesJourney,takeDownJourney,withdrawArticleJourney} from '../helpers/agent-door/editorial.mjs'
 import {firstYesFromBusinessJourney,unprovenOwnerJourney} from '../helpers/agent-door/owner-door.mjs'
 import {sponsorBindingFixture} from '../helpers/agent-door/sponsor-binding-fixture.mjs'
+import {publicationClient} from '../helpers/agent-door/publication-client.mjs'
 import {autonomousPolicy, policyEnvelope, seconds, signJws} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const publish='happytohelp.articles.publish', surface=publish+'.public'
-const read='happytohelp.articles.read', operation='happytohelp.operations.read'
+const operation='happytohelp.operations.read'
 const error=result=>result._meta['com.runeditrun/error']?.code
 const receipt=result=>result._meta['com.runeditrun/receipt']
 const approval=result=>result._meta['com.runeditrun/approval']?.id
@@ -24,24 +26,12 @@ async function setup(t,effects=false){
   const {door}=await f.advanceRevision()
   assert.ok(door.effects.surfaces.includes(surface))
  }else await f.adopt()
- const cookie='h2h_session='+owner.token
- const person=(path,body,headers={})=>app.call(path,{body,headers:{Origin:app.origin,Cookie:cookie,...headers}})
- const mcp=async(name,args,headers={})=>{
-  const method='tools/call',version=headers['MCP-Protocol-Version']??'2026-07-28',scopes=[publish,read,operation]
-  const token=effects?await f.boundBearer(scopes,context.consent):await f.bearer(scopes)
-  const response=await app.call('/mcp',{token,headers:{'Mcp-Method':method,'Mcp-Name':name,
-   'MCP-Protocol-Version':version,Accept:'application/json, text/event-stream',...headers},
-   body:{jsonrpc:'2.0',id:randomUUID(),method,params:{name,arguments:args,_meta:{
-    'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})
-  assert.ok(response.data.result,JSON.stringify(response.data))
-  return response.data.result
- }
- const article=async id=>(await mcp(read,{id})).structuredContent.article
- const draft=async slug=>{
-  const body={title:'Guide for '+slug,slug,content:'Open the shipping tab for '+slug+'.',status:'draft'}
+ const {request,mcp,article,person}=publicationClient(f,app,effects)
+ const draft=async(slug,{money,content='Open the shipping tab for '+slug+'.'}={})=>{
+  const body={title:'Guide for '+slug,slug,content,status:'draft'}
   const save=body=>native('/api/knowledge/'+owner.projectId+'/articles',{body})
   const {id}=await save(body)
-  const args={id,source_revision:(await article(id)).source_revision,idempotency_key:randomUUID()}
+  const args={id,source_revision:(await article(id)).source_revision,...(money?{money}:{}),idempotency_key:randomUUID()}
   return {id,args,body,edit:()=>save({...body,id,content:'Changed after review.'}),
    page:()=>app.call('/api/knowledge/public/'+owner.projectId+'/articles/'+slug),
    call:headers=>mcp(publish,args,headers)}
@@ -66,11 +56,11 @@ async function setup(t,effects=false){
  }
  const list=async()=>(await person('/agents/api/standing')).data.standing
  const active=async()=>(await list()).filter(row=>!row.revoked_at)
- return {f,app,owner,context,person,mcp,article,draft,ask,list,active,relay}
+ return {f,app,owner,context,person,mcp,request,article,draft,ask,list,active,relay}
 }
 
 test('a changed draft cannot authorize another article or supersede another owner decision',async t=>{
- const {app,article,draft,ask,active}=await setup(t)
+ const work=await setup(t),{app,article,draft,ask,active}=work
  const stale=await draft('stale'),opened=await ask(stale)
  assert.equal(opened.standing.surface,surface)
  const waiting=await draft('waiting'),second=await ask(waiting)
@@ -89,6 +79,8 @@ test('a changed draft cannot authorize another article or supersede another owne
  assert.equal(approval(await waiting.call()),second.id)
  assert.equal((await second.answer('reject')).data.approval.state,'rejected')
  assert.equal(error(await waiting.call()),'approval_rejected')
+ assert.equal(error(await work.mcp(publish,{...waiting.args,money:'none',idempotency_key:randomUUID()})),'approval_rejected')
+ await ask(await draft('after-a-declined-first-request',{money:'none'}))
  const raced=await draft('changed-during-commit'),review=await ask(raced)
  const changed=await review.answer('approve',{'x-test-statement':'INSERT INTO knowledge_articles',
   'x-test-before-statement':`UPDATE knowledge_articles SET content='New at commit' WHERE id='${raced.id}'`})
@@ -98,10 +90,11 @@ test('a changed draft cannot authorize another article or supersede another owne
  assert.deepEqual(await active(),[])
  assert.equal(approval(await next.call()),approval(result))
  assert.equal((await app.first('SELECT count(*) n FROM h2h_agent_operations WHERE tool=?',publish)).n,0)
+ await withdrawArticleJourney(work)
 })
 
 test('an exact first publication stands once, with native and public readback, even weeks after the ask',async t=>{
- const {f,app,owner,person,article,mcp,draft,ask,active}=await setup(t)
+ const work=await setup(t),{f,app,owner,person,article,mcp,draft,ask,active}=work
  const first=await draft('first'),opened=await ask(first)
  const waiting=await draft('other'),second=await ask(waiting)
  const legacy=await first.call({'MCP-Protocol-Version':'2025-11-25'})
@@ -152,6 +145,20 @@ test('an exact first publication stands once, with native and public readback, e
   assert.deepEqual((await guide.call()).structuredContent,content)
  }
  assert.equal((await app.first('SELECT count(*) n FROM h2h_agent_operations WHERE tool=?',publish)).n,3)
+ await takeDownJourney(work,next,later)
+ // An editor flags a publication under a review policy. Taking the page
+ // down and restoring the permissive policy must not clear the objection.
+ const disputed=await draft('flagged-by-reviewer',{money:'none'})
+ await f.advanceRevision({...autonomousPolicy(),rules:[{id:'review',class:'*',do:'review'}],reviewers:['person:'+work.context.person.sub]})
+ const flagged=await disputed.call(),reviewId=flagged._meta['com.runeditrun/review'].id
+ assert.equal((await person('/agents/api/reviews/'+reviewId+'/flag',{})).data.review.state,'flagged')
+ await f.advanceRevision(autonomousPolicy())
+ const live=await article(disputed.id)
+ const down=await mcp('happytohelp.articles.unpublish',{id:disputed.id,source_revision:live.source_revision,idempotency_key:randomUUID()})
+ assert.equal(down.structuredContent.article.status,'draft')
+ const same={...disputed.args,source_revision:(await article(disputed.id)).source_revision,idempotency_key:randomUUID()}
+ assert.equal(error(await mcp(publish,same)),'approval_rejected')
+ assert.equal((await disputed.page()).status,404)
  const taken=await person('/agents/api/standing/'+grant.id+'/take-back',{})
  assert.ok(taken.data.standing.revoked_at)
  assert.equal((await opened.answer()).data.approval.state,'executed')
@@ -185,6 +192,9 @@ test('signed daily rules require a seed and failed delivery leaves the prior pol
  assert.equal((await state()).revision,1)
  const held=await ask(await draft('prior-policy'))
  assert.equal((await held.view()).revision,1)
+ const protectedPage=await draft('protected',{money:'none',content:'Fictional protected example 321-54-6789.'})
+ const protectedRequest=await ask(protectedPage)
+ assert.equal((await protectedRequest.view()).state,'pending')
  assert.equal((await held.answer('reject')).data.approval.state,'rejected')
  const other=await deliver({...daily,seed:'another-seed'},3)
  assert.deepEqual(other.data.adopted,{seq:3,revision:3})
@@ -198,7 +208,18 @@ test('signed daily rules require a seed and failed delivery leaves the prior pol
  const blocked=await draft('blocked')
  assert.equal(error(await blocked.call()),'policy_blocked')
  assert.equal((await blocked.page()).status,404)
+ const declared=await draft('blocked-ordinary',{money:'none'})
+ assert.equal(error(await declared.call()),'policy_blocked')
+ assert.equal((await declared.page()).status,404)
  assert.equal((await unrelated.answer()).data.approval.code,'policy_blocked')
+ const rule={id:'public-only',class:'external',counterparty:'public',do:'approval',approver:['person:'+context.person.sub],wait:'P1D'}
+ assert.equal((await deliver(rule,5)).status,200)
+ const publicPage=await draft('public-only',{money:'none'}),restricted=await ask(publicPage)
+ assert.equal(restricted.standing,undefined)
+ assert.equal((await restricted.view()).rules.find(item=>item.class==='external').rule,'public-only')
+ assert.equal((await restricted.answer('reject')).data.approval.state,'rejected')
+ assert.equal(error(await publicPage.call()),'approval_rejected')
+ assert.equal((await publicPage.page()).status,404)
 })
 
 test('an interrupted owner decision cannot confer standing, replay, or erase an outstanding ask',async t=>{
@@ -233,8 +254,20 @@ test('an interrupted owner decision cannot confer standing, replay, or erase an 
 })
 
 test('Stop, Resume, stricter policy and withdrawal preserve the history of the original grant',async t=>{
- const {app,f,context,draft,ask,active,relay,person}=await setup(t)
- const late=await ask(await draft('paused-before-answer'))
+ const work=await setup(t),{app,f,context,draft,ask,active,relay,person}=work
+ const waiting=await draft('paused-before-answer'),late=await ask(waiting)
+ // The extra first ask stays in place if the policy forbids returning
+ // the page to draft. Restoring the policy does not release that request.
+ const noReturn=await draft('cannot-take-down',{money:'none'}),restricted=autonomousPolicy()
+ restricted.rules.push({id:'no-internal-work',class:'standard',do:'blocked'})
+ await f.advanceRevision(restricted)
+ const pending=await ask(noReturn)
+ assert.equal(pending.standing.surface,surface)
+ await f.advanceRevision(autonomousPolicy())
+ assert.equal(approval(await noReturn.call()),pending.id)
+ assert.equal((await noReturn.page()).status,404)
+ await ordinaryArticleJourney(work,waiting,late)
+ await selectedArticlesJourney(work)
  await f.setPaused(true)
  assert.equal((await late.answer()).data.approval.code,'agents_paused')
  await f.setPaused(false)
@@ -242,6 +275,12 @@ test('Stop, Resume, stricter policy and withdrawal preserve the history of the o
  const original=await draft('approved'),first=await ask(original)
  assert.equal((await first.answer()).data.approval.state,'executed')
  const [grant]=await active()
+ const noReturnUnderGrant=await draft('standing-no-return',{money:'none'})
+ await f.advanceRevision(restricted)
+ assert.equal(error(await noReturnUnderGrant.call()),'takedown_unavailable')
+ assert.equal((await noReturnUnderGrant.page()).status,404)
+ await f.advanceRevision(autonomousPolicy())
+ assert.deepEqual(await active(),[grant])
  // Pre-upgrade native operations have an empty result. The durable approval
  // receipt remains authoritative after the short-lived call record expires.
  await app.db.prepare("UPDATE h2h_agent_operations SET result_json='{}' WHERE tool=? AND target_id=?").bind(publish,original.id).run()
@@ -264,6 +303,8 @@ test('Stop, Resume, stricter policy and withdrawal preserve the history of the o
  strict.rules.push({id:'one-time',class:'external',do:'approval',approver:['person:'+context.person.sub],wait:'PT1H'})
  await f.advanceRevision(strict)
  assert.equal((await relay())[0].in_force,false)
+ const judged=await draft('strict-ordinary',{money:'none'}),policyRequest=await ask(judged)
+ assert.equal(policyRequest.standing,undefined)
  const one=await draft('per-call'),once=await ask(one)
  assert.equal(once.standing,undefined)
  await one.edit()
@@ -274,6 +315,10 @@ test('Stop, Resume, stricter policy and withdrawal preserve the history of the o
  assert.equal(receipt(await other.call()).approval_id,approved.id)
  await f.advanceRevision(autonomousPolicy())
  await app.configure({})
+ assert.equal((await policyRequest.view()).state,'pending')
+ assert.equal(approval(await judged.call()),policyRequest.id)
+ assert.equal(error(await work.mcp(publish,{...judged.args,idempotency_key:randomUUID()})),'publication_pending')
+ assert.equal((await judged.page()).status,404)
  assert.deepEqual(await active(),[grant])
  assert.equal(receipt(await (await draft('resumed')).call()).standing_approval,grant.id)
  const race=await draft('take-back')
@@ -283,14 +328,27 @@ test('Stop, Resume, stricter policy and withdrawal preserve the history of the o
  assert.equal((await race.page()).status,404)
  assert.deepEqual(await relay(),[])
  await ask(await draft('new-decision'))
+ const withdrawnApproval=await draft('after-objection',{money:'none'}),heldAgain=await ask(withdrawnApproval)
+ await withdrawnApproval.edit()
+ await f.detach()
+ for(const [name,args] of [[publish,withdrawnApproval.args],
+  ['happytohelp.articles.withdraw',{id:withdrawnApproval.id,approval_id:heldAgain.id}],
+  ['happytohelp.articles.unpublish',{id:other.id,source_revision:(await app.first('SELECT source_revision FROM knowledge_articles WHERE id=?',other.id)).source_revision}]]){
+  const stopped=await work.request(name,{...args,idempotency_key:randomUUID()})
+  assert.equal(stopped.status,401)
+ }
+ assert.equal((await other.page()).status,200)
+ assert.equal((await withdrawnApproval.page()).status,404)
 })
 
 test('catalogue 2 also requires successful publication of the owner-reviewed plan',async t=>{
- const {draft,ask,active,relay}=await setup(t,true)
+ const work=await setup(t,true),{draft,ask,active,relay}=work
  const stale=await draft('plan-changed'),failed=await ask(stale)
  await stale.edit()
  assert.equal((await failed.answer()).data.approval.code,'revision_conflict')
  assert.deepEqual(await relay(),[])
+ const restricted=await draft('ordinary-plan',{money:'none'}),required=await ask(restricted)
+ assert.equal((await required.view()).state,'pending')
  const guide=await draft('plan'),review=await ask(guide)
  assert.equal(review.standing.surface,surface)
  assert.equal((await review.answer()).data.approval.state,'executed')
@@ -300,6 +358,17 @@ test('catalogue 2 also requires successful publication of the owner-reviewed pla
  const next=await draft('plan-next')
  assert.equal(receipt(await next.call()).standing_approval,grant.id)
  assert.equal((await next.page()).data.content,next.body.content)
+ assert.equal((await required.view()).state,'pending')
+ assert.equal((await restricted.page()).status,404)
+ const current=await work.article(next.id)
+ const result=await work.mcp('happytohelp.articles.unpublish',{id:next.id,source_revision:current.source_revision,idempotency_key:randomUUID()})
+ assert.equal(error(result),undefined)
+ assert.equal((await next.page()).status,404)
+ await restricted.edit()
+ const retired=await work.mcp('happytohelp.articles.withdraw',{id:restricted.id,approval_id:required.id,idempotency_key:randomUUID()})
+ assert.equal(error(retired),undefined)
+ assert.equal((await required.view()).code,'withdrawn_by_agent')
+ assert.deepEqual(await active(),[grant])
 })
 
 // Prior versions inserted this row in the mark batch, before the refusal.

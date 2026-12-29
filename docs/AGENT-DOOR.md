@@ -317,7 +317,7 @@ separate act that can mail.
   checks above, and the approval says again that the address is unconfirmed.
 - `happytohelp.articles.publish` requires its exact Business scope, current
   publication permission and access to the selected article. Supply the
-  draft’s `id` and `source_revision` and an `idempotency_key`. The draft
+  draft’s `id` and `source_revision`, your judgement in `money` and an `idempotency_key`. The draft
   must already be eligible for public access under its collections and their
   ancestors. Publication preserves those collections and exposes the saved
   article through the help center. A draft written in HTML reaches the owner as
@@ -342,10 +342,80 @@ the draft requires a fresh call and approval. On success, the native records att
 the work to the agent, its sponsor and any approvers. Retrying the same
 arguments and key uses the saved outcome under current authority and policy.
 
+### Publish, check and take down a help page
+
+Read the article with `happytohelp.articles.read`. For an ordinary draft that decides
+nothing about money, a publication call can look like this.
+
+```json
+{"id":"parcel-guide","source_revision":4,"money":"none","idempotency_key":"publish-parcel-guide-4"}
+```
+
+Use the actual article id and revision from the read. A paired Business with a signed
+catalogue 1 policy allowing autonomous public delivery and internal work can publish
+an ordinary page immediately, even on the first call. This includes an unrestricted
+`*` rule set to `autonomous`. It creates no lasting approval. Omitting `money` keeps the
+previous first-request behaviour. A money decision or an unpublished sum still asks
+under the [money rules](#help-articles-about-money). Protected content, limits,
+reviews and approval rules keep their safeguards. Catalogue 2 still applies its
+`customer-send` policy to the reviewed plan. Stop, Pause, revoked access and blocks
+still prevent work.
+
+**Check a request.** With both the read and publication grants, the article includes
+`publication_requests` for this agent and sponsor. Pass `article.next_cursor` as
+`cursor` with the same `id` for another page. Each entry has the exact `approval_id`,
+state, expiry and requested `source_revision`. `same_text` compares the stored title,
+slug, summary and body. It is null if an old request has no digest. Even identical
+text may have been saved again. `current_draft` also checks revision and draft status.
+The list reveals no previous text or other agent’s requests. A person can inspect the
+original words in **Agents** at `/agents/approvals/{approval_id}`. A person who can
+also read the article sees the comparison on that page and in `approval.publication`
+at `/agents/api/approvals/{approval_id}`. Read the latest text in **Knowledge**.
+
+**While it waits.** Repeat the original call with the same arguments and key to
+collect the result. An earlier request keeps its own decision, including after
+an update, restart or policy change. A new key cannot publish the same waiting
+or rejected text. A declined first request or a lasting approval taken back keeps
+the owner’s first review in place. An existing, proven approval still works within
+policy. No email or alert goes out just because a request waits.
+
+**Withdraw an obsolete request.** When `withdrawable` is true, give
+`happytohelp.articles.withdraw` the article `id`, that entry’s `approval_id` and a new
+`idempotency_key`. Only the author can withdraw it while it is out of date and
+unanswered. It leaves the waiting list. The author sees `withdrawn`, and the original
+decision record closes with `withdrawn_by_agent`. Its saved request, audit and all
+later drafts remain. A current request, reviewer’s mark or completed decision
+cannot be withdrawn. Withdrawing a reply is a separate action.
+
+**Take down your page.** Read the published article again. If
+`publication_operation` identifies your publication, call
+`happytohelp.articles.unpublish` with the current **published** `source_revision`,
+`id` and a new `idempotency_key`. You can also pass the exact `publication_operation`.
+The page leaves public reads, lists and search. The same id, content, slug, collections
+and history remain in **Knowledge**. Read the new draft revision before using
+`happytohelp.articles.revise`. An older receipt without proof of the published
+version, a later edit or a translation written for that version needs a person
+to review the page in **Knowledge**.
+
+Both controls use the existing `happytohelp.articles.publish` grant, current native
+publication and article access, and policy for internal work. The read shows which
+versions and requests qualify. The policy in force when you act still decides.
+For catalogue 2 the reviewed surfaces must include the new controls. An earlier
+adoption returns `effect_surface_unsupported` for a control it does not cover.
+Even a standing approval cannot publish unattended when the agent cannot take
+the page down. On `takedown_unavailable`, have a person review the page in
+**Knowledge**. Existing requests still wait for their own decisions.
+Each successful call returns an `operation` you can inspect with
+`happytohelp.operations.read` under its own grant.
+After an interruption repeat the same call and key, then read the article. A
+replayed receipt reports the original action even if the page has since changed.
+
+### First requests for customer messages
+
 Even when policy lets a paired Business agent act alone, its first customer
-reply, first article and first ticket change that sends a customer notice each
-wait for the Business owner. The owner sees the exact words. A yes sends them
-once and lets the agent send that kind until the owner takes it back.
+reply and first ticket change that sends a customer notice each wait for the
+Business owner. The owner sees the exact words. A yes sends them once and lets
+the agent send that kind until the owner takes it back.
 
 A yes to replies also has a last day. The approval page proposes one 90 days ahead, and the
 owner can pick 30 days or a year instead. Up to and including that day (UTC) ordinary replies
@@ -361,7 +431,7 @@ days ahead. Without it the proposed day counts.
 A rule in the company's policy that names customer sends (the `external` class) and
 lets them go is the owner's yes already, for every kind of send, and nothing asks
 first. A limit or a review in an `external` rule decides instead of the first ask.
-A rule for all classes (`*`), or no rule, keeps the first ask, also when it has a limit or asks
+For messages, a rule for all classes (`*`), or no rule, keeps the first ask, also when it has a limit or asks
 for a review. After the yes, that limit still counts and each later send still gets
 that review. An approval rule, a block, Stop, a reply marked `ask_owner` and a message about
 money that you judged `decides` or that names a new sum decide as before.
@@ -501,7 +571,7 @@ it: the owner's page, his Today, or your repeated call. Looking sends and publis
 An answer of the run itself that comes late still counts, but never after the request waits
 again. A yes to later replies that came with an interrupted yes goes with it, unless it has
 already let another reply through. An interrupted publication never brings a yes to later ones,
-even where the article is published: the next article asks him again. An old page cannot answer the request that waits again: it
+even where the article is published. Policy and any earlier objections still apply to the next article. An old page cannot answer the request that waits again: it
 gets `approval_interrupted` and shows the request as it is now. Over the API, send
 `again_from` from `approval.returned` with the new yes.
 
@@ -582,7 +652,7 @@ The owner does not hear by himself that a call waits. Whenever he alone can answ
 answer to the held call carries `business_request`, in
 `_meta["com.runeditrun/business-request"]` and in the text. That goes for a reply marked
 `ask_owner`, every message or article held because of money, the first
-reply, the first article, every conversation the agent starts, the first ticket change that
+reply, an article that needs a first yes, every conversation the agent starts, the first ticket change that
 sends a workflow notice, the first Zendesk pull, and every call or resource read that a rule
 of the company's own policy holds.
 
@@ -724,7 +794,7 @@ article. You say in `money` what the article does:
 - `decides`: it states or changes a price, a refund, a credit or a promise about a payment
   between the company and its readers, or refuses one. The owner is asked.
 - `none`: it does none of that, also when it explains what the product does with invoices,
-  payments or discounts. It goes out under the owner's lasting yes to articles.
+  payments or discounts. The [publication rules](#publish-check-and-take-down-a-help-page) apply.
 
 A sum that no published article names asks the owner whatever you say, and you are told the
 sentence it stands in. When another sentence looks as if it gives, refuses or changes money, such
@@ -733,10 +803,10 @@ as "If you cancel within 14 days, we refund the whole amount", the call is refus
 `idempotency_key` and your answer in `money`, and that answer decides. It reads the same twelve
 languages as replies, and the plainest words for giving money in others.
 
-**How such articles go in future.** An article that decides nothing about money and names no
-unpublished sum needs only the owner's lasting yes to articles, given once on the first of them.
-No lasting yes covers another one. A rule in the company's policy does, when it names the `money`
-class for the public, lets it run and has no limit:
+**How such articles go in future.** Permission for ordinary help pages does not
+cover a decision about money or an unpublished sum. A separate rule in the company's
+policy can cover them when it names the `money` class for the public, lets it run
+and has no limit.
 
 ```json
 {"id":"article-prices","class":"money","do":"autonomous","counterparty":"public"}

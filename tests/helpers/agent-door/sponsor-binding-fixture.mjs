@@ -89,16 +89,16 @@ export async function sponsorBindingFixture({document = standardPolicy, business
     }
     const bind = (grant, binding, status) => app.call('/api/rer/agent-sponsor-binding', {token:grant.token, body:{binding}, status})
     let settingsRevision = 0
-    const settings = async (detached = false) => {
+    const settings = async (detached = false, team = null) => {
       const iat = seconds()
       const settings = await sign('rer-business-settings+jwt', {...pair, email, owner_id:sub, jti:randomUUID(),
-        iat, exp:iat + 120, rev:++settingsRevision, values:{}, logo:null, team:null, ...(detached ? {detached:true} : {})})
+        iat, exp:iat + 120, rev:++settingsRevision, values:{}, logo:null, team, ...(detached ? {detached:true} : {})})
       await app.call('/api/rer/business-settings', {body:{settings}, status:200})
     }
     const bearer = (scopes, claims = {}) => accessToken(context, {scope:scopes.join(' '), ...claims})
     return {app, owner, native, email, password, ticket, question, intake, context, get revision() { return revision },
       adopt:bindingHeader, renew:() => bindingHeader({issued:seconds()}), statusGrant, makeBinding, bind,
-      connect:() => settings(), detach:() => settings(true),
+      connect:() => settings(), detach:() => settings(true), setTeam:team => settings(false, team),
       advanceRevision:async (nextDocument = currentDocument, receiverAuthority) => {
         seq++
         revision++

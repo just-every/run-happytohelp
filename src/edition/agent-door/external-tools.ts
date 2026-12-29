@@ -9,6 +9,7 @@ import {replyAction} from './reply'
 import type {TicketState} from './owner-answers'
 import {startAction} from './start'
 import {publicationAction} from './publication'
+import {publicationPolicy} from './publication-policy'
 import type {Permission} from '../../modules/access/catalogue'
 import {targetId} from './input'
 import type {RunRecord} from './run-record'
@@ -75,7 +76,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
  const subject=action.subject??(args=>String(args.id))
  const prepared=new WeakMap<Record<string,unknown>,Awaited<ReturnType<typeof action.prepare>>>()
  const definition:ToolDefinition={
-  name,scope:name,title:action.title,description:action.description+(action.once?'':waiting),readOnly:false,
+  name,scope:name,title:action.title,description:action.description+(action.once||action.kind==='article'?'':waiting),readOnly:false,
   inputSchema:{type:'object',properties:action.input,required:action.required,additionalProperties:false},
   outputSchema:{type:'object',properties:{...action.output,operation:targetId},required:[...Object.keys(action.output).filter(name=>!action.oneOf?.includes(name)),'operation'],additionalProperties:false},
   classes:['external','sensitive'],clauses:action.clauses,
@@ -117,7 +118,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
    const found=project?await action.recorded(env,project,ctx.operationId,args,since):null
    return found&&found!=='nothing'?done(args,ctx,project!,found.result,found.operation):found
   },
-  // The first reply or article waits for the owner's yes even where his policy lets it run; his yes stands for the kind.
+  // The publication policy narrows this first ask for new, ordinary articles.
   standing:name===REPLY_TOOL?answerKind(name,customerSurface(name)!):externalKind(action.once??customerSurface(name)!),
   effectPolicy:customerEffects(env,name,name,access,(actor,args)=>{
    const snapshot=prepared.get(args)
@@ -152,7 +153,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
  }
 }
 
-export function externalTools(env:Env){return [tool(env,replyAction(env)),tool(env,startAction(env)),tool(env,publicationAction(env))]}
+export function externalTools(env:Env){return [tool(env,replyAction(env)),tool(env,startAction(env)),publicationPolicy(env,tool(env,publicationAction(env)))]}
 /** The reply tool while the owner's yes to a marked reply is carried out, on the ticket as he was shown it. */
 export const replyToShown=(env:Env,shown:TicketState)=>toolWithTimes(tool(env,replyAction(env,shown)))
 /** The others a held call can be for: a message to somebody new and an article. */

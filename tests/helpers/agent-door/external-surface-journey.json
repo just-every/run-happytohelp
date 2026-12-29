@@ -332,6 +332,35 @@
       ]
     },
     {
+      "id": "withdraw-obsolete-publication",
+      "tool": "happytohelp.articles.withdraw",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/obsolete/id"
+        },
+        "approval_id": {
+          "$fixture": "external",
+          "pointer": "/obsolete/approval_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "article",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/obsolete/id"
+        }
+      }
+    },
+    {
       "id": "publish-help-article",
       "tool": "happytohelp.articles.publish",
       "args": {
@@ -342,7 +371,8 @@
         "source_revision": {
           "$fixture": "external",
           "pointer": "/source_revision"
-        }
+        },
+        "money": "none"
       },
       "expect": [
         {
@@ -357,6 +387,67 @@
           "facts": {
             "measure": 1,
             "kind": "protected-content"
+          }
+        }
+      ],
+      "target": {
+        "kind": "article",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        }
+      }
+    },
+    {
+      "id": "read-published-version",
+      "tool": "happytohelp.articles.read",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ],
+      "target": {
+        "kind": "article",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        }
+      }
+    },
+    {
+      "id": "unpublish-help-article",
+      "tool": "happytohelp.articles.unpublish",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        },
+        "source_revision": {
+          "$from": "read-published-version",
+          "pointer": "/article/source_revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ],

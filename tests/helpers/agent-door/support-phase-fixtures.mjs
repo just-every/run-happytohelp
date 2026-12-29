@@ -9,6 +9,19 @@ async function waitingReply({tool},{ticket_id:id,revision,last_message_id}){
  return waiting
 }
 
+async function obsoleteArticle({tool,phase},native,project){
+ const path='/api/knowledge/'+project+'/articles'
+ const body={title:'Retired request '+randomUUID(),content:'The price is €37 per month.',status:'draft'}
+ const {id}=await native(path,body)
+ if(phase==='initial')return {id,approval_id:randomUUID()}
+ const {source_revision}=(await native(path)).find(article=>article.id===id)
+ const answer=await tool('happytohelp.articles.publish',{id,source_revision,money:'decides',idempotency_key:randomUUID()})
+ const approval_id=answer.result?._meta?.['com.runeditrun/approval']?.id
+ if(!approval_id)throw new Error('The synthetic publication did not wait for the owner')
+ await native(path,{...body,id,content:'Contact the team for current pricing.'})
+ return {id,approval_id}
+}
+
 /** New-tool catalogue fixtures are prepared separately from the retained n13
  * adoption rubric. Every phase gets fresh native case/draft ownership. */
 export default async function(input){
@@ -40,6 +53,7 @@ export default async function(input){
   article_id:article.id,source_revision:article.source_revision}
  // A reply of the agent's own that waits for the owner, for the agent to take back. Before the first policy nothing can wait.
  external.waiting_reply_id=input.phase==='initial'?randomUUID():await waitingReply(input,external)
+ external.obsolete=await obsoleteArticle(input,native,project)
  const db=await input.database('DB'),at=Date.now()-600_000
  // A reply this agent scheduled for tomorrow, for it to take back.
  external.later={ticket_id:laterTicket.id,scheduled_id:randomUUID()}

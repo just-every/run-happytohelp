@@ -32,6 +32,7 @@ import {anonymousReaders,articleVisible,memberReaders} from '../../modules/knowl
 import {articleCanonicalUrl,safePublicUrl} from '../../modules/knowledge/public-sources'
 import {selectedTarget} from './local-credentials.ts'
 import type {Permission} from '../../modules/access/catalogue'
+import type {Article} from './editorial-access'
 export type Who=Pick<Principal,'person'|'clientId'>&Pick<ToolContext,'ownerSponsorGuard'>&{scopes:readonly string[]}
 export const actorFor=async(env:Env,who:Who,permission?:Permission):Promise<Actor>=>(await accessFor(env,who,permission)).actor
 export async function accessFor(env:Env,who:Who,permission?:Permission):Promise<{actor:Actor;access:MemberAccess}>{
@@ -104,16 +105,17 @@ export async function conversationRead(env:Env,who:Who,id:string,{history=true}=
   ...(recorded_mail||agent_name&&!message.erased_at?{email_status:replyMailStatus(recorded_mail)}:{}),...(agent_name?{prepared_by:{agent:agent_name,sponsor:sponsor_name,approvers:JSON.parse(approvers_json!)}}:{}),
  })),attachments:media.results,activity:operations.results.map((row:any)=>({...row,label:`${row.agent_name} for ${row.sponsor_name}`,approvers:JSON.parse(row.approvers_json)}))})
 }
-export async function articleRead(env:Env,who:Who,id:string){
+export async function articleRead(env:Env,who:Who,id:string,inspect?:(actor:Actor,article:Article)=>Promise<object>){
  const actor=await actorFor(env,who,'knowledge.read')
  await selectedTarget(env,who,'articles',id)
  const access=await memberAccess(env.DB,actor.projectId,actor.id)
  if(access?.knowledgeArticleIds!==null&&!access?.knowledgeArticleIds.includes(id))throw new ToolRefusal('not_found')
- const article=await env.DB.prepare('SELECT id,title,slug,content,summary,status,source_revision,source_incarnation,publication_version,updated_at FROM knowledge_articles WHERE project_id=? AND id=?').bind(actor.projectId,id).first<{slug:string}>()
+ const article=await env.DB.prepare('SELECT id,title,slug,content,summary,status,source_revision,source_incarnation,publication_version,updated_at FROM knowledge_articles WHERE project_id=? AND id=?').bind(actor.projectId,id).first<Article>()
  if(!article)throw new ToolRefusal('not_found')
  // Only an article anyone can open has a link worth giving a customer.
  const open=safePublicUrl(env.APP_ORIGIN)&&await articleVisible(env,actor.projectId,id,anonymousReaders)
- return redacted({...article,public_url:open?articleCanonicalUrl(env,actor.projectId,article.slug):null})
+ const publication=inspect&&access.permissions.has('knowledge.publish')?await inspect(actor,article):{}
+ return redacted({...article,...publication,public_url:open?articleCanonicalUrl(env,actor.projectId,article.slug):null})
 }
 export async function contextRead(env:Env,who:Who,id:string){
  const actor=await actorFor(env,who),conversation=await conversationRead(env,who,id)

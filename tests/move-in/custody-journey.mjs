@@ -4,6 +4,7 @@ import {randomBytes} from 'node:crypto'
 import {nativeHarness} from './harness.mjs'
 import {generate} from './generator.mjs'
 import {assertBusinessEquality} from './business-equality.mjs'
+import {adminReviewAccess} from './review-again.mjs'
 import {root,json,encode,review,state,rows} from './journey-kit.mjs'
 
 export async function custodyJourney(){
@@ -56,6 +57,7 @@ export async function custodyJourney(){
   assert.deepEqual(await h.call(`/api/dashboard/projects/p/conversations/${conversation.id}/buckets`),nativeThread,'conflict-safe reversal preserves the edited native thread')
   const buckets=await h.call(`/api/dashboard/projects/p/conversations/${conversation.id}/buckets`)
   assert.ok(JSON.stringify(buckets).includes('Keep the operator follow-up'))
+  await adminReviewAccess(h,'operator')
   assert.equal(h.outbound,0,'resumption and refused undo remain inert')
  }finally{await h.close()}
 }

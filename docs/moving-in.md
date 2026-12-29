@@ -9,7 +9,7 @@ There are two ways to begin with a help desk you already have:
 
 Open **Settings → Move in existing support history**, or use the optional **Move in** link on the Setup page. A workspace owner or admin can use this page. The company’s Business agent can also move Zendesk, Help Scout, Intercom or Freshdesk history through its own installation credential. Original files, plans and reports are private to the installation.
 
-Choose the format, follow the steps the page shows for it, upload the file, and wait for **Ready for review**. The review appears on the page straight away: how many records will be imported, which records **need fixing** first (with the file, line and reason), and what is **imported with notes**, such as fields that stay in your original file. **Approve and import** appears only when the file has something to import. Processing continues in bounded background batches. The report links to imported conversations, contacts, saved replies and articles. If processing stops, resolve the reported issue and choose **Resume import**; committed progress is retained. An import is finished when its own row under **Your imports** reads `<file> — Complete` (a space, an em dash and a space between them); while it runs the row reads `<file> — Importing`. The reviewer must still have a current owner/admin session and membership when a batch executes.
+Choose the format, follow the steps the page shows for it, upload the file, and wait for **Ready for review**. The review appears on the page straight away: how many records will be imported, which records **need fixing** first (with the file, line and reason), and what is **imported with notes**, such as fields that stay in your original file. **Approve and import** appears only when the file has something to import. Processing continues in bounded background batches. The report links to imported conversations, contacts, saved replies and articles. If processing stops, resolve the reported issue and choose **Resume import**; committed progress is retained. Under **Your imports**, look for `<file> — Importing` and then `<file> — Complete`. A later review of the same Zendesk upload adds its number, for example `(review 2)`. Complete describes the approved work, including any omissions. The reviewer must still have a current owner/admin session and membership when a batch executes.
 
 An import sends no invitations, mail, widget messages or notifications. It runs no AI and grants no automation consent. Source staff keep their authorship. Supported Zendesk staff with proven active access can also become workspace members. Staff access requires the importer’s native teammate-management permission, and importing an administrator requires owner authority. For a Business agent, those permissions belong to its sponsor. Held staff get no account or access, and existing accounts and permissions are preserved. The move creates no sign-in session. Conversations solved or closed in the source land **closed**; their closing time is the source's own when the export records one, otherwise the source's last update, and the review says which. Assignment is not activated. Imported messages are history, so they never count as unread. Imported history is excluded from Reports.
 
@@ -483,13 +483,13 @@ pnpm --silent run move-in --vendor zendesk apply PLAN_ID REVIEW_FINGERPRINT
   is there, such as a missing person or group. Until then the review names it in
   `refusedEarlier`. The very same file only gets its old review again
   (`alreadyApplied`). Send newly eligible records in a later file. An edit to a
-  comment already here still cannot replace that comment. Access for a staff
-  member is never granted by such a repeat: undo that file and apply a corrected one.
+  comment already here still cannot replace that comment. Repeating a file does
+  not grant staff access. Have the owner check access separately.
 - When somebody in the file writes here for the first time between the review and the
   import, `happytohelp.import.apply` answers `native_contact_changed_since_review` and
-  brings in nothing more. Their message is safe in its own ticket. `reason` says whether
-  to drop the review or take back what came in. Then upload the same file again: the
-  new review sees that person here.
+  brings in nothing more. Their message is safe in its own ticket. If the review
+  is still unapproved, discard it and review again. Otherwise check committed
+  work with the owner before proceeding.
 - `whatToDo` gives, for each reason in the review, the step or tool that helps.
 - `tickets` in a later review says what is new on each ticket: how many `replies` and
   `notes`, and its `status`. `differs` names the fields that are otherwise in Zendesk.
@@ -558,11 +558,11 @@ read them.
 - tickets in private groups, which are refused until the owner has set who sees them;
 - the blocklist and wanted suspended tickets, by hand. Neither has an import.
 
-**8. Going back, and switching off.** Within the first days, undo is enough. Applying the
-same files again changes nothing. Undo takes files out in reverse order, last file first, and
-refuses with `native_edit_conflict` where somebody has worked on a record since, so later work
-is never lost. Once customers have been answered here, the company takes its conversations with
-it instead: follow [Go back to Zendesk](#go-back-to-zendesk). That is possible as long as the
+**8. Going back, and switching off.** Keep the original exports and a current
+copy of the workspace. Repeating a completed file opens the old review. Undo
+can remove other tickets in the same file and stop partway on a later edit
+(`native_edit_conflict`). Do not undo live work to correct one ticket or
+change tools. Follow [Go back to Zendesk](#go-back-to-zendesk) while the
 Zendesk account is open. Zendesk can be switched off when the last catch-up brings no new ticket or
 reply, every open number in `export.not_solved` is found here or on the owner's list,
 nothing has reached the old address directly for two weeks, and the owner holds the
@@ -586,13 +586,12 @@ approval, the same agent stages, reviews, applies and can reverse the move.
 pnpm --silent run move-in --vendor zendesk review export.zip
 pnpm --silent run move-in --vendor zendesk apply PLAN_ID REVIEW_FINGERPRINT
 pnpm --silent run move-in --vendor zendesk status PLAN_ID
-pnpm --silent run move-in --vendor zendesk undo PLAN_ID
 ```
 
 Use `helpscout` with its Inbox or Docs API responses. Review prints the plan ID,
 source counts, omissions and reviewed fingerprint. Apply takes that exact
 fingerprint. Reviewing identical bytes again returns the same completed plan.
-An undo keeps later native edits by refusing a conflicting reversal. Take a
+Check the tickets by number, even if the plan says it finished. Take a
 private restore point before moving data into an installation that already has
 customers, and keep outputs and original files inside the company’s workspace.
 
@@ -1165,28 +1164,30 @@ skips the **whole ticket**, including any new replies and
 private notes in it. A private note can explain a correction to the team. It
 does not change what the public reply says.
 
-1. Check the original ticket number in the Inbox, including the public replies
-   and private notes separately. **Inspect import** opens the earlier import
-   when it belongs to you. Check for later work before deciding whether to
-   keep that history or replace it.
-2. Before **Undo whole import**, check its counts and ticket numbers. Undo
-   can remove **other tickets** that came in with that file, even if a later
-   completed file listed them too. Keep the complete source files, including
-   those tickets and their people. Save a private copy from **Reports → Export
-   workspace conversations (JSON)** and save attachments separately. The JSON
-   download is for checking history. It cannot serve as a Zendesk upload.
-3. If you choose to undo, wait for **Undone**. If it stops, check the committed
-   progress and the conflicts. Keep later work in place. Some changes may
-   already have been reversed. Nothing is replayed automatically.
+1. Search the Inbox by original Zendesk number. Read the public replies
+   and private notes separately. Check an unchanged ticket from the same
+   file too. **Inspect import** opens the earlier import if it belongs to you.
+2. **Do not undo live work to correct a ticket.** **Undo whole import** can
+   remove other tickets in that file, even when a later completed import
+   lists them. Keep the full source files, including the people they name.
+   Save a private copy from **Reports → Export workspace conversations
+   (JSON)** and save attachments separately. The JSON is for comparison.
+   It cannot serve as a Zendesk upload.
+3. If someone already undid an import, check what remains. An interrupted
+   undo may have reversed some changes. Preserve local edits, notes and
+   access. Nothing returns automatically, including after an upgrade.
 4. Open the corrected file under **Your imports** or upload the exact same
    bytes. If both files have the same name, upload the corrected one again.
    This opens its saved review, even after a restart. Use **Open latest
-   review** if shown. On a completed or undone Zendesk upload choose **Review
-   again** to prepare a new plan. For an obsolete, unapproved review use
+   review** if shown. The original reviewer with import permission can
+   choose **Review again** on the latest completed or undone Zendesk upload.
+   This prepares a separate plan. For an obsolete, unapproved review use
    **Discard review** first and upload again. You can keep the file in its
    original order.
 5. Check **Ticket contents**, every refusal and the other tickets you expect
-   back. Only **Approve and import** on the new review brings those records in.
+   back. If the conflict remains, that ticket will still be skipped.
+   Earlier approvals stay with the older plans. Only **Approve and import**
+   on the new review brings in the records it accepts.
    A ticket absent from the file needs its own complete source and review.
    Erased records cannot be restored this way.
 6. Check both the corrected and unchanged tickets in the Inbox again.
@@ -1401,9 +1402,9 @@ Uploading the identical completed export again opens its saved review without ch
 
 D1 platform read metadata can still change. Under the owner decision of 2026-10-09, repeat and undo compare exact business state; only platform counters/sequences, audit and import journals are excluded. Changed source records, deleted imported targets and native target collisions are shown as conflicts for review. Native deletion is preserved. Applying a review checks the complete reviewed contact identity set again inside each publishing transaction, including case-insensitive email matches and intervening native identity changes; a collision stops publication until it is resolved. A collision present before the first publishing transaction prevents initial publication. If a collision arrives between committed batches, the refused transaction publishes nothing and the report retains the exact committed progress. Resume rechecks the conflict; **Undo whole import** can reverse unchanged records from a stopped import while preserving the competing native contact. Current target contents are also checked atomically.
 
-**Discard review** removes a review nobody approved: its staged records, identity index, private files and the import itself go, and nothing is written to the workspace, so the same file can be uploaded and reviewed again. Only a Ready review that was never approved can be discarded; an applied import is undone instead, and a pulled batch belongs to its Zendesk pull. An interrupted discard stays listed as Discarding until it is discarded again. The security log records each discard.
+**Discard review** removes a review nobody approved: its staged records, identity index, private files and the import itself go, and nothing is written to the workspace, so the same file can be uploaded and reviewed again. Only a Ready review that was never approved can be discarded. An applied import keeps its history, and a pulled batch belongs to its Zendesk pull. An interrupted discard stays listed as Discarding until it is discarded again. The security log records each discard.
 
-**Undo whole import** reverses the entire import in reverse dependency order. It can remove every unchanged conversation created by the import, including unrelated tickets and their notes. Another completed file listing the same records does not protect them. Review the recorded changes and keep all source files before choosing undo. Original files and provenance remain available in the private import journal. A later native edit, note, or reference from another conversation blocks reversal with a conflict and is preserved; undo does not overwrite it. When undo stops, its report names up to twenty conflicting records and counts any others. Restore changed or removed records to their imported state and remove later references or access before choosing **Resume undo**. To keep that later work, leave the remaining import in place; there is no “skip conflicts” action. The progress counts describe only committed reversals. Opening history does not block undo: read markers for removed imported conversations are removed with them. Pre-existing native records and their read markers remain intact.
+**Undo whole import** reverses the entire import in reverse dependency order. It can remove every unchanged conversation created by the import, including unrelated tickets and their notes. Another completed file listing the same records does not protect them. Keep the full source files and review the recorded changes. Do not undo live work to replace a single ticket. Original files and provenance remain available in the private import journal. A later native edit, note, or reference from another conversation blocks reversal with a conflict and is preserved; undo does not overwrite it. When undo stops, its report names up to twenty conflicting records and counts any others. Keep later work and access in place. **Resume undo** continues the reversal and can remove more records. There is no “skip conflicts” action. The progress counts describe only committed reversals. Opening history does not block undo: read markers for removed imported conversations are removed with them. Pre-existing native records and their read markers remain intact.
 
 Contact erasure takes precedence over import custody. If an archive contains the erased contact, its original bytes, staged records and import journal are removed. This also applies to ordinary native contacts when staged source identities match a known email or external identity, including records rejected during review. Embedded source-author email aliases are indexed too. Malformed identity fields, malformed contact collections and unknown or opaque source fields make the identity index incomplete. Every whole value in those fields is hashed into a private index, so erasure removes such an import only when it holds the erased contact's email, external ID or source ID, or a known alias, and leaves other people's imports in place. Erasure retains the original identity and its complete known alias closure in its first transaction. If a native identity changed before that transaction, a bounded retry retains both snapshots; it also fences any identity seen after the committed transaction. Interrupted erasure keeps these hash-only fences, and concurrent native updates cannot overwrite the erasure state. After an erasure, an upload with an incomplete identity index is refused rather than retaining source bytes whose identity cannot be checked. Because a mixed archive is indivisible, that whole import and any import journals depending on its reused decisions become **Source erased** and cannot be resumed, replayed or undone. Other native records from that import remain in the workspace. The retained artifact digest prevents replay of the erased file. Hash-only identity fences also prevent differently packaged or changed exports from restoring a known erased source identity, requester or author. No erased email, external ID or source ID is stored as plaintext in those fences. Uploads index these identities before private custody is admitted. This admission scan shares the 2 MiB expanded-byte, 5,000-position and 960 KiB per-record limits; unsupported semantic identity shapes mark the index incomplete, while any exceeded structural or identity scan limit refuses upload before custody. Structural indexing refuses the upload when its position budget is reached. Identity extraction permits at most 4,096 schema nodes per record, 200,000 per upload, 40,000 identity hashes and 20,000 distinct identity links. Its 128 field diagnostics plus one truncation notice are a separate presentation budget: all understood aliases are indexed even after that notice. The upload route measures separately from the queued parser and remains subject to local capacity checks; local request duration does not establish hosted CPU usage. The route checks the identity fence atomically when recording the upload. Each object uses a unique opaque conditional write reservation so an in-flight writer cannot restore content after erasure deletes its key. If an upload is interrupted before it reaches background processing, upload the same file again to finish that reserved upload.
 

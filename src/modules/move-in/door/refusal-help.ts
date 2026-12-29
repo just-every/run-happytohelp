@@ -40,7 +40,7 @@ function records(vendor:DoorVendor):Record<string,string>{
   native_contact_identity_conflict:'Another customer here already has this external ID. A person here has to look at the two before this one can come in.',
   duplicate_source_email:`Two people in this file have the same address. Merge them in ${desk}, or leave one address out, then send them again ${later}.`,
   conflicting_duplicate_id:'This file has it twice with different contents. Drop the review with happytohelp.import.discard, keep the newer one, and upload the file again.',
-  earlier_rejection_holds_source_id:`An older import refused it and still holds its ID. Undo that import with happytohelp.import.undo, then send it again ${later}.`,
+  earlier_rejection_holds_source_id:`An older import refused it and still holds its ID. Check the earlier refusal with the owner. Do not undo live work to release one ID.`,
  }
 }
 
@@ -50,10 +50,10 @@ export function recordHelp(vendor:DoorVendor,reasons:string[]){
 }
 
 /** The same for a call that was refused whole. */
-const calls=(vendor:DoorVendor):Record<string,string>=>({
- import_attribution_missing:'An earlier file was taken out only in part, or files after it stayed, so a later file cannot be compared with it. Call happytohelp.import.undo for it again until its job says undone, and undo the files applied after it, last one first. Then preview this file again.',
- import_superseded:'Another file was applied after this one. Undo that one first, with happytohelp.import.undo.',
+const calls:Record<string,string>={
+ import_attribution_missing:'An earlier file was taken out only in part, or files after it stayed, so a later file cannot be compared with it. Check committed changes with happytohelp.import.status and the owner. Do not undo live work.',
+ import_superseded:'Another file was applied after this one. Check both imports with the owner. Undo can remove unrelated tickets.',
  native_edit_conflict:'Something this file brought in was changed here since, so taking it out would lose that work, and no more of the file was undone. happytohelp.import.status names what differs.',
- snapshot_withdrawn:'A person was erased here, and the reviewed copy of the files that named them went too. Such a file cannot be applied or undone any more, and a later file cannot be compared with it. '+(vendor==='zendesk'?'The connected Zendesk pull still follows, and an':'An')+' owner or admin can bring the file in under Move in.',
-})
-export function callHelp(vendor:DoorVendor,code:string){const words=calls(vendor);return Object.hasOwn(words,code)?{reason:words[code]}:{}}
+ snapshot_withdrawn:'A person was erased here, and the reviewed copy of the files that named them went too. This file can no longer be applied, undone or used to compare a later file. Do not try to restore erased data.',
+}
+export function callHelp(code:string){return Object.hasOwn(calls,code)?{reason:calls[code]}:{}}

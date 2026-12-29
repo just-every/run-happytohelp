@@ -11,7 +11,6 @@ import {vendorRepliesJourney} from '../move-in/vendor-replies.mjs'
 import {vendors} from '../move-in/vendor-reply-kit.mjs'
 import {reviewImportJourney} from '../move-in/review-import.mjs'
 import {correctedOwnerJourney,correctedAgentJourney} from '../move-in/corrected-zendesk.mjs'
-import {reviewAgainJourney} from '../move-in/review-again.mjs'
 
 // Each phase owns fresh installations. Await registrations as well as phases so
 // this file stays sequential even when the caller enables test concurrency.
@@ -21,12 +20,6 @@ async function phases(journeys){
   try{await journey()}finally{console.log('IMPORT_ADMISSION_PHASE',JSON.stringify({journey:journey.name,duration_ms:Date.now()-start}))}
  }
 }
-
-await test('a corrected Zendesk upload needs a fresh owner review after undo, while an agent keeps the disputed comment',{timeout:240_000},async()=>{
- await phases([correctedOwnerJourney,correctedAgentJourney])
-})
-
-await test('a corrected Zendesk file keeps private originals, a single pending review and erasure across reviews',{timeout:180_000},reviewAgainJourney)
 
 await test('review an export, import its history and private notes, repeat and repackage without effects, then undo exactly',{timeout:480_000},async()=>{
  await phases([reviewImportJourney,async function zendeskAndHelpScoutReplies(){await vendorRepliesJourney(vendors.slice(0,2))},legacyAdoptionJourney])
@@ -45,7 +38,9 @@ await test('after a Zendesk move-in, unrelated fresh mail starts its own ticket 
  await freshMailAfterMoveIn()
 })
 
-await test('import a documented synthetic Zendesk workspace with a field ledger, repeat it through NDJSON and undo exactly',{timeout:480_000},zendeskFidelityJourney)
+await test('import a documented synthetic Zendesk workspace, repeat and undo it, then compare owner and agent handling of a corrected file',{timeout:480_000},async()=>{
+ await phases([zendeskFidelityJourney,correctedOwnerJourney,correctedAgentJourney])
+})
 
 await test('move Lantern Wharf from its Zendesk account and Help Center files, repeat and undo', {timeout:480_000}, async()=>{
  const {lanternWharfJourney}=await import('../move-in/lantern-wharf.mjs')

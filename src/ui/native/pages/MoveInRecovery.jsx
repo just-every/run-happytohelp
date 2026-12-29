@@ -48,7 +48,7 @@ export function UndoImport({run,busy,onUndo}){
  return <div className="move-in-warning">
   <div id="move-in-undo-scope">
    <b>Before you undo {run.filename}</b>
-   {scope.changes>0&&<p>This reverses the whole import. It can remove unrelated conversations, including their replies and private notes, even if a later file also listed them.</p>}
+   {scope.changes>0&&<p>Do not undo live work to correct one ticket. This reverses the whole import and can remove unrelated conversations, including their replies and private notes, even if a later file also listed them.</p>}
    <p>{scope.changes} recorded {scope.changes===1?'change':'changes'}, including {scope.conversations} {scope.conversations===1?'conversation':'conversations'}{owned.length>0&&` (${numbers(owned)})`}. {scope.changes===0?'This import made no changes to reverse. Undo cannot release records held by another import.':'Keep a complete source file and save a fresh workspace export first. Later edits or references can stop undo partway. Nothing is reimported automatically.'}</p>
   </div>
   <button className="btn btn-outline-danger" aria-describedby="move-in-undo-scope" disabled={busy} onClick={onUndo}>Undo whole import</button>

@@ -52,7 +52,7 @@ async function vendorJourney(width,vendor){
 
 }
 
-test('an owner connects Zendesk twice, reviews an export, imports and filters its history, detects a repeat and undoes the import',guarded(async()=>{
+test('an owner connects Zendesk twice, imports and filters history, detects a repeat, checks undo conflicts and recovers a corrected file after restart',guarded(async()=>{
  await page.goto(runtime.origin+base+'/settings')
  await page.getByRole('link',{name:'Move in existing support history',exact:true}).click()
  await page.getByRole('heading',{name:'Move in',exact:true}).waitFor()
@@ -66,9 +66,6 @@ test('an owner connects Zendesk twice, reviews an export, imports and filters it
  await legacyPackageBrowserFlow({page,runtime,project,inspect})
  const conflicts=await undoConflictBrowser({page,origin:runtime.origin,project,shot})
  await writeFile(shot('undo-conflicts.json'),JSON.stringify(conflicts,null,2))
-}))
-
-test('an owner recovers a corrected Zendesk file and the control ticket after a restart',guarded(async()=>{
  await correctedBrowser({page,runtime,project,inspect})
 }))
 

@@ -4,6 +4,27 @@ import {root,json,review,apply,undo,state} from './journey-kit.mjs'
 import {correctedFile} from './corrected-file.mjs'
 import {assertBusinessEquality} from './business-equality.mjs'
 
+// Keep the same admin session while the owner narrows its role in Settings.
+export async function adminReviewAccess(h,actor){
+ const completed=await apply(h,await review(h,'zendesk',correctedFile(true),'corrected.ndjson',actor),actor)
+ const path=`${root}/${completed.id}/review-again`,request=json({fingerprint:completed.plan.fingerprint})
+ assert.equal((await h.raw(path,request)).response.status,404,'the owner is not the original reviewer')
+ const management='/api/management/projects/p',role={name:'History reviewer',base:'admin',permissions:[]}
+ const {data}=await h.call(management+'/roles',json(role))
+ await h.call(management+'/agents/'+actor,{...json({role:data.id}),method:'PUT'})
+ const denied=await h.raw(path,{...request,actor})
+ assert.equal(denied.response.status,403)
+ assert.equal(denied.data.permission,'data.import')
+ assert.equal(h.queued.length,0)
+ assert.equal((await state(h,completed,actor)).latestReviewId,completed.id)
+ await h.call(management+'/roles/'+data.id,{...json({...role,permissions:['data.import']}),method:'PUT'})
+ const fresh=await h.call(path,{...request,actor})
+ await h.drain()
+ assert.notEqual(fresh.data.id,completed.id)
+ assert.equal((await state(h,fresh.data,actor)).state,'ready')
+ assert.equal((await state(h,completed,actor)).state,'completed')
+}
+
 /** The same upload can be reviewed again after undo. A review is disposable,
  * an approved journal is not, and erasure must cover every generation. */
 export async function reviewAgainJourney(){

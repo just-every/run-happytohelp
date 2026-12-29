@@ -50,7 +50,7 @@ async function peopleAsReviewed(database:DoorRequest['options']['database'],id:s
   if((await database.prepare(`SELECT (${free.sql}) free`).bind(...free.params??[]).first<{free:number}>())?.free===1)continue
   const waits=await database.prepare(`SELECT 1 FROM ik_door_plans p WHERE p.id=? AND ${neverApplied}`).bind(id).first()
   throw new DoorError('native_contact_changed_since_review',409,{planId:id,reason:'Somebody in this file has become a customer here since the review, by writing in or because a person added them. What they wrote is safe in its own ticket, and nothing more of the file came in. '+
-   (waits?'Drop this review with happytohelp.import.discard, giving this planId as id.':'Take what came in out again with happytohelp.import.undo, giving this planId.')+' Then upload the same file again, and review and apply it afresh.'})
+   (waits?'Drop this review with happytohelp.import.discard, giving this planId as id. Then upload the same file for a new review.':'Check committed changes with happytohelp.import.status and the owner. Do not undo live work to restart this import.')})
  }
 }
 

@@ -16,6 +16,6 @@ export async function explainPending(request:DoorRequest,uploadPrefix:string,ref
  if(!pending)return refusal
  const reason=!pending.own?`The import ${planId} is in the way. Another agent or connection made it, and only that one can apply it, or drop it with happytohelp.import.discard while nobody has approved it.`
   :pending.waits?`Your review ${planId} is still waiting. Apply it with happytohelp.import.apply, or drop it with happytohelp.import.discard and this id. Then preview this file again.`
-  :`Your import ${planId} was approved and is not finished, so happytohelp.import.discard can no longer drop it. Finish it with happytohelp.import.apply, or take it back with happytohelp.import.undo. Then preview this file again.`
+  :`Your import ${planId} was approved and is not finished, so happytohelp.import.discard can no longer drop it. Check happytohelp.import.status and the tickets with the owner before continuing the approved import. Do not undo live work to start another review.`
  return new ToolRefusal(refusal.code,refusal.code,{planId,reason})
 }

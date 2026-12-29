@@ -17,7 +17,7 @@ import {finishedHereOpenThereIdsSql,openInOtherDeskSql,waitsInOtherDeskSql,waits
 
 // A requester edit can leave a message whose author is no longer the
 // conversation contact. Check the two privacy fences independently.
-const contactId=(column:'m.actor_id'|'c.requester_id')=>`SELECT ct.id FROM contacts ct
+const contactId=(column:'m.actor_id'|'c.requester_id'|'author.value')=>`SELECT ct.id FROM contacts ct
  WHERE ct.id=${column} AND ct.project_id=c.project_id AND ${realContactSql('ct')}
  AND ${livePortalContact()}`
 
@@ -61,27 +61,38 @@ export const movedInTurnSql=`CASE WHEN c.status_category NOT IN ('solved','close
  AND ${humanTurn} AND ${overtakenBySql('m')} IS NULL
  ORDER BY m.revision DESC,m.id DESC LIMIT 1) END`
 
-// Only page rows need historical clocks. Preserve every revision when
-// deciding completeness. Never pair across a hidden or missing predecessor.
-export const replyEvidenceSql=`(WITH turns AS MATERIALIZED (
- SELECT m.revision,m.created_at,
+// SQLite rebuilds a correlated turns CTE for each reference. Once history
+// is complete, seek by revision for the clocks, skipping automatic mail.
+const revisionTime=(revision:'inbound'|'staff')=>`(SELECT m.created_at FROM messages m
+ WHERE m.conversation_id=c.id AND m.project_id=c.project_id AND m.revision=${revision})`
+const firstUnanswered=`(SELECT m.created_at FROM messages m
+ WHERE m.conversation_id=c.id AND m.project_id=c.project_id AND m.revision>staff
+ AND m.actor_role='contact' AND ${humanTurn} ORDER BY m.revision LIMIT 1)`
+
+// Read every revision in index order into one aggregate. Check each distinct
+// customer author on this ticket in the same snapshot. A single hidden author
+// or missing predecessor leaves all the clocks unknown.
+export const replyEvidenceSql=`(WITH turns AS (
+ SELECT m.revision,m.actor_id,
   CASE WHEN m.erased_at IS NOT NULL OR EXISTS(SELECT 1 FROM move_in_message_sources src WHERE src.message_id=m.id)
     OR (m.revision=c.revision AND m.id IS NOT c.last_message_id) THEN 'gap'
    WHEN m.actor_role='system' OR NOT (${humanTurn}) THEN 'skip'
-   WHEN m.actor_role='contact' AND EXISTS(${contactId('m.actor_id')}) THEN 'inbound'
+   WHEN m.actor_role='contact' THEN 'inbound'
    WHEN m.actor_role IN ('owner','admin','operator') THEN 'staff'
    ELSE 'gap' END kind
- FROM messages m WHERE m.project_id=c.project_id AND m.conversation_id=c.id
+ FROM messages m WHERE m.project_id=c.project_id AND m.conversation_id=c.id ORDER BY m.revision
 ), history AS (
  SELECT max(revision) FILTER(WHERE kind='inbound') inbound,
-  coalesce(max(revision) FILTER(WHERE kind='staff'),0) staff
+  coalesce(max(revision) FILTER(WHERE kind='staff'),0) staff,
+  json_group_array(DISTINCT actor_id) FILTER(WHERE kind='inbound') authors
  FROM turns HAVING count(*)=c.revision AND min(revision)=1 AND max(revision)=c.revision AND max(kind='gap')=0
 )
 SELECT json_object('reply_state',CASE WHEN staff>inbound THEN 'answered' ELSE 'unanswered' END,
- 'latest_inbound_at',(SELECT created_at FROM turns WHERE revision=inbound),
- 'latest_reply_at',(SELECT created_at FROM turns WHERE revision=staff),
- 'continuous_wait_since',(SELECT created_at FROM turns WHERE kind='inbound' AND revision>staff ORDER BY revision LIMIT 1))
- FROM history WHERE inbound IS NOT NULL AND ${writableConversationSql()})`
+ 'latest_inbound_at',${revisionTime('inbound')},
+ 'latest_reply_at',${revisionTime('staff')},
+ 'continuous_wait_since',${firstUnanswered})
+ FROM history WHERE inbound IS NOT NULL AND ${writableConversationSql()}
+ AND NOT EXISTS(SELECT 1 FROM json_each(authors) author WHERE NOT EXISTS(${contactId('author.value')})))`
 
 /** The latest public turn when a machine wrote it: an absence notice, a failed delivery. */
 export const automaticMailSql=`(SELECT CASE WHEN NOT (${humanTurn}) THEN json_object('message_id',m.id,'created_at',m.created_at,'kind',(

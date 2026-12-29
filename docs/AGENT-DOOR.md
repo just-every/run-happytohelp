@@ -351,15 +351,26 @@ nothing about money, a publication call can look like this.
 {"id":"parcel-guide","source_revision":4,"money":"none","idempotency_key":"publish-parcel-guide-4"}
 ```
 
-Use the actual article id and revision from the read. A paired Business with a signed
-catalogue 1 policy allowing autonomous public delivery and internal work can publish
-an ordinary page immediately, even on the first call. This includes an unrestricted
-`*` rule set to `autonomous`. It creates no lasting approval. Omitting `money` keeps the
-previous first-request behaviour. A money decision or an unpublished sum still asks
-under the [money rules](#help-articles-about-money). Protected content, limits,
-reviews and approval rules keep their safeguards. Catalogue 2 still applies its
-`customer-send` policy to the reviewed plan. Stop, Pause, revoked access and blocks
-still prevent work.
+Use the actual article id and revision from the read. This is a Business tool.
+Personal keys do not grant publication. These rules apply to a new call.
+
+- **Catalogue 1.** With `money: "none"`, a signed policy allowing both public
+  delivery (`external`) and internal work (`standard`) autonomously can publish
+  an ordinary page on the first call. This includes an unrestricted `*` rule
+  set to `autonomous`. The call creates no lasting approval. Omitting `money`
+  keeps the previous first-request behaviour. Protected content, limits and
+  previously withdrawn permission still matter.
+- **Check the winning rule.** An applicable `approval` rule waits for the
+  people it names. A block prevents publication. A general `*` review keeps
+  the first request. As before, a rule specifically setting `external` to
+  `review` publishes **before** review. A reviewer can flag the result.
+  Use `approval` when the reviewer must decide before anyone sees the page.
+- **Catalogue 2.** The supported reviewed plan classifies publication as
+  `customer-send`. It requires owner approval or an applicable lasting yes.
+  Editing a copy of the reviewed rules does not enable new operations.
+- **Money.** A decision about money or an unpublished sum still asks under
+  the [money rules](#help-articles-about-money). Ordinary autonomy grants
+  no exception. Stop, Pause, revoked access and blocks still prevent work.
 
 **Check a request.** With both the read and publication grants, the article includes
 `publication_requests` for this agent and sponsor. Pass `article.next_cursor` as
@@ -372,8 +383,10 @@ original words in **Agents** at `/agents/approvals/{approval_id}`. A person who 
 also read the article sees the comparison on that page and in `approval.publication`
 at `/agents/api/approvals/{approval_id}`. Read the latest text in **Knowledge**.
 
-**While it waits.** Repeat the original call with the same arguments and key to
-collect the result. An earlier request keeps its own decision, including after
+**While it waits.** Compare each request against the current draft. Leave it
+for its reviewers if it still applies or you are unsure. For a status check use
+the article read or the approval page. If you need the original call result,
+use the same arguments and key. An earlier request keeps its own decision, including after
 an update, restart or policy change. A new key cannot publish the same waiting
 or rejected text. A declined first request or a lasting approval taken back keeps
 the owner’s first review in place. An existing, proven approval still works within
@@ -402,6 +415,10 @@ publication and article access, and policy for internal work. The read shows whi
 versions and requests qualify. The policy in force when you act still decides.
 For catalogue 2 the reviewed surfaces must include the new controls. An earlier
 adoption returns `effect_surface_unsupported` for a control it does not cover.
+The Business must renew the reviewed policy on this version and any receiver
+grant must also cover the control. Refresh tool discovery and check access
+again. Until then use a Knowledge editor for takedown and leave requests
+with the people who can decide them.
 Even a standing approval cannot publish unattended when the agent cannot take
 the page down. On `takedown_unavailable`, have a person review the page in
 **Knowledge**. Existing requests still wait for their own decisions.

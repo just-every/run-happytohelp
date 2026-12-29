@@ -4957,7 +4957,7 @@
       "executable": false
     },
     "src/edition/agent-door/conversation-list.ts": {
-      "sha256": "22e958e8716ca2e9ce931d178de933809d78beb54503cae6ecd319b0b4c9c23a",
+      "sha256": "278e3356dec97fba53a0b24b962f707ae753e24eda57920bc53d7aaed61a4218",
       "executable": false
     },
     "src/edition/agent-door/conversation-schema.ts": {
@@ -5573,7 +5573,7 @@
       "executable": false
     },
     "src/edition/agent-door/waiting-turn.ts": {
-      "sha256": "afd4b2c7d28ed20f1a769835457aa7dd124a2788ae96ff955d8d661849be5275",
+      "sha256": "96222635a74c89fc0dba256afa6aa60fd5f35b98ba6cebd3a91fe3c568875526",
       "executable": false
     },
     "src/edition/agent-door/withdraw-reply.ts": {
@@ -19413,7 +19413,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/queue-history.mjs": {
-      "sha256": "169c27135832332130f306de6f22c8b7f2d4fa9b8f1857f23e98f757d31cd18c",
+      "sha256": "a3c80a7635b25bc98633f9e229212922cea0ed68910ec0a744651de6253ac40c",
       "executable": false
     },
     "tests/helpers/agent-door/relay-stop.mjs": {

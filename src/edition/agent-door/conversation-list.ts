@@ -5,7 +5,7 @@ import {isOwnKeyAgent} from '../../vendor/agent-base/modules/agent-door/own-keys
 import {memberAccess} from '../../modules/access/gate'
 import {currentGrant} from './local-credentials'
 import {actorFor,redacted} from './read'
-import {automaticMailSql,issueSql,movedInTurnSql,replyEvidenceSql,visibleTicketSql,waitingCandidatesSql,waitingTurnSql} from './waiting-turn'
+import {automaticMailSql,continuousWaitSql,issueSql,movedInTurnSql,replyEvidenceSql,visibleTicketSql,waitingCandidatesSql,waitingTurnSql} from './waiting-turn'
 import {stopFilterSql,stopFrontierSql,stopPageSql,type MailStopFilter} from './stopped-mail'
 import {contactWritableSql} from '../../platform/contact-state'
 import {excerptOf,latestCustomerSql,requesterSql,seesMessages,seesPeople} from './requester'
@@ -68,7 +68,13 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const {offset,digest}=await position(env,scope,limit,cursor)
  const only=more===undefined?undefined:await stoppedPosition(env,stopScope,more)
  const since=await waitsSince(env),turnSql=waitingTurnSql(since)
- const moved=moved_in?`,${movedInTurnSql} moved_in_json`:''
+ // Keep the latest question for exact reads. Its time orders the wait only when the history is incomplete.
+ const clock=oldest_first
+  ?`,coalesce(${continuousWaitSql},(SELECT latest.created_at FROM messages latest WHERE latest.id=${turnSql})) wait_order`
+  :''
+ // The consumed prefix, page boundary and returned rows must all use the same order.
+ const turns=`${turnSql} needs_reply_message_id${clock}${moved_in?`,${movedInTurnSql} moved_in_json`:''}`
+ const order=oldest_first?'wait_order,c.id':'c.updated_at DESC,c.id'
  const source=`FROM ${needs_reply?`(${waitingCandidatesSql}) waiting CROSS JOIN conversations c ON c.id=waiting.id`:'conversations c'} WHERE ${visibleTicketSql}
   AND (? IS NULL OR 'projects/'||c.project_id||'/conversations/'||c.id IN (SELECT value FROM json_each(?)))
   ${needs_reply?'AND needs_reply_message_id IS NOT NULL':''}
@@ -78,7 +84,7 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
   ${mail_stopped?stopFilterSql:''}${only?' AND c.id=?':''}
   ${requester_id===undefined&&email===undefined?'':`AND c.requester_id IN (SELECT ct.id FROM contacts ct WHERE ct.project_id=c.project_id AND ${contactWritableSql('ct')}
    ${requester_id===undefined?'':'AND ct.id=?'} ${email===undefined?'':'AND lower(ct.email)=lower(trim(?))'})`}${problem_id===undefined?'':problemTicketsSql}${source_ticket_id===undefined?'':' AND EXISTS(SELECT 1 FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id AND s.source_id=?)'}${from===undefined?'':changedSinceSql}
-  ORDER BY ${oldest_first?'(SELECT waiting.created_at FROM messages waiting WHERE waiting.id=needs_reply_message_id),':'c.updated_at DESC,'}c.id`
+  ORDER BY ${order}`
  // The order of the placeholders above: visibility, then ticket, requester, email, problem, source ticket and time.
  const params=[...(needs_reply?[actor.projectId,actor.projectId]:[]),actor.projectId,q,actor.id,targets,targets,...(only?[only.ticket]:[]),...(requester_id===undefined?[]:[requester_id]),...(email===undefined?[]:[email]),...(problem_id===undefined?[]:[problem_id,actor.projectId,problem_id]),...(source_ticket_id===undefined?[]:[source_ticket_id.replace(/^#/,'')]),...(from===undefined?[]:changedSince(actor.projectId,from))]
  // One D1 snapshot for verification and the next page. Only this page
@@ -88,17 +94,17 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
   FROM (SELECT ${issueSql},c.project_id,c.updated_at,
    (SELECT count(*) FROM conversation_notes n WHERE n.conversation_id=c.id)+(SELECT count(*) FROM api_notes n WHERE n.conversation_id=c.id)
     +(SELECT count(*) FROM move_in_notes n WHERE n.project_id=c.project_id AND n.conversation_id=c.id) note_count,
-   ${problemIdSql} problem_id,${automaticMailSql} automatic_json,${turnSql} needs_reply_message_id${moved}${mail_stopped?`,${stopFrontierSql},${stopPageSql(only?.before)}`:''} ${source} LIMIT ? OFFSET ?) c
+   ${problemIdSql} problem_id,${automaticMailSql} automatic_json,${turns}${mail_stopped?`,${stopFrontierSql},${stopPageSql(only?.before)}`:''} ${source} LIMIT ? OFFSET ?) c
   LEFT JOIN messages turn ON turn.id=c.needs_reply_message_id AND turn.conversation_id=c.id AND turn.project_id=?
-  ORDER BY ${oldest_first?'turn.created_at':'c.updated_at DESC'},c.id`).bind(...params,limit+1,offset,actor.projectId)
- const prefix=env.DB.prepare(`SELECT c.id,c.revision,c.ticket_version,${turnSql} needs_reply_message_id${moved}${mail_stopped?','+stopFrontierSql:''}
+  ORDER BY ${order}`).bind(...params,limit+1,offset,actor.projectId)
+ const prefix=env.DB.prepare(`SELECT c.id,c.revision,c.ticket_version,${turns}${mail_stopped?','+stopFrontierSql:''}
   ${source} LIMIT ?`).bind(...params,offset)
  // A queue summary, like older_waiting, for the linked owner alone, by a Business or an own key, and with the desk's own checks. Another owner of
  // this workspace is not enough. Never return a ticket, message or event id: opening the desk needs its own permission.
  const desk=(ctx.grant && ctx.clientId==='rer-business' || isOwnKeyAgent(ctx.agent.id)) && access.key==='owner' && needs_reply && Object.keys(args).every(k=>k==='needs_reply')
   ?leftOut(env,ctx,access,actor.projectId,0):null
  const linked=env.DB.prepare('SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=? AND owner_user_id=?').bind(actor.projectId,actor.id)
- const [prior,current,excluded,owns]=await env.DB.batch<Frontier & {project_id:string;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null;automatic_json?:string|null;moved_in_json?:string|null;other_desk_json?:string|null;scheduled_json?:string|null;status:string}>([prefix,page,...(desk?[desk,linked]:[])])
+ const [prior,current,excluded,owns]=await env.DB.batch<Frontier & {project_id:string;wait_order?:number;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null;automatic_json?:string|null;moved_in_json?:string|null;other_desk_json?:string|null;scheduled_json?:string|null;status:string}>([prefix,page,...(desk?[desk,linked]:[])])
  const latest=owns?.results.length&&excluded!.results.length?(await heardThere(env,actor.projectId,0,1,excluded!.results as unknown as {email:string}[],true))[0]:null
  if(cursor!==undefined&&(prior.results.length!==offset||digest!==await fingerprint(prior.results)))restart()
  const conversations=current.results.slice(0,limit)
@@ -110,7 +116,7 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const unread=needs_reply&&cursor===undefined&&!only&&await stoppedMailbox(env,actor.projectId)
  const mail={...(looksAll||unread?{mail_arrival:await mailArrival(env,actor.projectId)}:{}),...(cursor===undefined&&more===undefined?await heldMailSummary(env,ctx,actor):{}),
   ...(needs_reply&&cursor===undefined&&!automatic_mail&&!moved_in&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id,scheduled_reply,from].every(value=>value===undefined)?{...await ownerAnswerSummary(env,ctx,actor),...targets===null?{...await olderWaitingSummary(env,actor,since),...await followedMailboxesSummary(env,actor.projectId)}:{}}:{})}
- return redacted({conversations:await Promise.all(conversations.map(async({project_id,evidence,stops,stopped_json,requester_json,latest_json,automatic_json,moved_in_json,other_desk_json,scheduled_json,...row})=>{
+ return redacted({conversations:await Promise.all(conversations.map(async({project_id,wait_order,evidence,stops,stopped_json,requester_json,latest_json,automatic_json,moved_in_json,other_desk_json,scheduled_json,...row})=>{
   const excerpt=messages?await excerptOf(env,ctx,latest_json??null):null
   return {
    ...row,url:ticketUrl(env,ctx.origin,project_id,row.id),automatic_mail:JSON.parse(automatic_json??'null'),...(moved_in_json?{moved_in:JSON.parse(moved_in_json)}:{}),...inOtherDesk(other_desk_json,row.status),...(scheduled_json&&!connected?{scheduled_reply:JSON.parse(scheduled_json)}:{}),...(people?{requester:JSON.parse(requester_json??'null')}:{}),...excerpt,

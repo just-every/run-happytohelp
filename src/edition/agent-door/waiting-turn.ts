@@ -61,9 +61,9 @@ export const movedInTurnSql=`CASE WHEN c.status_category NOT IN ('solved','close
  AND ${humanTurn} AND ${overtakenBySql('m')} IS NULL
  ORDER BY m.revision DESC,m.id DESC LIMIT 1) END`
 
-// Only page rows need historical clocks. Preserve every revision when
-// deciding completeness. Never pair across a hidden or missing predecessor.
-export const replyEvidenceSql=`(WITH turns AS MATERIALIZED (
+// The list and its oldest-first order use the same clocks. Preserve every revision
+// when deciding completeness. Never pair across a hidden or missing predecessor.
+const replyHistory=(select:string)=>`(WITH turns AS MATERIALIZED (
  SELECT m.revision,m.created_at,
   CASE WHEN m.erased_at IS NOT NULL OR EXISTS(SELECT 1 FROM move_in_message_sources src WHERE src.message_id=m.id)
     OR (m.revision=c.revision AND m.id IS NOT c.last_message_id) THEN 'gap'
@@ -77,11 +77,15 @@ export const replyEvidenceSql=`(WITH turns AS MATERIALIZED (
   coalesce(max(revision) FILTER(WHERE kind='staff'),0) staff
  FROM turns HAVING count(*)=c.revision AND min(revision)=1 AND max(revision)=c.revision AND max(kind='gap')=0
 )
-SELECT json_object('reply_state',CASE WHEN staff>inbound THEN 'answered' ELSE 'unanswered' END,
+SELECT ${select} FROM history WHERE inbound IS NOT NULL AND ${writableConversationSql()})`
+
+// Sort eligible tickets by the same first unanswered turn without building every row's JSON.
+const firstUnanswered=`(SELECT created_at FROM turns WHERE kind='inbound' AND revision>staff ORDER BY revision LIMIT 1)`
+export const continuousWaitSql=replyHistory(firstUnanswered)
+export const replyEvidenceSql=replyHistory(`json_object('reply_state',CASE WHEN staff>inbound THEN 'answered' ELSE 'unanswered' END,
  'latest_inbound_at',(SELECT created_at FROM turns WHERE revision=inbound),
  'latest_reply_at',(SELECT created_at FROM turns WHERE revision=staff),
- 'continuous_wait_since',(SELECT created_at FROM turns WHERE kind='inbound' AND revision>staff ORDER BY revision LIMIT 1))
- FROM history WHERE inbound IS NOT NULL AND ${writableConversationSql()})`
+ 'continuous_wait_since',${firstUnanswered})`)
 
 /** The latest public turn when a machine wrote it: an absence notice, a failed delivery. */
 export const automaticMailSql=`(SELECT CASE WHEN NOT (${humanTurn}) THEN json_object('message_id',m.id,'created_at',m.created_at,'kind',(

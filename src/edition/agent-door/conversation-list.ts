@@ -5,7 +5,7 @@ import {isOwnKeyAgent} from '../../vendor/agent-base/modules/agent-door/own-keys
 import {memberAccess} from '../../modules/access/gate'
 import {currentGrant} from './local-credentials'
 import {actorFor,redacted} from './read'
-import {automaticMailSql,continuousWaitSql,issueSql,movedInTurnSql,replyEvidenceSql,visibleTicketSql,waitingCandidatesSql,waitingTurnSql} from './waiting-turn'
+import {automaticMailSql,issueSql,movedInTurnSql,replyEvidenceSql,visibleTicketSql,waitingCandidatesSql,waitingTurnSql} from './waiting-turn'
 import {stopFilterSql,stopFrontierSql,stopPageSql,type MailStopFilter} from './stopped-mail'
 import {contactWritableSql} from '../../platform/contact-state'
 import {excerptOf,latestCustomerSql,requesterSql,seesMessages,seesPeople} from './requester'
@@ -67,49 +67,60 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  if(problem_id!==undefined)await requireProblem(env,actor.projectId,problem_id)
  const {offset,digest}=await position(env,scope,limit,cursor)
  const only=more===undefined?undefined:await stoppedPosition(env,stopScope,more)
- const since=await waitsSince(env),turnSql=waitingTurnSql(since)
- // Keep the latest question for exact reads. Its time orders the wait only when the history is incomplete.
- const clock=oldest_first
-  ?`,coalesce(${continuousWaitSql},(SELECT latest.created_at FROM messages latest WHERE latest.id=${turnSql})) wait_order`
-  :''
- // The consumed prefix, page boundary and returned rows must all use the same order.
- const turns=`${turnSql} needs_reply_message_id${clock}${moved_in?`,${movedInTurnSql} moved_in_json`:''}`
- const order=oldest_first?'wait_order,c.id':'c.updated_at DESC,c.id'
+ const since=await waitsSince(env)
  const source=`FROM ${needs_reply?`(${waitingCandidatesSql}) waiting CROSS JOIN conversations c ON c.id=waiting.id`:'conversations c'} WHERE ${visibleTicketSql}
   AND (? IS NULL OR 'projects/'||c.project_id||'/conversations/'||c.id IN (SELECT value FROM json_each(?)))
-  ${needs_reply?'AND needs_reply_message_id IS NOT NULL':''}
   ${automatic_mail?`AND ${automaticMailSql} IS NOT NULL`:''}
   ${moved_in?'AND moved_in_json IS NOT NULL':''}
   ${scheduledFilterSql(scheduled_reply)}
   ${mail_stopped?stopFilterSql:''}${only?' AND c.id=?':''}
   ${requester_id===undefined&&email===undefined?'':`AND c.requester_id IN (SELECT ct.id FROM contacts ct WHERE ct.project_id=c.project_id AND ${contactWritableSql('ct')}
-   ${requester_id===undefined?'':'AND ct.id=?'} ${email===undefined?'':'AND lower(ct.email)=lower(trim(?))'})`}${problem_id===undefined?'':problemTicketsSql}${source_ticket_id===undefined?'':' AND EXISTS(SELECT 1 FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id AND s.source_id=?)'}${from===undefined?'':changedSinceSql}
-  ORDER BY ${order}`
+   ${requester_id===undefined?'':'AND ct.id=?'} ${email===undefined?'':'AND lower(ct.email)=lower(trim(?))'})`}${problem_id===undefined?'':problemTicketsSql}${source_ticket_id===undefined?'':' AND EXISTS(SELECT 1 FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id AND s.source_id=?)'}${from===undefined?'':changedSinceSql}`
  // The order of the placeholders above: visibility, then ticket, requester, email, problem, source ticket and time.
  const params=[...(needs_reply?[actor.projectId,actor.projectId]:[]),actor.projectId,q,actor.id,targets,targets,...(only?[only.ticket]:[]),...(requester_id===undefined?[]:[requester_id]),...(email===undefined?[]:[email]),...(problem_id===undefined?[]:[problem_id,actor.projectId,problem_id]),...(source_ticket_id===undefined?[]:[source_ticket_id.replace(/^#/,'')]),...(from===undefined?[]:changedSince(actor.projectId,from))]
- // One D1 snapshot for verification and the next page. Only this page
- // hydrates ticket details. Look ahead through the same visibility filter.
- const page=env.DB.prepare(`SELECT c.*,${replyEvidenceSql} evidence,${otherDeskSql} other_desk_json,${scheduledRowSql} scheduled_json,turn.created_at waiting_since,turn.revision needs_reply_message_revision
-  ${people?`,${requesterSql('c.id')} requester_json`:''}${messages?`,${latestCustomerSql} latest_json`:''}
-  FROM (SELECT ${issueSql},c.project_id,c.updated_at,
-   (SELECT count(*) FROM conversation_notes n WHERE n.conversation_id=c.id)+(SELECT count(*) FROM api_notes n WHERE n.conversation_id=c.id)
+ // For oldest first, find the latest question once and read history only for
+ // tickets that still wait. Use the same evidence to order and display them.
+ // If history is incomplete, the question's time is only a sorting fallback.
+ const keys=`c.id,c.revision,c.ticket_version,c.updated_at,${waitingTurnSql(since)} needs_reply_message_id
+  ${moved_in?`,${movedInTurnSql} moved_in_json`:''}${mail_stopped?','+stopFrontierSql:''}`
+ const order=oldest_first?'wait_order,c.id':'c.updated_at DESC,c.id'
+ const queue=oldest_first?`WITH candidates AS MATERIALIZED (SELECT ${keys},c.project_id,c.last_message_id ${source}),
+  waiting AS MATERIALIZED (SELECT c.*,${replyEvidenceSql} evidence FROM candidates c WHERE c.needs_reply_message_id IS NOT NULL)
+  SELECT c.*,coalesce(json_extract(evidence,'$.continuous_wait_since'),
+   (SELECT latest.created_at FROM messages latest WHERE latest.id=c.needs_reply_message_id)) wait_order FROM waiting c`
+  :`SELECT ${keys} ${source} ${needs_reply?'AND needs_reply_message_id IS NOT NULL':''}`
+ // Recheck the prefix, take the page and look one ticket ahead in a single
+ // ordered snapshot. Only the page needs details. Count its API notes together
+ // because api_notes has no index on conversation_id.
+ const end=offset+limit
+ const page=env.DB.prepare(`WITH ordered AS MATERIALIZED (${queue} ORDER BY ${order} LIMIT ?),
+  selected AS MATERIALIZED (SELECT * FROM ordered c ORDER BY ${order} LIMIT ? OFFSET ?),
+  details AS MATERIALIZED (
+   SELECT ${issueSql},c.project_id,
+    (SELECT count(*) FROM conversation_notes n WHERE n.conversation_id=c.id)+coalesce(api.notes,0)
     +(SELECT count(*) FROM move_in_notes n WHERE n.project_id=c.project_id AND n.conversation_id=c.id) note_count,
-   ${problemIdSql} problem_id,${automaticMailSql} automatic_json,${turns}${mail_stopped?`,${stopFrontierSql},${stopPageSql(only?.before)}`:''} ${source} LIMIT ? OFFSET ?) c
-  LEFT JOIN messages turn ON turn.id=c.needs_reply_message_id AND turn.conversation_id=c.id AND turn.project_id=?
-  ORDER BY ${order}`).bind(...params,limit+1,offset,actor.projectId)
- const prefix=env.DB.prepare(`SELECT c.id,c.revision,c.ticket_version,${turns}${mail_stopped?','+stopFrontierSql:''}
-  ${source} LIMIT ?`).bind(...params,offset)
+    ${problemIdSql} problem_id,${automaticMailSql} automatic_json,${oldest_first?'q.evidence':replyEvidenceSql} evidence,
+    ${otherDeskSql} other_desk_json,${scheduledRowSql} scheduled_json,turn.created_at waiting_since,turn.revision needs_reply_message_revision
+    ${people?`,${requesterSql('c.id')} requester_json`:''}${messages?`,${latestCustomerSql} latest_json`:''}
+    ${moved_in?',q.moved_in_json':''}${mail_stopped?','+stopPageSql(only?.before):''}
+   FROM selected q CROSS JOIN conversations c ON c.id=q.id
+   LEFT JOIN (SELECT conversation_id,count(*) notes FROM api_notes
+    WHERE conversation_id IN (SELECT id FROM selected) GROUP BY conversation_id) api ON api.conversation_id=c.id
+   LEFT JOIN messages turn ON turn.id=q.needs_reply_message_id AND turn.conversation_id=c.id AND turn.project_id=c.project_id)
+  SELECT * FROM (SELECT id,revision,ticket_version,updated_at,needs_reply_message_id${oldest_first?',wait_order':''}${mail_stopped?',stops':''} FROM ordered) c
+  LEFT JOIN details USING(id,revision,ticket_version) ORDER BY ${order}`).bind(...params,end+1,limit,offset)
  // A queue summary, like older_waiting, for the linked owner alone, by a Business or an own key, and with the desk's own checks. Another owner of
  // this workspace is not enough. Never return a ticket, message or event id: opening the desk needs its own permission.
  const desk=(ctx.grant && ctx.clientId==='rer-business' || isOwnKeyAgent(ctx.agent.id)) && access.key==='owner' && needs_reply && Object.keys(args).every(k=>k==='needs_reply')
   ?leftOut(env,ctx,access,actor.projectId,0):null
  const linked=env.DB.prepare('SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=? AND owner_user_id=?').bind(actor.projectId,actor.id)
- const [prior,current,excluded,owns]=await env.DB.batch<Frontier & {project_id:string;wait_order?:number;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null;automatic_json?:string|null;moved_in_json?:string|null;other_desk_json?:string|null;scheduled_json?:string|null;status:string}>([prefix,page,...(desk?[desk,linked]:[])])
+ const [walk,excluded,owns]=await env.DB.batch<Frontier & {project_id:string;wait_order?:number;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null;automatic_json?:string|null;moved_in_json?:string|null;other_desk_json?:string|null;scheduled_json?:string|null;status:string}>([page,...(desk?[desk,linked]:[])])
  const latest=owns?.results.length&&excluded!.results.length?(await heardThere(env,actor.projectId,0,1,excluded!.results as unknown as {email:string}[],true))[0]:null
- if(cursor!==undefined&&(prior.results.length!==offset||digest!==await fingerprint(prior.results)))restart()
- const conversations=current.results.slice(0,limit)
+ const prior=walk.results.slice(0,offset)
+ if(cursor!==undefined&&(prior.length!==offset||digest!==await fingerprint(prior)))restart()
+ const conversations=walk.results.slice(offset,end)
  if(only&&!conversations.length)throw new ToolRefusal('not_found')
- const next_cursor=current.results.length>limit&&!only?await continuation(env,scope,[...prior.results,...conversations]):null
+ const next_cursor=walk.results.length>end&&!only?await continuation(env,scope,walk.results.slice(0,end)):null
  // An empty queue can mean that nobody wrote, or that no customer mail arrives here at all.
  const looksAll=!conversations.length&&cursor===undefined&&!connected&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id,scheduled_reply].every(value=>value===undefined)
  // While a mailbox is not read, the queue can miss a customer, or an answer that somebody wrote in the mailbox.

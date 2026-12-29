@@ -10,7 +10,7 @@ export async function queueHistory(f,{page,ok,refused,call,list,read,requester,a
    .bind(key,p,id,key,actor,role,content,revision,time),
   app.db.prepare('UPDATE conversations SET revision=?,last_message_id=? WHERE id=?').bind(revision,key,id),
  ])
- await oldestFirst(f,{page,ok,refused,list,read,append,at})
+ await oldestFirst(f,{page,ok,refused,call,list,read,append,at})
  for(const id of ['follow','pending']){
   const status=id==='pending'?'pending':'open'
   await app.db.prepare('INSERT INTO conversations(id,project_id,contact_id,subject,status_id,status_category,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)')
@@ -75,7 +75,7 @@ export async function queueHistory(f,{page,ok,refused,call,list,read,requester,a
 }
 
 // The last question is the one to open, even when the first unanswered one put this customer at the front.
-async function oldestFirst(f,{page,ok,refused,list,read,append,at}){
+async function oldestFirst(f,{page,ok,refused,call,list,read,append,at}){
  const {native,owner}=f,p=owner.projectId,q='Parcel collection'
  const history=async(id,turns)=>{
   const customer=(await native('/api/management/projects/'+p+'/contacts',{body:{name:id}})).data.id
@@ -83,17 +83,18 @@ async function oldestFirst(f,{page,ok,refused,list,read,append,at}){
    .bind(id,p,customer,q,at+turns[0][0],at+turns.at(-1)[0]).run()
   for(const [index,turn] of turns.entries()){
    if(!turn)continue // A missing revision leaves the history unknown.
-   const [time,role='contact']=turn
-   await append(id,id+'-'+(index+1),index+1,role,role==='contact'?customer:owner.userId,id+' turn '+(index+1),at+time)
+   const [time,role='contact',author=role==='contact'?customer:owner.userId]=turn
+   await append(id,id+'-'+(index+1),index+1,role,author,id+' turn '+(index+1),at+time)
   }
   return customer
  }
  const reed=await history('Reed',[[2],[11],[16]])
  await history('Cedar',[[4],[5],[9]])
  await history('Pine',[[4],[5],[7]])
- await history('Willow',[[0],[1,'owner'],[8],[12]])
+ const willow=await history('Willow',[[0],[1,'owner'],[3],[8],[12]])
+ await f.app.db.prepare("INSERT INTO inbound_emails(id,project_id,conversation_id,intent_hash,state,created_at,automatic,message_id,local_id) VALUES('away',?,'Willow','fixture','complete',?,1,'Willow-3','Willow-3')").bind(p,at+3).run()
  await history('Gap',[[0],null,[6]])
- await history('Answered',[[0],[1,'owner']])
+ const participant=await history('Answered',[[0],[1,'owner']])
  const draft='happytohelp.conversations.draft',id='Reed',exact={id,needs_reply_message_id:'Reed-3'}
  await ok(draft,{id,content:'Please confirm the parcel reference.',revision:3,last_message_id:'Reed-3',draft_id:null,idempotency_key:randomUUID()},
   await f.bearer([draft],{consent:randomUUID()}))
@@ -111,13 +112,24 @@ async function oldestFirst(f,{page,ok,refused,list,read,append,at}){
  const selected=await ok(read,exact)
  assert.equal(selected.messages[0].content,'Reed turn 3')
  assert.ok(selected.ticket.draft_waiting)
+ assert.doesNotMatch(JSON.stringify([first,selected]),/confirm the parcel reference|Check the depot register/)
  const more={...oldest,cursor:first.next_cursor},second=await page(more)
  assert.deepEqual(ids(second),['Pine','Gap'])
+ const listOnly=()=>f.bearer([list],{client_id:'second-reader',consent:randomUUID()})
+ const limited=await ok(list,oldest,await listOnly())
+ assert.deepEqual(ids(limited),ids(first))
+ assert.ok(limited.conversations.every(r=>!('excerpt' in r)))
+ await refused(list,more,'queue_restart_required',await listOnly())
+ assert.deepEqual(ids(await ok(list,{...oldest,cursor:limited.next_cursor},await listOnly())),ids(second))
  const gap=second.conversations[1]
  assert.deepEqual([gap.reply_state,gap.continuous_wait_since,gap.waiting_since],['unknown',null,at+6])
  const last=await page({...oldest,cursor:second.next_cursor})
  assert.equal(last.next_cursor,null)
  assert.deepEqual(last.conversations.map(r=>[r.id,r.latest_reply_at,r.continuous_wait_since,r.waiting_since]),[['Willow',at+1,at+8,at+12]])
+ // A change wholly beyond the consumed prefix is visible without a restart.
+ await append('Willow','Willow-6',6,'contact',willow,'Is it ready?',at+15)
+ const tail=await page({...oldest,cursor:second.next_cursor})
+ assert.deepEqual(tail.conversations.map(r=>[r.id,r.continuous_wait_since,r.needs_reply_message_id]),[['Willow',at+8,'Willow-6']])
  // A follow-up during the walk changes the exact turn and invalidates the consumed page, but keeps the wait.
  await append(id,'Reed-4',4,'contact',reed,'Any news?',at+17)
  await refused(list,more,'queue_restart_required')
@@ -125,7 +137,18 @@ async function oldestFirst(f,{page,ok,refused,list,read,append,at}){
  const fresh=await page({...oldest,limit:1})
  assert.deepEqual(fresh.conversations.map(r=>[r.id,r.continuous_wait_since,r.needs_reply_message_id]),[['Reed',at+2,'Reed-4']])
  // A newly visible, longer wait crosses the boundary despite its more recent follow-up.
- await history('Alder',[[1],[18]])
+ await history('Alder',[[1,'contact',participant],[18]])
  await refused(list,{...oldest,limit:1,cursor:fresh.next_cursor},'queue_restart_required')
- assert.deepEqual(ids(await page(oldest)),['Alder','Reed'])
+ const before=await page(oldest)
+ assert.deepEqual(ids(before),['Alder','Reed'])
+ // A previous participant becomes unavailable between classification and execution.
+ // Even with the latest author unchanged, only the latest question is now known.
+ const changed=await call(list,oldest,undefined,{'x-test-statement':'INSERT INTO agent_door_usage',
+  'x-test-before-statement':"UPDATE contacts SET metadata_json=json_set(metadata_json,'$.is_blocked',1) WHERE id=(SELECT actor_id FROM messages WHERE id='Alder-1')"})
+ assert.equal(changed.data.result._meta['com.runeditrun/error'].code,'native_evidence_changed')
+ assert.equal(changed.data.result.structuredContent,undefined)
+ await refused(list,{...oldest,cursor:before.next_cursor},'queue_restart_required')
+ assert.deepEqual(ids(await page(oldest)),['Reed','Cedar'])
+ const alder=(await page({...oldest,limit:10})).conversations.at(-1)
+ assert.deepEqual([alder.id,alder.reply_state,alder.continuous_wait_since,alder.needs_reply_message_id],['Alder','unknown',null,'Alder-2'])
 }

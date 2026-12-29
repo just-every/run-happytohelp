@@ -17,10 +17,10 @@ export async function waitingQueueJourney(){
   const p=owner.projectId,P='/api/management/projects/'+p
   const contact=async name=>(await native(P+'/contacts',{body:{name}})).data.id
   const requester=await contact('Synthetic requester'),author=await contact('Separate inbound author')
-  const rpc=async(method,params={},token)=>app.call('/mcp',{token:token??await bearer([list,read],{consent:randomUUID()}),
-   headers:{'Mcp-Method':method,...(params.name?{'Mcp-Name':params.name}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':version},
+  const rpc=async(method,params={},token,headers)=>app.call('/mcp',{token:token??await bearer([list,read],{consent:randomUUID()}),
+   headers:{'Mcp-Method':method,...(params.name?{'Mcp-Name':params.name}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':version,...headers},
    body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
-  const call=(name,args,token)=>rpc('tools/call',{name,arguments:args},token)
+  const call=(name,args,token,headers)=>rpc('tools/call',{name,arguments:args},token,headers)
   const ok=async(name,args,token)=>{
    const {status,data}=await call(name,args,token)
    assert.equal(status,200)
@@ -179,7 +179,45 @@ export async function waitingQueueJourney(){
    assert.ok(denied.status===401||denied.status===403||denied.data.result?.isError)
    assert.equal(denied.data.result?.structuredContent,undefined)
   }
+  await busyQueue(app.db,owner,requester,call)
   await queueHistory(f,{page,ok,refused,call,list,read,requester,at})
   console.log('Signed queue passed: 101 tied, 101 newer answered, 101 newer waiting, restart and rescan, exact turn behind 1000 notices, reassignment, erasure and revocation')
  }finally{await app.close()}
+}
+
+// Latest questions arrive in the opposite order from the waits. Count the
+// whole signed call, including the recheck of every ticket already returned.
+async function busyQueue(db,{projectId:project,userId},requester,call){
+ const q='Collection reminders'
+ await db.batch([
+  db.prepare(`WITH RECURSIVE tickets(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM tickets WHERE i<203)
+   INSERT INTO conversations(id,project_id,contact_id,subject,status_id,status_category,revision,last_message_id,created_at,updated_at)
+   SELECT 'reminder-'||i,?,?,?,'open','open',16,'reminder-'||i||'-16',?+i*1000,?-i*1000 FROM tickets`)
+   .bind(project,requester,q,at,at+500000),
+  db.prepare(`WITH RECURSIVE turns(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM turns WHERE n<16)
+   INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at)
+   SELECT id||'-'||n,project_id,id,id||'-'||n,contact_id,'contact','Reminder '||n,n,
+    CASE WHEN n=16 THEN updated_at ELSE created_at+n-1 END FROM conversations CROSS JOIN turns WHERE project_id=? AND subject=?`)
+   .bind(project,q),
+  db.prepare(`INSERT INTO api_notes(id,conversation_id,user_id,name,content,created_at)
+   SELECT 'check-'||id,id,?,'Staff','Private collection check',updated_at FROM conversations
+   WHERE project_id=? AND subject=? AND created_at%2000=0`).bind(userId,project,q),
+ ])
+ let cursor,seen=0
+ const reads=[]
+ for(const size of [100,100,3]){
+  const {data,headers}=await call(list,{q,needs_reply:true,oldest_first:true,cursor},undefined,{'x-test-meter-d1':'1'})
+  const result=data.result.structuredContent
+  assert.equal(result.conversations.length,size)
+  assert.doesNotMatch(JSON.stringify(result),/Private collection check/)
+  for(const row of result.conversations){
+   const id='reminder-'+(++seen)
+   assert.deepEqual([row.id,row.continuous_wait_since,row.needs_reply_message_id],[id,at+seen*1000,id+'-16'])
+   assert.equal(row.note_count,seen%2===0?1:0)
+  }
+  cursor=result.next_cursor
+  reads.push(Number(headers.get('x-test-d1-rows-read')))
+ }
+ assert.equal(cursor,null)
+ assert.ok(reads.every(n=>n>0&&n<35_000),`D1 rows per oldest-first page: ${reads}`)
 }

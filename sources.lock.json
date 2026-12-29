@@ -3233,7 +3233,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "7af4187d93fde036bc2c76e4299985d690c694835f4bb9822785024965da6f9c",
+      "sha256": "f2a5b220088fea3cc84b62d3bd319bf4b710837e1731dd72a45bac85866174d6",
       "executable": false
     },
     "RELEASE.md": {
@@ -21137,7 +21137,7 @@
       "executable": false
     },
     "tests/helpers/widget/owner-installation.mjs": {
-      "sha256": "efe29395cae64cdc292308548bcb5b24da82b890913df282f40fbdaa43927e6f",
+      "sha256": "29b96a99048f5df81e5f00db87ad05a32828ffae05343af517322a1fd0ab847a",
       "executable": false
     },
     "tests/helpers/widget/socket.mjs": {

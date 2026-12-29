@@ -1,26 +1,42 @@
-# HappyToHelp 0.4.159
+# HappyToHelp 0.4.160
 
-**Review a corrected Zendesk file again.** In **Settings → Move in existing support history**, uploading identical bytes opens the saved review. A completed plan could look successful even after an earlier Undo removed the tickets. Nothing comes back automatically. The original reviewer with import permission can open the latest completed or undone upload and choose **Review again**. Read **Needs fixing** and **Ticket contents**. Only **Approve and import** on the new plan brings in the records it accepts. [Recover a corrected upload](https://github.com/just-every/run-happytohelp/blob/v0.4.159/docs/moving-in.md#recover-a-corrected-zendesk-upload).
+**Your response figures can fall after this update.** Solving or closing a ticket used to count as meeting its response target even when nobody had answered the customer. Now only a public answer in time meets it. The team report, its CSV, the scheduled CSV and the ticket itself show such tickets as **Ended without an answer**: not met, not breached, and outside the rate. A target that was already late stays breached. A private note is not an answer. Closing still ends the wait, and a new customer message still opens a new one with the same deadlines as before. Resolution targets still end on Solved. [How targets are counted](https://github.com/just-every/run-happytohelp/blob/v0.4.160/docs/workflows.md#sla-policies-and-alerts).
 
-**Do not undo live work to correct one ticket.** Undo can remove unrelated tickets in the same import and stop partway. An owner’s upload skips the whole conflicting ticket. An agent’s import can keep the old comment and accept later replies and notes. Reopen both the affected ticket and an unchanged one by their original Zendesk numbers. Check public replies and private notes separately, even when counts and IDs agree. A private note cannot correct a public reply.
+**Tickets you closed before the update are corrected too**, each time a figure is read, from the saved history of their answers. No stored record is changed. CSV files that were already downloaded or mailed keep the old figures, so do not compare them with new ones.
 
-**Known Inbox limitation.** A displayed short reference such as `#MI_35D87` can return no search results. Use the original ticket number.
+**Merging no longer hides a customer who still waits.** A question on a merged ticket now waits on the ticket you keep. Its Inbox row says **Merged question waits**, the Ticket panel says since when, the response target counts from the question, and the agent's waiting list keeps the ticket. Your next public reply there ends the wait, and undoing the merge gives the question back. If the merged ticket belongs to a different customer, a reply on the kept ticket does not reach them: the page says so. Merges made before this version are covered as well: the waiting mark at once, the response target when the ticket is next opened or changed. A merged ticket is still left out of the team report. [Merging](https://github.com/just-every/run-happytohelp/blob/v0.4.160/docs/macros-and-teamwork.md#merge-duplicates-and-work-with-partners).
 
-**Return to a reply in the same Inbox tab.** Editing and sending wait for the conversation and saved draft checks. If a check stalls, switch chats and come back. Use **Retry** after an error. Copy any memory-only text before reloading or closing the tab. Use **Internal note** for a private handoff. [Check a draft](https://github.com/just-every/run-happytohelp/blob/v0.4.159/docs/keep-your-desk.md#return-to-a-reply-in-the-happytohelp-inbox).
+**For an owner who moves from another desk**
+- **Inbox check** says when the newest message in the uploaded Zendesk file was written, with the time zone. Later tickets and replies are not in the file. A review from before 0.4.160 says so only after **Review again**.
+- A finished import is no longer headed **Complete** when some of its tickets are not in your Inbox. It says, for example, **0 of 9 tickets in your Inbox**. The short list **Your imports** still shows the state of the import alone.
+- **Check in Inbox** now finds eight-digit Zendesk numbers. The search takes the original number with or without `#`.
+- In **Reports → Before you switch on**, an outside answer dated before the customer's message is shown as an earlier answer and counts as unknown.
+- The page of an approved request says what became of its email, also when nobody knows whether it left. While agents are paused the page has no Approve, and a yes given during a pause is not used up.
 
-**Compare first and revised proposals** in **Reports → Before you switch on**. Check money promises even on ungraded drafts. A revision made after seeing the answer cannot show how the first try went. Missing originals stay unknown. Totals count saved rows, so a copied conversation can count twice. A proposal proves neither delivery nor approval. [Read the comparison](https://github.com/just-every/run-happytohelp/blob/v0.4.159/docs/reports.md#before-you-switch-on).
+**For an agent**
+- `happytohelp.files.add` names earlier emails that carried exactly the same file: to whom, when, on which ticket and what the email provider said. Mail on tickets the agent may not read is only mentioned. Nothing is refused. [Files](https://github.com/just-every/run-happytohelp/blob/v0.4.160/docs/AGENT-DOOR.md).
+- `happytohelp.conversations.list` with `needs_reply` names up to 20 tickets in `older_waiting`, longest wait first, each with its `id` here and its number in the other desk. `more` counts the rest. Only tickets this agent may read are named or counted.
+- `merged_waiting` on a row of `happytohelp.conversations.list` names the merged ticket, its first unanswered message and the time, and says whether a reply on this ticket reaches that customer. `needs_reply_message_id` can be null on such a row.
+- When `happytohelp.conversations.draft` refuses an outdated draft, the answer now says how to keep both corrections: put your change into the latest draft text and save the combined text. Before, passing the new `draft_id` with the old text could remove a colleague's correction.
+- `happytohelp.switch_on.read` marks an outside answer from before the message with `before_message`.
 
-### Upgrading from 0.4.158
+**Known limits**
+- The response target of a merged question uses the policy of the ticket you keep. A question from a different customer gets no target there, only the waiting mark.
+- Under a lasting yes, the same bill in other words, or a bill meant for another customer, is still sent. The agent is now told about the earlier email, but nothing stops it.
+- The file comparison is by content. A bill saved again as a new PDF counts as another file.
+- A displayed short reference such as `#MI_35D87` can return no search results. Use the original ticket number.
 
-Keep rer 0.2.282, local edits, permissions and holds. No migration is required. For an older installation, read the [intervening releases](https://github.com/just-every/run-happytohelp/blob/v0.4.159/CHANGELOG.md) in order.
+### Upgrading from 0.4.159
 
-1. Isolate outbound delivery, including managed mail. Pause agents, timers, consumers and writers. Record pending work and let active writes settle. Preserve unsent tab text privately. Stop local dev with `rer dev --stop`. Back up the complete latest state together, including SQLite sidecars, settings, bindings, original files and decision history. For hosted installations, record the serving Worker and preserve D1, R2 and Durable Objects together.
-2. Open 0.4.159 in isolation on that state. Check import histories, committed progress, local notes, later edits, restrictions and erasures. Leave incomplete reversals with the reviewer. Never delete later work or remove access to get past a conflict. Keep erased data out.
-3. If records are missing after an earlier Undo, compare the complete corrected source and a fresh **Reports → Export workspace conversations (JSON)** download. Check its scope and time, then compare `messages` and `privateNotes` separately. Keep attachments separately. A ticket omitted from the file needs its own source and review. On the agent path inspect refusals and read each ticket and its notes by number. An export of the agent’s work can omit untouched imports.
-4. Reconcile pending actions and deliveries. Do not replay an uncertain send, approve queued work to clear it or switch on sending as part of the upgrade. Keep holds until the responsible person authorizes resumption.
+Keep rer 0.2.282, local edits, permissions and holds. Migration `389_sent_files.sql` is required. For an older installation, read the [intervening releases](https://github.com/just-every/run-happytohelp/blob/v0.4.160/CHANGELOG.md) and apply their migrations once, in order.
 
-### Returning to 0.4.158
+1. Pause agents, timers, consumers and writers, and let active writes and mail settle. Record pending work. Stop local dev with `rer dev --stop`. Back up the complete latest state together, including SQLite sidecars, settings, bindings and files. For a hosted installation, record the serving Worker and back up D1, R2 and Durable Objects together.
+2. Apply `389_sent_files.sql` once after 388 on the same stores. It adds one index, `media_sent_size`, and changes no record. If your installer applies migrations, check its ledger.
+3. Start 0.4.160 on the same stores. Open **Reports → Team report** and one ticket that was solved without an answer: it reads **Ended without an answer**. Tell whoever follows your response figures that they can be lower from now on, also for past dates.
+4. Check the Inbox for **Merged question waits**: earlier merges can bring back customers who were never answered.
+5. If a script reads the team report, its CSV or a ticket's deadlines, it finds the new figure `ended_without_answer`, and `answered` and `outcome` on each deadline. The old fields keep their names.
+6. Refresh `tools/list`. Check uncertain deliveries with the provider, and do not repeat them. Approve nothing just to clear a queue. Resume when the responsible person agrees.
 
-Repeat the isolation, pause and backup steps. Stop 0.4.159. For inspection only, open the signed 0.4.158 code on the same latest isolated stores and bindings. Never restore an old snapshot over later work or reset the installation. Keep delivery blocked independently, including managed mail. Leave timers, agents, writers and consumers stopped.
+### Returning to 0.4.159
 
-0.4.158 looks up the original file digest and can miss newer numbered reviews or report success for missing tickets. It cannot safely process a numbered review. Do not upload, approve, resume, discard or undo imports there. It also lacks the pending draft protection and can lose first-proposal evidence on revision. Return to 0.4.159 or a forward repair on the latest state and check each review, restriction, erasure and delivery before resuming work.
+Pause, settle and back up as above, then stop 0.4.160. For inspection only, open the signed 0.4.159 code on a stopped, isolated copy of the latest stores and bindings, with delivery blocked. Never put an old backup over later work. The index can stay, and 0.4.159 ignores it. It counts closed tickets as met again, hides merged questions that still wait, can use up a yes given during a pause and does not name earlier emails. Go forward again to 0.4.160 or a repair on the latest state before you resume work.

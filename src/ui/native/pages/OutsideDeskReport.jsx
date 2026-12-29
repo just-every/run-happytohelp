@@ -40,7 +40,7 @@ function Drafts({desk}){
   {(drafts.unknown>0||drafts.answered_first>0)&&<p className="settings-note">Your agent cannot learn a rule from an earlier or unverified reply.{drafts.unknown>0&&' Unverified results include tied times, missing or edited messages and older comparisons that did not check the order.'}</p>}
   {recent.length>0&&<details className="move-in-details">
    <summary>Recent drafts by ticket</summary>
-   <p className="settings-note">Up to ten saved drafts. Last look can skip a ticket. “Ticket seen” can mean only its listing was checked. Even if the IDs match, open the ticket and compare the note with the latest public messages before using it.</p>
+   <p className="settings-note">Up to ten saved drafts. Last look can skip a ticket. “Ticket seen” can mean only its listing was checked. Even if the IDs match, open the ticket and read the latest public messages and private staff notes before using a draft.</p>
    <ul>{recent.map(row=><RecentDraft key={row.note_id} row={row} desk={desk}/>)}</ul>
   </details>}
  </>;

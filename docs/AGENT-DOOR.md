@@ -2066,7 +2066,7 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    Use the row's `reopen.tool` (`happytohelp.outside_desk.read`) with `reopen.args` to read by number.
    Match the desk, account and ticket.
    Find the note and its public message by ID. Compare `for_message_id` with `ticket.last_message_id`
-   and read the intervening messages. Even matching IDs cannot establish that the draft still fits.
+   and read the public messages and private staff notes. Matching IDs alone cannot settle whether a draft still fits.
    A private note can change the advice without changing the last public message. Leave a changed
    request or missing evidence to a person. Reading a known ticket does not refresh the saved list.
 

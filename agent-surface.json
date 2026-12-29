@@ -8337,7 +8337,7 @@
                         "args"
                       ],
                       "additionalProperties": false,
-                      "description": "Read this ticket now by number. Check the note and latest public messages. Stop unless waiting and authorized."
+                      "description": "Read this ticket now by number. Read the latest public messages and private staff notes. Stop unless waiting and authorized."
                     },
                     "question_stands": {
                       "type": "boolean",

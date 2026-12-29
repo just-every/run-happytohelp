@@ -48,7 +48,7 @@ const listed=(row:SavedWait)=>({
 })
 // An older Business has no such field and refuses a need that carries it.
 const opensThere='If you ask him on his Today and session.report of your Business lists need.destination, add destination: "outside-desk". His button then opens that page.'
-const states={connected:`These are saved waits. Use reopen to read by number with ${READ} before using a draft. Check the note against the latest public messages even if for_message_id matches saved_message_id. For a human check of promises and silent Pending tickets, call list with {"follow_up":"recent"}.`,reconnect:`The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk. ${opensThere}`}
+const states={connected:`These are saved waits. Use reopen to read by number with ${READ} before using a draft. Compare it with the latest public messages and private staff notes even if for_message_id matches saved_message_id. For a human check of promises and silent Pending tickets, call list with {"follow_up":"recent"}.`,reconnect:`The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk. ${opensThere}`}
 
 const rulesSchema={type:'array',items:object({id:targetId,rule:text,from:{enum:['owner','correction']}}),description:'Follow these in every draft and answer. In rests_on name only those that a sentence of yours repeats or applies, with the words it uses. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here.'}
 const shownRule=({id,content,source}:RuleRow)=>({id,rule:content,from:source})
@@ -60,7 +60,7 @@ const listTool=(env:Env)=>reads(env,LIST,'Find waits and follow-ups in the compa
    ticket_seen_at:{...when,description:'When HappyToHelp last saw this ticket. A check can see ticket details without reading the messages.'},
    has_draft:{type:'boolean',description:'A private draft was posted for saved_message_id. Check the live ticket before using it.'},
    latest_draft:{...object({note_id:maybe,for_message_id:text,drafted_at:{type:'integer'}}),type:['object','null'],description:'Newest retained draft on this ticket and the public message it was written for. Either the draft or the saved queue can be ahead.'},
-   reopen:{...object({tool:{enum:[READ]},args:object({number:text})}),description:'Read this ticket now by number. Check the note and latest public messages. Stop unless waiting and authorized.'},
+   reopen:{...object({tool:{enum:[READ]},args:object({number:text})}),description:'Read this ticket now by number. Read the latest public messages and private staff notes. Stop unless waiting and authorized.'},
    question_stands:{type:'boolean',description:'A question of yours to the team is there and nobody has answered it. Do not ask it again.'}})},
   rules:rulesSchema,
   corrections:{type:'array',items:object({id:targetId,number:text,you_wrote:text,person_sent:text,how:{enum:['changed','own_words']}}),description:`Different public replies clearly after a draft, newest first. changed shares at least half the words. own_words shares less. Neither proves who wrote it, use of the draft or a correction. Check the context and use ${LEARN} only for a confirmed general rule.`},

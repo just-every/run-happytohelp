@@ -6,6 +6,87 @@ import {evidence,viewports} from '../../journeys/kit/browser.mjs'
 const messages = ticket => `/api/conversations/${ticket.id}/messages`
 const postTo = ticket => response => response.request().method()==='POST' && new URL(response.url()).pathname===messages(ticket)
 
+// Also runnable on its own with two open, unassigned conversations. No reply is submitted.
+export async function unsentReplies(page,first,second){
+ const composer=page.getByRole('textbox',{name:'Reply to conversation'})
+ const status=page.getByRole('status').filter({hasText:'Draft text saved in this tab only'})
+ const ready=async(url,text)=>{
+  await page.waitForFunction(({path,text})=>{
+   const editor=document.querySelector('textarea[aria-label="Reply to conversation"]')
+   return location.pathname===path && editor && !editor.disabled && !editor.readOnly && editor.value===text
+  },{path:new URL(url).pathname,text})
+ }
+ const select=async(url,text)=>{
+  await page.locator(`.conversation-list-items a[href^="${new URL(url).pathname}"]`).click()
+  await ready(url,text)
+ }
+ let submitted=0
+ const record=request=>{if(request.method()==='POST' && /\/conversations\/[^/]+\/messages$/.test(new URL(request.url()).pathname))submitted++}
+ page.on('request',record)
+ try{
+  await page.goto(first+'?view=open')
+  await ready(first,'')
+  // A view change keeps the same ticket mounted, but opens its editor again.
+  const draftPath='/api/dashboard'+new URL(first).pathname+'/macro-draft'
+  const matches=url=>url.pathname===draftPath
+  const intercepted=Promise.withResolvers()
+  await page.route(matches,route=>intercepted.resolve(route),{times:1})
+  const reading=page.waitForRequest(request=>matches(new URL(request.url())))
+  await page.getByTestId('inbox-views').getByRole('link',{name:/^Unassigned\b/}).click()
+  await reading
+  const held=await intercepted.promise
+  try{
+   assert.equal(await composer.isEditable(),false,'a previous read cannot unlock a pending draft')
+   assert.equal(await composer.getAttribute('aria-busy'),'true')
+   assert.equal(await composer.getAttribute('placeholder'),'Loading draft…')
+   assert.equal(await page.getByRole('button',{name:'Send',exact:true}).isEnabled(),false)
+  }finally{await held.continue()}
+  await ready(first,'')
+  const a='I’ll check the delivery date.',b='I’ll check the available sizes.'
+  await composer.fill(a)
+  await status.waitFor()
+  await select(second,'')
+  assert.equal(await status.count(),0)
+  await composer.fill(b)
+  await composer.blur()
+  await status.waitFor()
+  await select(first,a)
+  await status.waitFor()
+  await page.reload()
+  await ready(first,a)
+  await status.waitFor()
+
+  // Make only this test reply unreadable, then undo the fault without retyping.
+  const unreadable=broken=>page.evaluate(broken=>{
+   const id=location.pathname.split('/').at(-1)
+   const key=Object.keys(sessionStorage).find(k=>k.startsWith('h2h:saved-reply-edit:') && k.includes(id) && !k.endsWith(':editor'))
+   const raw=key && sessionStorage.getItem(key)
+   if(!raw || (!broken && !raw.startsWith('!')))throw Error('The original edit must still be present')
+   sessionStorage.setItem(key,broken?'!'+raw:raw.slice(1))
+  },broken)
+  const unavailable=page.getByRole('alert').filter({hasText:'Couldn’t read the draft in this tab.'})
+  await unreadable(true)
+  try{
+   await page.reload()
+   await unavailable.waitFor()
+   assert.equal(await composer.isEditable(),false)
+   assert.equal(await composer.getAttribute('aria-busy'),'false')
+   assert.equal(await status.count(),0)
+   assert.equal(await unavailable.getByRole('button',{name:/Continue/}).count(),0)
+  }finally{await unreadable(false)}
+  await unavailable.getByRole('button',{name:'Retry',exact:true}).click()
+  await ready(first,a)
+  await status.waitFor()
+
+  await composer.fill('')
+  assert.equal(await status.count(),0)
+  await select(second,b)
+  await composer.fill('')
+  await select(first,'')
+  assert.equal(submitted,0)
+ }finally{page.off('request',record)}
+}
+
 export async function replySwitchBrowser(){
  const shot=await evidence('reply-switch')
  for(const viewport of [viewports.desktop,viewports.mobile]){
@@ -39,6 +120,8 @@ export async function replySwitchBrowser(){
     const transcript=await f.api(messages(ticket),undefined,ticket.visitor.token)
     return transcript.messages.filter(message=>message.content===text).length
    }
+
+   if(viewport===viewports.desktop)await unsentReplies(page,origin+path(sam),origin+path(jordan))
 
    // A reply to the first unassigned ticket changes the live Yours count.
    // The implicit Open view must continue showing the other customer.

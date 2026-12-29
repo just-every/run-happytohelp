@@ -13945,7 +13945,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/Conversation.jsx": {
-      "sha256": "7787cce28634591cf4f1eb781274272e277e1ea83f3cc468210ff8799f8e8d99",
+      "sha256": "94cf9c4f3ed64cbe0c3b2c612f0cedafa2a1b37a60dd7ece4227689912758edd",
       "executable": false
     },
     "src/ui/dashboard/components/conversation/ai-controls.css": {
@@ -14017,11 +14017,11 @@
       "executable": false
     },
     "src/ui/dashboard/components/ConversationDraftStatus.jsx": {
-      "sha256": "b5263b9466ac988edaebf939bb5a5f77db47202f4fd56e1332219c506f94aa99",
+      "sha256": "73857716e65e09ddf913c5217fd754863670acdc456d01a95bb46723e1db15b7",
       "executable": false
     },
     "src/ui/dashboard/components/ConversationForm.jsx": {
-      "sha256": "57804cfc50d32eee8bb126702023abe93a1af180377819ba2466fd1b31c3ebc7",
+      "sha256": "b13c876afae2e2d9da94e6870eb12c92e5cf8c67d8dd7f852def1e0cbd6d2e84",
       "executable": false
     },
     "src/ui/dashboard/components/ConversationHeader.jsx": {
@@ -14789,7 +14789,7 @@
       "executable": false
     },
     "src/ui/dashboard/styles/layouts/_conversation-composer.scss": {
-      "sha256": "8af8d5a9601e518d001305c09b4fa450fc898240541cd70d8486e3c0696a106c",
+      "sha256": "351e1d64c84ad7ef7ce8b37199a0cb44ba331490868a17111ca1990783c1b93e",
       "executable": false
     },
     "src/ui/dashboard/styles/layouts/_conversation-delegation-results.scss": {
@@ -14937,7 +14937,7 @@
       "executable": false
     },
     "src/ui/dashboard/utils/savedReplyEdit.js": {
-      "sha256": "43756e0a072f00347e98abb6f1cf2062c2bfbc4322f9937aea19c99c061fddeb",
+      "sha256": "a968909fbeb539dc408c65a3d5224fe1a5b46516310ab50933ea42dd012cd0d3",
       "executable": false
     },
     "src/ui/dashboard/utils/submitInstructionsOnEnter.js": {
@@ -20413,7 +20413,7 @@
       "executable": false
     },
     "tests/helpers/inbox/reply-switch-browser.mjs": {
-      "sha256": "4e602aa0a6c7441a22324378bea6b2067c0aaeffff411c677f9b1627b1eb347b",
+      "sha256": "107e0da99ce1fb4a61cb6e6582fa098fb25e37b99ec26becc775cf7e3ea04e9f",
       "executable": false
     },
     "tests/helpers/inbox/sla-reopen.mjs": {

@@ -8,29 +8,39 @@ export function savedReplyEditKey(projectId, conversationId, operatorId) {
         ? `h2h:saved-reply-edit:${JSON.stringify([projectId, conversationId, operatorId])}` : null;
 }
 
+// null is a known empty editor. An unreadable edit must not look like an empty one.
 export function readSavedReplyEdit(key) {
     if (!key) return null;
-    if (tabEdits.has(key)) return tabEdits.get(key);
+    if (tabEdits.has(key)) return tabEdits.get(key).edit;
     try {
-        const edit = JSON.parse(sessionStorage.getItem(key));
-        return (edit?.id === null || typeof edit?.id === 'string') && typeof edit.content === 'string' ? edit : null;
+        const raw = sessionStorage.getItem(key);
+        if (raw === null) return null;
+        const edit = JSON.parse(raw);
+        if ((edit?.id === null || typeof edit?.id === 'string') && typeof edit.content === 'string') return edit;
     } catch {
-        return null;
+        // Storage access can fail even though this tab had a draft before reload.
     }
+    return undefined;
+}
+
+// A failed session write still survives a conversation switch, but not a reload.
+// Keep that distinction in memory, outside the stored edit and its revision.
+export function replyEditStorage(key) {
+    return tabEdits.get(key)?.memoryOnly ? 'memory' : 'tab';
 }
 
 export function writeSavedReplyEdit(key, edit) {
     if (!key) return;
     const current = edit ? { ...edit, revision: crypto.randomUUID() } : null;
-    if (current) tabEdits.set(key, current);
-    else tabEdits.delete(key);
     try {
         if (current) sessionStorage.setItem(key, JSON.stringify(current));
         else sessionStorage.removeItem(key);
     } catch {
-        // Keep the in-tab edit (or its deletion) if reload storage is unavailable.
-        if (!current) tabEdits.set(key, null);
+        tabEdits.set(key, {edit: current, memoryOnly: true});
+        return;
     }
+    if (current) tabEdits.set(key, {edit: current});
+    else tabEdits.delete(key);
 }
 
 export function clearSentReplyEdit(key, sentEdit) {

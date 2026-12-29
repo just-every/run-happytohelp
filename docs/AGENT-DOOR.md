@@ -457,7 +457,9 @@ Keep outbound delivery isolated if anything is unclear. Returning to 0.4.157
 can put a held permission back in force.
 
 **Check the result separately.** An executed decision records the ticket change.
-Open **Rule execution history** and check each delivery. A stop can leave some
+After an interruption, even a refusal can leave a ticket changed. Read the
+ticket before doing anything else. Open **Rule execution history** and check
+each delivery. A stop can leave some
 copies already sent. A lost answer can leave delivery uncertain. Reconcile each
 address before following up. Never replay a notice or redo the change to send it.
 Leave older pending requests with their reviewers. A request from before 0.4.158

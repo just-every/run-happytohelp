@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4b33fce82a70b9d7cfeb481b19ff64eb0c9d873c52ff6f6b56bc08ffef8ab361",
+      "sha256": "c690f3649bb7f1cf6751509fe8a3aecedb7d7102b7e4698e77e722e4f6fac395",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "674f7abbc05f0c77dc1ae53aa01fbe641c2558cd916f3621e8acf436a92af2f8",
+      "sha256": "4b711f544c276a34d6262da2f32856b2a37174112955d23b5ccc08060283961d",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -3229,11 +3229,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "8cfe3cf27c66715010ba73f59158d0ae20ffdc24ba93204ddd809e7570672627",
+      "sha256": "a8b436b9749fb3b0720543a5e2b8c00c2d9d4c7fd4ba7aff575467be1c8ed874",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "5806d6766c371b12e41d9c565e147a54b8a233e9781e8d8b6b733d519d38eeb9",
+      "sha256": "45a59f467d9b1db417dc67637b8eca3f3c68c7b32d4e4f65811162ce61ddcce9",
       "executable": false
     },
     "rer-project.json": {
@@ -13081,7 +13081,7 @@
       "executable": false
     },
     "src/modules/workflows/change-notice.ts": {
-      "sha256": "54d40550421df92b29aabafa2f668d1d1097228ddda177fc72b384845ed6c857",
+      "sha256": "252225f0272b9cc882c9dabe3a93095cfdf4bf9d146d18b104eb7fbe909c0a11",
       "executable": false
     },
     "src/modules/workflows/clock-origin.ts": {
@@ -19277,7 +19277,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/effect-workflow-continuity.mjs": {
-      "sha256": "2bd2893adf4159e442443c379addf417f08ddf23bf725c5d01c906638f5d5934",
+      "sha256": "c86f4987ac9bb93e401dcb3057858ddf8e524306cffd3e1012239738affa524e",
       "executable": false
     },
     "tests/helpers/agent-door/effect-workflow-fixture.mjs": {

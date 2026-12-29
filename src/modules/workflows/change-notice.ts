@@ -30,6 +30,8 @@ export function changeNoticeDigest(audience:Audience,rule:string,version:number,
 // A later standing approval cannot supply missing evidence for this change.
 // Correlate even same-millisecond events by their committed ticket version.
 // A one-change yes can be executing while its synchronous notice runs.
+// Once refused, the operation cannot borrow standing from another change.
+// Only an operation without reviewers can run under general permission.
 const permission=`EXISTS(
  SELECT 1 FROM workflow_runs r JOIN workflow_events e ON r.event_id='event:'||e.id
   AND e.project_id=r.project_id AND e.conversation_id=r.conversation_id AND e.kind='changed' AND e.source='api'
@@ -48,9 +50,10 @@ const permission=`EXISTS(
     AND NOT EXISTS(SELECT 1 FROM json_each(st.envelope,'$.revoked.agents') WHERE value=ag.id))))
  AND (json_type(op.result_json,'$.notice_standing') IS NULL OR EXISTS(
   SELECT 1 FROM agent_door_standing_approvals WHERE id=json_extract(op.result_json,'$.notice_standing') AND revoked_at IS NULL))
- AND (${legacyCustomerNoticeSql} OR EXISTS(
+ AND ((op.approvers_json='[]' AND ${legacyCustomerNoticeSql}) OR EXISTS(
   SELECT 1 FROM agent_door_audit d JOIN agent_door_approvals a ON a.id=json_extract(d.row,'$.approval.id')
-  JOIN agent_door_state ds ON ds.id=1 AND ds.local_paused=0 AND json_extract(ds.envelope,'$.paused')=0
+  JOIN agent_door_state ds ON ds.id=1 AND ds.local_paused=0
+   AND (json_extract(ds.envelope,'$.paused')=0 OR (ds.envelope IS NULL AND NOT EXISTS(SELECT 1 FROM agent_door_business_asks)))
   WHERE d.id=json_extract(op.result_json,'$.decision_id') AND a.state IN ('executing','executed')
    AND json_extract(a.saved,'$.decision_id')=d.id AND json_extract(a.saved,'$.tool')=op.tool
    AND json_extract(a.saved,'$.args.id')=op.target_id

@@ -29,22 +29,35 @@ export async function legacyContinuity({fixture, rpc, mcp, draft, updateTool, dr
 
   // A standing row alone cannot prove permission. Have the owner approve
   // an actual /1 change. A later recipient edit stops just that delivery.
+  const lost = await emailTicket('legacy-blocked-interrupted')
   const first = await emailTicket('legacy-blocked-first')
   const [queued, blocked, human] = await Promise.all(['legacy-mixed-queued', 'legacy-blocked', 'legacy-mixed-human'].map(emailTicket))
   await settleEvents()
   await publish({subject:'Synthetic request legacy-mixed-', message:notice, note:privateNote})
   await publish({subject:'Synthetic request legacy-blocked', message:notice})
-  const request = resultOf(await mcp(updateTool, first.args, token))
-  const path = '/agents/api/approvals/' + request._meta['com.runeditrun/approval'].id
   const headers = {Origin:app.origin, Cookie:'h2h_session=' + owner.token}
-  const {revision:asked, summary_sha256, yes} = (await app.ok(path, {headers})).approval
-  // Interrupt before the event lease so the scheduler can claim it immediately.
-  const decision = await app.ok(path + '/approve', {body:{revision:asked, summary_sha256, yes},
-    headers:{...headers, 'x-test-fault':'db-once', 'x-test-statement':'UPDATE workflow_events SET lease_token=\\?,lease_until='}})
-  assert.equal(decision.approval.state, 'executed')
-  await native('/api/dashboard/projects/' + owner.projectId + '/conversations/' + first.id + '/participants',
-    {body:{email:'added@requester.example.test'}})
+  const approve = async (ticket, fault) => {
+    const request = resultOf(await mcp(updateTool, ticket.args, token))
+    const path = '/agents/api/approvals/' + request._meta['com.runeditrun/approval'].id
+    const {revision, summary_sha256, yes} = (await app.ok(path, {headers})).approval
+    return (await app.ok(path + '/approve', {body:{revision, summary_sha256, yes}, headers:{...headers, ...fault}})).approval
+  }
+  // Commit the ticket but lose its result before the event lease. A later
+  // standing permission must never revive that refused notice.
+  const lostDecision = await approve(lost, {
+    'x-test-fault':'db-once', 'x-test-statement':'UPDATE workflow_events SET lease_token=\\?,lease_until=',
+  })
+  assert.equal(lostDecision.state, 'refused')
+  assert.equal((await readTicket(lost.id)).priority, 'high')
+  assert.deepEqual(await runs(lost.id), [])
+  const contact = (await native('/api/conversations/' + first.id)).contact_id.replaceAll("'", "''")
+  const decision = await approve(first, {
+    'x-test-statement':'UPDATE workflow_runs SET lease_token=.+attempts=attempts',
+    'x-test-before-statement':`UPDATE contacts SET metadata_json=json_set(metadata_json,'$.provided_email','changed@requester.example.test','$.provided_email_source','operator') WHERE id='${contact}'`,
+  })
+  assert.equal(decision.state, 'executed')
   await settleEvents()
+  assert.deepEqual((await runs(lost.id)).map(run => run.state), ['cancelled'])
   assert.deepEqual((await runs(first.id)).map(run => run.state), ['cancelled'])
   assert.equal(deliveries.length, 0)
   await mcp(updateTool, queued.args, token, {

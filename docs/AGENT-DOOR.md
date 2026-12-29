@@ -2057,6 +2057,19 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    words and `own_words` shares less. A shared account can hide who wrote `person_sent`.
    Different words alone do not prove that anyone saw the draft or corrected it. `connected` is false when there is no desk.
 
+   **For a draft handoff**, `waiting[].saved_message_id` identifies the public message behind
+   `last_words`. `has_draft` means a draft was posted for that saved message. `latest_draft` gives the
+   newest retained draft on the ticket (`note_id`, `drafted_at`, `for_message_id`), or null. It can be
+   for a different message, even a newer one. A look can skip a ticket whose update time stayed the
+   same. `ticket_seen_at` can advance on a check of ticket details alone.
+
+   Use the row's `reopen.tool` (`happytohelp.outside_desk.read`) with `reopen.args` to read by number.
+   Match the desk, account and ticket.
+   Find the note and its public message by ID. Compare `for_message_id` with `ticket.last_message_id`
+   and read the intervening messages. Even matching IDs cannot establish that the draft still fits.
+   A private note can change the advice without changing the last public message. Leave a changed
+   request or missing evidence to a person. Reading a known ticket does not refresh the saved list.
+
    **For a human handoff without numbers**, call `list` with `{"follow_up":"recent"}` even if no one
    is listed. It returns a separate public view, up to ten tickets. Check `checked_at`, `since`,
    `coverage`, `limited`, `omitted` and `too_long`. Use `next_offset` as `offset` in the same scope.

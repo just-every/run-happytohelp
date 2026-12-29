@@ -4,6 +4,7 @@ import {issueGrant} from '../../scripts/hosted-signin/grant.mjs'
 import {startApp} from '../journeys/kit/app.mjs'
 import {handoff} from './follow-up.mjs'
 import {draftOrder} from './draft-order.mjs'
+import {draftHandoff} from './draft-handoff.mjs'
 import {deskWatch} from './desk-watch.mjs'
 import {deskReview} from './desk-watch-review.mjs'
 import {cardJourney} from './desk-watch-cards.mjs'
@@ -69,6 +70,7 @@ export async function ownKeyKeptDeskJourney(){
   await handoff({app,played,owner,desks,call,look,setTime:at=>{providerTime=at}})
   const work=await make('work')
   await draftOrder({app,played,owner,desks,call,work,setTime:at=>{providerTime=at}})
+  await draftHandoff({app,played,owner,desks,call,look,work,setTime:at=>{providerTime=at}})
   const heard=async()=>(await call(look,'outside.list',{since:new Date(Date.now()-60000).toISOString()})).events,time=async()=>(await call(look,'conversations.list',{needs_reply:true})).kept_waiting
   assert.deepEqual([await heard(),await time()],[[],0],'who already waited starts nobody')
 

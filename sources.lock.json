@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "884f674760bdf78bb4baeb5585cf581582adf269b23db8d24d01ce90921b9bfa",
+      "sha256": "58ec6d1d5aea8d9fac4b94f1927de0d78e9d0dea22c82712a1826fd919d5d3e8",
       "executable": false
     },
     "AGENTS.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "da163aaabba72a7a48a0baadf55933e5f306e4050bfac079de097459e0f21179",
+      "sha256": "fa539f2b609bd5196782705416ca121e841891dd2d694d460ff82f5e3f235081",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "6b19edc997ce4e5666d625e0b64533afe2e0fd6abeb15d6113d1be939edb9e42",
+      "sha256": "42fbb3cd79013b491aa6088a4a7dbc6e5149e87e45706b729713df9a07754baa",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -5257,7 +5257,7 @@
       "executable": false
     },
     "src/edition/agent-door/outside-desk-reads.ts": {
-      "sha256": "6536cbb7fdd64f4b791ef172ad0a4a4cee68a415545b9cb164942d8079fcdd8c",
+      "sha256": "02158caedbd6ba4a6a27314e8ac0bdff2668c453636e90b8cb700495ef88aa9e",
       "executable": false
     },
     "src/edition/agent-door/outside-desk-shared.ts": {
@@ -11681,7 +11681,7 @@
       "executable": false
     },
     "src/modules/outside-desk/report.ts": {
-      "sha256": "7caa82b97c1ff0df8b52acb0aefd037c1154c579fe89d192c16fec5fd1520b4e",
+      "sha256": "e0dbd70f4b04b337f1c74c7f7c60b0c8cf3da313a887fb4762c873cadbbe81b6",
       "executable": false
     },
     "src/modules/outside-desk/reviewer.ts": {
@@ -16241,7 +16241,7 @@
       "executable": false
     },
     "src/ui/native/pages/OutsideDeskReport.jsx": {
-      "sha256": "f193e01b1b2815324b24020ac45bf8ee3f7a0d34ded4b759f99d40e32d0af4df",
+      "sha256": "55898d00603668860b466964db1254f0c0a288be9e611f12b15318cff2a467ad",
       "executable": false
     },
     "src/ui/native/pages/OutsideDeskRules.jsx": {
@@ -21844,6 +21844,10 @@
       "sha256": "9986166fdf5dae87e107219df5d253d9d47ae12cb6bebcf0359332f3e90126ee",
       "executable": false
     },
+    "tests/outside-desk/draft-handoff.mjs": {
+      "sha256": "6dd9b956de36737811c4264beb43007e8d29559cc5f395a6e1428d104a6ab1c4",
+      "executable": false
+    },
     "tests/outside-desk/draft-order.mjs": {
       "sha256": "ab98b4a6795d5f46b3b25ddf102e05fff7b7491236af1ba53fcf0e6299a05df5",
       "executable": false
@@ -21865,7 +21869,7 @@
       "executable": false
     },
     "tests/outside-desk/own-key.mjs": {
-      "sha256": "eca4f0cd2576a29f1ebca9720bae82df365cf5f33b7ab91d7522f375bc69972c",
+      "sha256": "3e9238aeb06067c0fbe5776c39f6ca20d74e83c126f221f9898cb95a4c64f179",
       "executable": false
     },
     "tests/outside-desk/plain-key.mjs": {

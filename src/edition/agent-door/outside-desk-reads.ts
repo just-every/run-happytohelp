@@ -3,13 +3,13 @@ import {followUp,validReview} from '../../modules/outside-desk/follow-up'
 import {readState,threadView} from '../../modules/outside-desk/public-thread'
 import {checkInput,checkOutput,checkWaits} from './outside-desk-check'
 import {followInput,followOutput,threadFields} from './outside-desk-follow-up'
-import {deskReport,lastLook,reach,reportWords} from '../../modules/outside-desk/report'
+import {deskReport,lastLook,reach,reportWords,waitingDrafts} from '../../modules/outside-desk/report'
 import type {DeskAnswer,DeskFound,DeskStatus} from '../../modules/outside-desk/contract'
 import {deskRow,vendorName,type DeskRow,type RuleRow,type TicketRow} from '../../modules/outside-desk/store'
 import {withShown} from '../../modules/outside-desk/shown'
 import {corrected} from '../../modules/outside-desk/outcome'
 import {theirNotes} from '../../modules/outside-desk/their-notes'
-import {askedIn,askedState,notAQuestion,questionNow} from '../../modules/outside-desk/own-notes'
+import {askedIn,askedState,questionNow} from '../../modules/outside-desk/own-notes'
 import {lastPublic} from '../../modules/outside-desk/thread'
 import {ToolRefusal,type JsonSchema,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {cannotWait,cannotWaitSchema} from './cannot-wait'
@@ -39,17 +39,29 @@ function reads(env:Env,name:string,title:string,description:string,input:Record<
    return {result:saved.record}
   }},prepared)
 }
-const listed=(row:TicketRow)=>({id:row.id,number:row.number,url:row.url,subject:row.subject,customer_name:row.customer_name,waiting_since:row.waiting_since,last_words:row.excerpt})
+type SavedWait=TicketRow&{has_draft:number;latest_draft:string|null;question_stands:number}
+const listed=(row:SavedWait)=>({
+ id:row.id,number:row.number,url:row.url,subject:row.subject,customer_name:row.customer_name,waiting_since:row.waiting_since,
+ last_words:row.excerpt,saved_message_id:row.last_public_id,ticket_seen_at:row.seen_at,
+ has_draft:Boolean(row.has_draft),latest_draft:row.latest_draft?JSON.parse(row.latest_draft):null,question_stands:Boolean(row.question_stands),
+ reopen:{tool:READ,args:{number:row.number}},
+})
 // An older Business has no such field and refuses a need that carries it.
 const opensThere='If you ask him on his Today and session.report of your Business lists need.destination, add destination: "outside-desk". His button then opens that page.'
-const states={connected:'These are saved waits. For a human check of promises and silent Pending tickets, call list with {"follow_up":"recent"}. Reopen by number to check a ticket now.',reconnect:`The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk. ${opensThere}`}
+const states={connected:`These are saved waits. Use reopen to read by number with ${READ} before using a draft. Check the note against the latest public messages even if for_message_id matches saved_message_id. For a human check of promises and silent Pending tickets, call list with {"follow_up":"recent"}.`,reconnect:`The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk. ${opensThere}`}
 
 const rulesSchema={type:'array',items:object({id:targetId,rule:text,from:{enum:['owner','correction']}}),description:'Follow these in every draft and answer. In rests_on name only those that a sentence of yours repeats or applies, with the words it uses. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here.'}
 const shownRule=({id,content,source}:RuleRow)=>({id,rule:content,from:source})
 const listTool=(env:Env)=>reads(env,LIST,'Find waits and follow-ups in the company’s other desk',
  `Up to 100 saved waits in Zendesk or Freshdesk, longest first, with the owner’s rules and later public replies that differed from drafts. Only for a requested handoff, call with {"follow_up":"recent"} even when nobody is listed. Check request_resolution, public promises and silent Pending tickets. Use open and pending for older tickets and hold for Zendesk holds. Follow next_offset. Review only, never write from this view. The saved queue can lag after a restart or with checks off. Check coverage and reopen by number with ${READ} even when the list looks unchanged. Only waiting can start ordinary work within your grant. ${untrusted}`,{},
  {connected:{type:'boolean'},desk:maybe,account:maybe,state:text,looked_at:when,searched_at:when,look_error:maybe,waiting_total:when,open_there:when,looks_at:when,beyond:{...when,description:reportWords.waiting},coverage:maybe,answers_as:maybe,
-  waiting:{type:'array',items:object({id:targetId,number:text,url:text,subject:text,customer_name:maybe,waiting_since:when,last_words:text,has_draft:{type:'boolean',description:'A private draft was posted for the last known customer message. Check the live ticket before using it.'},question_stands:{type:'boolean',description:'A question of yours to the team is there and nobody has answered it. Do not ask it again.'}})},
+  waiting:{type:'array',items:object({id:targetId,number:text,url:text,subject:text,customer_name:maybe,waiting_since:when,last_words:text,
+   saved_message_id:{...maybe,description:'Last public message on file for this ticket. Match within the same desk, account and number. Freshdesk uses 0 for every opening.'},
+   ticket_seen_at:{...when,description:'When HappyToHelp last saw this ticket. A check can see ticket details without reading the messages.'},
+   has_draft:{type:'boolean',description:'A private draft was posted for saved_message_id. Check the live ticket before using it.'},
+   latest_draft:{...object({note_id:maybe,for_message_id:text,drafted_at:{type:'integer'}}),type:['object','null'],description:'Newest retained draft on this ticket and the public message it was written for. Either the draft or the saved queue can be ahead.'},
+   reopen:{...object({tool:{enum:[READ]},args:object({number:text})}),description:'Read this ticket now by number. Check the note and latest public messages. Stop unless waiting and authorized.'},
+   question_stands:{type:'boolean',description:'A question of yours to the team is there and nobody has answered it. Do not ask it again.'}})},
   rules:rulesSchema,
   corrections:{type:'array',items:object({id:targetId,number:text,you_wrote:text,person_sent:text,how:{enum:['changed','own_words']}}),description:`Different public replies clearly after a draft, newest first. changed shares at least half the words. own_words shares less. Neither proves who wrote it, use of the draft or a correction. Check the context and use ${LEARN} only for a confirmed general rule.`},
   owner_answers:{type:'array',items:{type:'object'},description:`What became of answers of yours that waited for the owner, newest first. owner_note on a no is his reason: look through these before you write to anybody, keep to it where it fits, and never quote it to a customer. Take back one that no longer fits with ${WITHDRAW}.`},
@@ -71,7 +83,7 @@ const listTool=(env:Env)=>reads(env,LIST,'Find waits and follow-ups in the compa
    return {connected:true,follow_up:await followUp(env,row,follow_up,offset??0,seesPeople(ctx))}
   }
   const [{results:waiting},{results:rules},{results:corrections},{results:kinds}]=await env.DB.batch<any>([
-   env.DB.prepare(`SELECT t.*,count(*) OVER () waiting_total,EXISTS(SELECT 1 FROM outside_writes w WHERE w.ticket_id=t.id AND w.project_id=t.project_id AND w.base_id=t.last_public_id AND w.kind='note' AND w.state='done' AND ${notAQuestion('w.rests_on')}) has_draft,
+   env.DB.prepare(`SELECT t.*,count(*) OVER () waiting_total,${waitingDrafts},
      EXISTS(SELECT 1 FROM outside_writes w WHERE w.ticket_id=t.id AND w.project_id=t.project_id AND w.state='done' AND ${askedState('w.rests_on')}='stands') question_stands
     FROM outside_tickets t WHERE t.project_id=? AND t.state='waiting' ORDER BY t.waiting_since,t.id LIMIT 100`).bind(actor.projectId),
    env.DB.prepare('SELECT id,content,source FROM outside_rules WHERE project_id=? ORDER BY created_at,id').bind(actor.projectId),
@@ -79,7 +91,7 @@ const listTool=(env:Env)=>reads(env,LIST,'Find waits and follow-ups in the compa
    kindsStatement(env,ANSWER_TOOL,actor.projectId),
   ])
   return {...header,waiting_total:waiting[0]?.waiting_total??0,open_there:row.open_total,...reach(row),answers_as:row.author_name,
-   waiting:waiting.map((ticket:TicketRow&{has_draft:number;question_stands:number})=>({...listed(ticket),has_draft:Boolean(ticket.has_draft),question_stands:Boolean(ticket.question_stands)})),rules:rules.map(shownRule),
+   waiting:waiting.map(listed),rules:rules.map(shownRule),
    corrections:corrections.map((item:any)=>({id:item.ticket_id,number:item.number,you_wrote:item.content,person_sent:item.sent_text,how:item.outcome==='sent_changed'?'changed':'own_words'})),owner_answers:await ownerAnswers(env,ctx,row,rules),kinds:kindsShown(kinds)}
  },{watch:watchInput,check_waits:checkInput,...followInput},{watch:watchOutput,checks:checkOutput},{connected:{type:'boolean'},follow_up:followOutput})
 

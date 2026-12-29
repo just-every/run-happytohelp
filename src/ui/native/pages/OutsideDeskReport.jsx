@@ -14,6 +14,23 @@ const results={
  replaced:'Agent replaced the draft',
  waiting:'No result yet',
 };
+function savedTime(label,at){
+ if(!at)return `${label} at an unknown time`;
+ const date=new Date(at);
+ return <>{label} <time dateTime={date.toISOString()}>{date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'medium'})}</time></>;
+}
+function RecentDraft({row,desk}){
+ const {for_message_id:base,saved_message_id:last}=row;
+ const message=id=>desk.vendor==='freshdesk'&&id==='0'?'the opening message (0)':`public message ${id??'unknown'}`;
+ return <li>
+  <a className="btn btn-link" href={row.url} rel="noreferrer">Open ticket #{row.number} in {desk.desk}</a> · {results[row.result]}
+  <div>Note {row.note_id??'unknown'} for {message(base)} · {savedTime('Drafted',row.drafted_at)}</div>
+  <div className="settings-note">
+   {last==null?'Last public message unknown':last===base?'Same message ID on file':<><b>Last on file is {message(last)}.</b> Check the order in the ticket.</>}
+   {' · '}{savedTime('Ticket seen',row.ticket_seen_at)}
+  </div>
+ </li>;
+}
 function Drafts({desk}){
  const {report:{drafts},recent_drafts:recent}=desk;
  return <>
@@ -23,8 +40,8 @@ function Drafts({desk}){
   {(drafts.unknown>0||drafts.answered_first>0)&&<p className="settings-note">Your agent cannot learn a rule from an earlier or unverified reply.{drafts.unknown>0&&' Unverified results include tied times, missing or edited messages and older comparisons that did not check the order.'}</p>}
   {recent.length>0&&<details className="move-in-details">
    <summary>Recent drafts by ticket</summary>
-   <p className="settings-note">Open a ticket in {desk.desk} to check its latest public messages before following up. Up to ten recent drafts are shown.</p>
-   <ul>{recent.map(row=><li key={row.note_id}><a className="btn btn-link" href={row.url}>Ticket #{row.number}</a> · {results[row.result]} <span className="settings-note">(note {row.note_id})</span></li>)}</ul>
+   <p className="settings-note">Up to ten saved drafts. Last look can skip a ticket. “Ticket seen” can mean only its listing was checked. Even if the IDs match, open the ticket and compare the note with the latest public messages before using it.</p>
+   <ul>{recent.map(row=><RecentDraft key={row.note_id} row={row} desk={desk}/>)}</ul>
   </details>}
  </>;
 }
@@ -50,7 +67,7 @@ export default function OutsideDeskReport({desk}){
    {report.questions.asked>0&&<li>Questions to your team: {report.questions.asked}, {report.questions.stands===0?'none of them open':`${report.questions.stands} still open`}</li>}
   </ul>
   {report.drafts.written>0&&<Drafts desk={desk}/>}
-  {desk.paused&&desk.looked_at&&report.drafts.waiting>0&&<p className="settings-note">Your agents are paused, so what your team sent after {when(desk.looked_at)} is not counted yet. It is counted once you resume them, if that is within {desk.keep_days} days.</p>}
+  {desk.paused&&desk.looked_at&&report.drafts.waiting>0&&<p className="settings-note">Your agents are paused. Even replies from before the last look on {when(desk.looked_at)} may be missing. Check the ticket in {desk.desk}. After {desk.keep_days} days without a look, HappyToHelp deletes the saved text.</p>}
   {desk.answers_of_kinds?.length>0&&<><h3>Last answers by kind</h3>
    <p className="settings-note">Your agent names the kinds and decides what belongs to each. A yes to one kind stands on the <a href="/agents">Agents</a> page, where you take it back.</p>
    <ul>{desk.answers_of_kinds.map(answer=><li key={answer.id}>{answer.url?<a href={answer.url}>#{answer.number}</a>:`#${answer.number}`} {answer.kind}, {when(answer.created_at)}{answer.without_asking?', sent without asking you':''}</li>)}</ul></>}

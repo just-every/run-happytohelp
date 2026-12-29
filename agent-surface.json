@@ -8203,7 +8203,7 @@
                   "integer",
                   "null"
                 ],
-                "description": "Read coverage before reporting the oldest saved wait. looked_at is the last look. searched_at dates the last Open search, which may be older. looks_at counts distinct listings then, beyond counts additional search results. A public receipt or a move to Pending can remove a wait while help is still due. For human review use happytohelp.outside_desk.list with follow_up set to recent, open or pending. Check the desk for gaps."
+                "description": "Read coverage before reporting the oldest saved wait. looked_at dates the overall look, which can skip individual tickets. searched_at dates the last Open search, which may be older. looks_at counts distinct listings then, beyond counts additional search results. A public receipt or a move to Pending can remove a wait while help is still due. For human review use happytohelp.outside_desk.list with follow_up set to recent, open or pending. Check the desk for gaps."
               },
               "coverage": {
                 "type": [
@@ -8256,9 +8256,88 @@
                     "last_words": {
                       "type": "string"
                     },
+                    "saved_message_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Last public message on file for this ticket. Match within the same desk, account and number. Freshdesk uses 0 for every opening."
+                    },
+                    "ticket_seen_at": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "When HappyToHelp last saw this ticket. A check can see ticket details without reading the messages."
+                    },
+                    "ticket_seen_at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "ticket_seen_at as an ISO time in UTC. Absent when ticket_seen_at is null."
+                    },
                     "has_draft": {
                       "type": "boolean",
-                      "description": "A private draft was posted for the last known customer message. Check the live ticket before using it."
+                      "description": "A private draft was posted for saved_message_id. Check the live ticket before using it."
+                    },
+                    "latest_draft": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "note_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "for_message_id": {
+                          "type": "string"
+                        },
+                        "drafted_at": {
+                          "type": "integer"
+                        },
+                        "drafted_at_iso": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "drafted_at as an ISO time in UTC. Absent when drafted_at is null."
+                        }
+                      },
+                      "required": [
+                        "note_id",
+                        "for_message_id",
+                        "drafted_at"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Newest retained draft on this ticket and the public message it was written for. Either the draft or the saved queue can be ahead."
+                    },
+                    "reopen": {
+                      "type": "object",
+                      "properties": {
+                        "tool": {
+                          "enum": [
+                            "happytohelp.outside_desk.read"
+                          ]
+                        },
+                        "args": {
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "number"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "tool",
+                        "args"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Read this ticket now by number. Check the note and latest public messages. Stop unless waiting and authorized."
                     },
                     "question_stands": {
                       "type": "boolean",
@@ -8273,7 +8352,11 @@
                     "customer_name",
                     "waiting_since",
                     "last_words",
+                    "saved_message_id",
+                    "ticket_seen_at",
                     "has_draft",
+                    "latest_draft",
+                    "reopen",
                     "question_stands"
                   ],
                   "additionalProperties": false

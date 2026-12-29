@@ -9,9 +9,10 @@ import { DEFAULT_WORKSPACE_COLOUR } from '../../../modules/management/workspace-
 // The everyday statuses a row leaves unsaid: New and Open while it is worked, Solved once the row's closed mark shows it.
 const QUIET_STATUSES = [ 'new', 'open', 'solved' ];
 
-/** The ticket states a row names: a status other than New, Open or Solved, and a priority other than Normal. */
+/** The ticket states a row names: a waiting question from a merged ticket, a status other than New, Open or Solved, and a priority other than Normal. */
 export function ticketStates(conversation) {
     const states = [];
+    if (conversation.merged_question) states.push('Merged question waits');
     if (!QUIET_STATUSES.includes(conversation.status?.id ?? conversation.status_category)) states.push(conversation.status ? statusName(conversation.status) : label(conversation.status_category));
     if (conversation.priority && conversation.priority !== 'normal') states.push(conversation.priority === 'urgent' ? 'Urgent' : `${ label(conversation.priority) } priority`);
     return states;

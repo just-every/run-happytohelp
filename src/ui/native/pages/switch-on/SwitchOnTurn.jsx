@@ -92,12 +92,13 @@ function Actual({actual}) {
         {reply && <><p className="switch-on-state">{authors[reply.by] || 'Someone'} replied</p><p className="switch-on-note">{when(reply.at)}</p>
             {reply.text === null ? <p className="switch-on-note">That reply was deleted.</p> : <Words text={reply.text} quoted/>}
             {!reply.imported && <><MessageMailStatus status={reply.email} chatCustomer={reply.in_chat ? 'the customer' : null}/><MessageChannelStatus status={reply.channel}/></>}</>}
-        {outside?.state === 'answered' && <><p className="switch-on-state">{reply ? 'Also answered somewhere else' : 'Answered somewhere else'}</p>
+        {outside?.state === 'answered' && <><p className="switch-on-state">{outside.before_message ? 'Earlier answer somewhere else' : reply ? 'Also answered somewhere else' : 'Answered somewhere else'}</p>
             <p className="switch-on-note">{[when(outside.at) || 'Time unknown', outside.recorded_by === 'person' ? 'Marked by your team' : 'Recorded by your manager'].filter(Boolean).join(' · ')}</p>
-            {outside.text ? <Words text={outside.text} quoted/> : <p className="switch-on-note">No outside answer text on file.</p>}</>}
+            {outside.text ? <Words text={outside.text} quoted/> : <p className="switch-on-note">No outside answer text on file.</p>}
+            {outside.before_message && <p className="switch-on-need">This answer was given before the customer wrote this message, so it does not count as an answer to it.</p>}</>}
         {(reply || state === 'answered_outside') && <p className="switch-on-note">{actual.elapsed_seconds === null ? 'No usable interval for the median.' : `Time to recorded reply · ${duration(actual.elapsed_seconds)}`}</p>}
         {state === 'not_answered' && <><p className="switch-on-state">Nobody answered</p><p className="switch-on-note">{outside.recorded_by === 'person' ? 'Marked by your team' : 'Recorded by your manager'}</p></>}
-        {state === 'unknown' && <><p className="switch-on-state is-unknown">We don’t know</p><p className="switch-on-note">No answer is recorded. Check the original ticket.</p></>}
+        {state === 'unknown' && <><p className="switch-on-state is-unknown">We don’t know</p><p className="switch-on-note">{outside ? 'No answer to this message is recorded.' : 'No answer is recorded.'} Check the original ticket.</p></>}
     </>;
 }
 

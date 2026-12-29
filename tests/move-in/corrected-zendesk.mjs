@@ -15,7 +15,7 @@ async function check(f,version,{later=false}={}){
  assert.equal(owner.scope,'all_workspace_conversations')
  assert.equal(owner.conversations.length,version?2:0)
  const result={}
- for(const number of ['7312','73120']){
+ for(const number of ['7312','73120012']){
   const inbox=(await api(f,'/conversations?q=%23'+number)).data
   const agent=(await f.call('conversations.list',{source_ticket_id:'#'+number})).conversations
   assert.equal(inbox.length,version?1:0,'Inbox #'+number)
@@ -26,8 +26,8 @@ async function check(f,version,{later=false}={}){
   assert.equal(detail.imported.vendor,'zendesk')
   assert.equal(agent[0].id,id)
   result[number]=id
-  const messages=number==='73120'?['Elm']:['Please advise',version==='recovered'?'Cedar':'Pine',...version==='original'?[]:['Ready for collection']]
-  const notes=number==='73120'?['Control team only']:version==='original'?[]:['Check inventory privately',...later?[localNote]:[]]
+  const messages=number==='73120012'?['Elm']:['Please advise',version==='recovered'?'Cedar':'Pine',...version==='original'?[]:['Ready for collection']]
+  const notes=number==='73120012'?['Control team only']:version==='original'?[]:['Check inventory privately',...later?[localNote]:[]]
   const buckets=(await api(f,`/conversations/${id}/buckets`)).data
   assert.deepEqual(content(buckets.flatMap(b=>b.messages)),messages)
   assert.deepEqual(content(buckets.flatMap(b=>b.events).filter(e=>e.type==='INTERNAL_NOTE')).sort(),notes)
@@ -91,7 +91,7 @@ export async function correctedOwnerJourney(){
   assert.equal(undone.report.removed,4)
   const repeated=await upload(B,filename,200)
   assert.deepEqual([repeated.data.id,repeated.alreadyImported,repeated.writes],[b.id,false,0])
-  assert.deepEqual(repeated.data.ticketCheck.tickets.map(t=>[t.sourceId,t.conversationId]),[['7312',null],['73120',null]])
+  assert.deepEqual(repeated.data.ticketCheck.tickets.map(t=>[t.sourceId,t.conversationId]),[['7312',null],['73120012',null]])
   assert.equal(await app.drainJobs(),0)
   await app.configure({})
   await check(f,null)
@@ -101,7 +101,7 @@ export async function correctedOwnerJourney(){
   assert.notEqual(fresh.id,b.id)
   assert.notEqual(fresh.plan.fingerprint,b.plan.fingerprint)
   assert.equal(fresh.plan.counts.rejected,0)
-  assert.deepEqual(fresh.plan.decisions.filter(d=>d.kind==='ticket').map(d=>[d.sourceId,d.targets[0].transcript.comments,d.targets[0].transcript.notes]),[['7312',3,1],['73120',1,1]])
+  assert.deepEqual(fresh.plan.decisions.filter(d=>d.kind==='ticket').map(d=>[d.sourceId,d.targets[0].transcript.comments,d.targets[0].transcript.notes]),[['7312',3,1],['73120012',1,1]])
   assert.equal((await get(b.id)).latestReviewId,fresh.id)
   await app.call(`${root}/${fresh.id}/apply`,{token:owner.token,body:{fingerprint:b.plan.fingerprint},status:409})
   await app.call(`${root}/${b.id}/review-again`,{token:owner.token,body:{fingerprint:b.plan.fingerprint},status:409})
@@ -134,7 +134,7 @@ export async function correctedOwnerJourney(){
   const stopped=await act(restored,'undo')
   assert.equal(stopped.error,'NATIVE_EDIT_CONFLICT')
   assert.equal(stopped.report.removed,0)
-  assert.deepEqual(stopped.ticketCheck.tickets.map(t=>t.conversationId),[now.ids['7312'],now.ids['73120']])
+  assert.deepEqual(stopped.ticketCheck.tickets.map(t=>t.conversationId),[now.ids['7312'],now.ids['73120012']])
   assert.ok(stopped.report.undoConflicts.total>0)
   await app.configure({})
   assert.equal((await get(fresh.id)).error,'NATIVE_EDIT_CONFLICT')

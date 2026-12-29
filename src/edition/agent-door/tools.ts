@@ -195,7 +195,7 @@ export function happyTools(env:Env):ToolDefinition[]{
     if(error instanceof HTTPException){
      const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
      // The ticket's own revision can be right and the slot still taken: an earlier draft stays after a colleague sends it.
-     const reason=error.status===409&&name==='conversations.draft'?'The ticket changed, or a draft of yours is still there. Read happytohelp.drafts.read and pass its usage_id as draft_id.':error.status===400?error.message:''
+     const reason=error.status===409&&name==='conversations.draft'?'Nothing was saved: the ticket changed, or a newer draft is there, and a save replaces the whole draft. Keep your proposed text. Read the ticket and happytohelp.drafts.read again. Put your change into the latest draft text and keep every other correction in it. Save the combined text with that draft\'s usage_id as draft_id and the ticket\'s current revision and last_message_id. If the edits contradict each other, do not choose: leave a private note and ask the author.':error.status===400?error.message:''
      if(codes[error.status])throw new ToolRefusal(codes[error.status],undefined,reason?{reason}:undefined)
     }
     throw error

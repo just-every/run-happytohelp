@@ -73,7 +73,7 @@ export async function reviewAgainJourney(){
   assert.equal((await repeat()).data.alreadyImported,true)
   assertBusinessEquality(saved,await h.snapshot())
   assert.deepEqual(await keys(),stored)
-  for(const [number,publicText,privateText] of [['7312','Cedar','Check inventory privately'],['73120','Elm','Control team only']]){
+  for(const [number,publicText,privateText] of [['7312','Cedar','Check inventory privately'],['73120012','Elm','Control team only']]){
    const ticket=second.plan.decisions.find(d=>d.kind==='ticket'&&d.sourceId===number).targets[0]
    const contact=(await h.call('/api/dashboard/projects/p/conversations/'+ticket.id)).data.contact_id
    await h.contactSession('visitor'+number,'p',contact)

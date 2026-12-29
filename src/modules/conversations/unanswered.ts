@@ -47,7 +47,7 @@ export function unansweredTurns<T extends Pick<Turn,'reply'|'matter'>>(turns:rea
 }
 
 /** The message in which this ticket's customer asked not to be written to. */
-const refused=(c:string)=>`(SELECT json_extract(${doNotWriteMarkSql('ct')},'$.message_id') FROM contacts ct WHERE ct.id=${c}.contact_id AND ct.project_id=${c}.project_id)`
+export const refusedMessageSql=(c:string)=>`(SELECT json_extract(${doNotWriteMarkSql('ct')},'$.message_id') FROM contacts ct WHERE ct.id=${c}.contact_id AND ct.project_id=${c}.project_id)`
 
 /** The customer questions that solving this ticket would close without a reply of their own.
  * Counted from the order of messages, never from their words, so it can name a question that one
@@ -58,10 +58,10 @@ export async function unansweredQuestions(env:Env,projectId:string,id:string,{re
  // Automatic mail, the workspace's own away reply and the message recorded as "do not write to me" ask nothing.
  // What was there when a ticket was last solved was settled then.
  const {results}=await env.DB.prepare(`WITH thread AS MATERIALIZED (
-   SELECT c.id,c.project_id,c.subject,c.resolved_at,NULL merged_after,1 reached,1 visible,${refused('c')} refused FROM conversations c WHERE c.project_id=?1 AND c.id=?2
+   SELECT c.id,c.project_id,c.subject,c.resolved_at,NULL merged_after,1 reached,1 visible,${refusedMessageSql('c')} refused FROM conversations c WHERE c.project_id=?1 AND c.id=?2
    UNION ALL SELECT s.id,s.project_id,s.subject,s.resolved_at,merged.target_revision,
     s.contact_id=c.contact_id OR EXISTS(SELECT 1 FROM conversation_participants cp WHERE cp.conversation_id=c.id AND cp.contact_id=s.contact_id),
-    ?3 IS NULL OR ${ticketScopeSql('?3','s')},${refused('s')}
+    ?3 IS NULL OR ${ticketScopeSql('?3','s')},${refusedMessageSql('s')}
    FROM conversation_merges merged JOIN conversations c ON c.id=merged.target_id AND c.project_id=merged.project_id JOIN conversations s ON s.id=merged.source_id AND s.project_id=merged.project_id
    WHERE merged.project_id=?1 AND merged.target_id=?2 AND merged.undone_at IS NULL
     AND NOT EXISTS(SELECT 1 FROM conversation_resolutions done WHERE done.conversation_id=c.id

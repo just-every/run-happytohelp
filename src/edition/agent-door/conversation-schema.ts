@@ -1,5 +1,6 @@
 import {conversationId,targetId} from './input'
 import {scheduledFilter,scheduledRowSchema} from './scheduled-read'
+import {mergedWaitingSchema} from './merged-waiting'
 
 export const mailStopFilters=['requester_changed'] as const
 export const stoppedReplyLimit=20
@@ -43,13 +44,13 @@ export const listOutput={
   needs_reply_message_id:{...nullableId,description:'Pass with id to happytohelp.conversations.read for the exact current inbound turn.'},
   moved_in:{type:'object',description:'Only with moved_in. From the imported history: last_turn is customer or staff, at is when, Unix milliseconds. source and source_ticket_id name the ticket there. Without source_ticket_id the ticket began here, and its copy there brought the message back. An imported claim, not a delivery or answer recorded here.',properties:{last_turn:{type:'string',enum:['customer','staff']},at:{type:'integer'},source:{type:'string'},source_ticket_id:{type:'string'}}},
   other_desk:{type:'object',description:'Only on a ticket brought in from another product. The customer may still be served there, and an answer from here does not show there: read note before you draft. source and source_ticket_id name the ticket there; a mailbox has no ticket number. status is its status there at the last import. written_at is when the latest public message was written there, Unix milliseconds, null when it was written here. status_note says so when somebody here has given the ticket another status.',properties:{source:{type:'string'},source_ticket_id:{type:'string'},status:{type:'string'},written_at:{type:['integer','null']},status_note:{type:'string'},note:{type:'string'}},required:['source','status','written_at','note'],additionalProperties:false},
-  scheduled_reply:scheduledRowSchema,
+  scheduled_reply:scheduledRowSchema,merged_waiting:mergedWaitingSchema,
   needs_reply_message_revision:{type:['integer','null'],description:'Inbound revision, independent of the ticket frontier.'},
   reply_state:{type:'string',enum:['unanswered','answered','unknown'],description:'Public staff response after latest inbound in complete native history. Answered describes order only. Check request_resolution separately from ticket status and delivery. Gaps leave this unknown.'},
   request_resolution:requestResolutionSchema,
   latest_inbound_at:{type:['integer','null'],description:'Latest customer turn in complete history, Unix milliseconds.'},
   latest_reply_at:{type:['integer','null'],description:'Latest public staff or agent reply in complete history, Unix milliseconds. Null if there is none or the history is unknown. Not proof of delivery.'},
-  continuous_wait_since:{type:['integer','null'],description:'First continuously unanswered inbound after the last staff response, Unix milliseconds. Null if answered or unknown.'},
+  continuous_wait_since:{type:['integer','null'],description:'First continuously unanswered inbound after the last staff response, Unix milliseconds. Null if answered or unknown. A question on a merged ticket counts.'},
   waiting_since:{type:['integer','null'],description:'Creation time of that message in Unix milliseconds, null when no reply is due.'},
  stopped_replies:{type:'array',maxItems:stoppedReplyLimit,description:'Only with mail_stopped. Newest affected replies first, at most 20 per page. Pass message_id as stopped_message_id with id to happytohelp.conversations.read for that exact reply.',items:{type:'object',properties:{
   message_id:targetId,message_revision:{type:'integer'},created_at:timestamp,

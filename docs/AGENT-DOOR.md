@@ -1667,7 +1667,9 @@ order, most recently updated first, then ascending ticket ID for ties. Add
 A business may still answer in another product, such as Zendesk. A customer who wrote
 there is in this list too, once a pull or an upload brings the message in: from 30 days
 before you began to follow it, or after a move from the day of the move. The first page
-counts tickets open there for longer in `older_waiting`. Such a row has `other_desk` with the ticket's number
+names tickets open there for longer in `older_waiting`: up to 20 in `tickets`, longest wait
+first, each with its `id` here and its `source_ticket_id` there. `more` counts the rest, and
+only tickets the caller may read are counted or named. A row from the other desk has `other_desk` with the ticket's number
 there, its status and the time of the message. An answer from here does not show there.
 To bring in what is new, call `happytohelp.import.zendesk.pull` about once an hour, then
 read `happytohelp.import.zendesk.status`. The first pull waits for one yes from the owner,
@@ -2009,7 +2011,14 @@ view cannot point to a request. The field grants no permission to reply.
 
 New or Open unresolved tickets can be waiting. A public answer ends the wait.
 System notices, automatic inbound mail and private notes do not answer it.
-Erased turns, moved-in messages and merged sources cannot establish a wait.
+Erased turns and moved-in messages cannot establish a wait.
+
+A question on a ticket that was merged into this one still waits, whatever the status of
+the surviving ticket. The row then has `merged_waiting`, with the merged ticket, its first
+unanswered message and the time. `needs_reply_message_id` is null unless this ticket has a
+waiting question of its own. Read the merged ticket by `ticket_id`. If `reply_here_reaches`
+is true, a public reply on this ticket ends the wait. If it is false, the reply would go to
+somebody else, and the wait stays until the merge is undone or the ticket is solved.
 When a customer reopens a Solved ticket, look for the new turn.
 
 Use the row's `id` and `needs_reply_message_id` with
@@ -2371,7 +2380,8 @@ conversation read and draft scopes, and work with sending off.
 4. `happytohelp.switch_on.outside` records an answer you know was sent another
    way, or that nobody answered. If the customer wrote again after that answer,
    use the `id` of the message it answered. If you do not know, record nothing:
-   the page says so.
+   the page says so. An `at` before the customer's message is kept and shown, with
+   `outside.before_message`, but the row counts as unknown.
 5. When you have finished recording, `happytohelp.switch_on.read` with
    `{"view":"not_judged"}` returns every recorded message with your answer, the real one, `before`, what your team had last
    told that customer, and `happytohelp`, what HappyToHelp itself would have done. Record each
@@ -2956,7 +2966,10 @@ Saving requires `id`, `content`, `draft_id` (null only for an empty slot),
 `idempotency_key`. Read `happytohelp.drafts.read` first and use its `usage_id` as
 `draft_id` when replacing a draft. That opaque version also protects a draft
 created by a native macro. A stale edit refuses; different sponsors have separate
-slots. A successful write returns identifiers only. Read the content afresh with
+slots. A save replaces the whole draft. After a refusal keep your text, read the ticket
+and the draft again, put your change into the latest draft text and save the combined
+text with the new `usage_id`. Sending your old text with the new version would remove what
+somebody corrected in between. A successful write returns identifiers only. Read the content afresh with
 `happytohelp.drafts.read` or the existing native staff composer. Retrying a prior
 successful key returns its receipt without rolling back a newer edit. There are
 no attachments in this tool. Saving never creates a message, queues mail or calls

@@ -15,6 +15,16 @@ import {STAFF_EVIDENCE_CARRIED} from './staff-review'
 import {LIMITS,MAPPING_REVISION,MAPPING_VERSION,recordKey,RECORD_LIMITS,type Run,type PreparedMapping,type SourceClaim} from './types'
 /** The words a report link shows for an imported record: its subject, name or title. */
 function targetLabel(value:any){const t=value?.tables??{},label=t.companies?.[0]?.name||t.move_in_conversations?.[0]?.subject||t.contacts?.[0]?.name||t.contacts?.[0]?.email||t.knowledge_articles?.[0]?.title||t.macros?.[0]?.title||t.knowledge_categories?.[0]?.name||t.workspace_tags?.[0]?.name||t.workflow_rules?.[0]?.name||t.sla_policies?.[0]?.name||t.workflow_calendars?.[0]?.name||t.ticket_groups?.[0]?.name||t.ticket_views?.[0]?.name||t.ticket_fields?.[0]?.name||(t.request_forms?.[0]?JSON.parse(t.request_forms[0].config_json).title:null);return typeof label==='string'&&label.trim()?label.trim().slice(0,120):undefined}
+/** When the newest message or note in a Zendesk file was written: whoever compares it with the old desk must know where the file ends. */
+function newestMessageAt(run:Run,source:SourceBundle){
+ if(run.vendor!=='zendesk')return
+ let newest=-Infinity
+ for(const {kind,payload} of source.records){
+  const p=payload as any,times=kind==='ticket'?[p.created_at,...(Array.isArray(p.comments)?p.comments.map((comment:any)=>comment?.created_at):[])]:kind==='ticket_comment'?[p.created_at]:[]
+  for(const time of times){const at=typeof time==='string'?Date.parse(time):NaN;if(at>newest)newest=at}
+ }
+ return Number.isFinite(newest)?newest:undefined
+}
 export interface ChildPlan {ordinal:number;key:string;fingerprint:string;total:number;bytes:number}
 export interface ReviewManifest {version:1;projectId:string;actorId:string;vendor:string;mappingVersion:string;mappingRevision?:number;batches:ChildPlan[];contacts?:PublicationContact[];people?:string[];retainedSources?:SourceClaim[];categories?:PublicationCategory[];staffRole?:'admin'|'operator';reviewNumber?:number;original:CustodyFile;artifacts:CustodyFile[];diagnostics:any[];fingerprint:string}
 export function reviewFingerprint(manifest:Omit<ReviewManifest,'fingerprint'>|ReviewManifest){const {fingerprint:_,...content}=manifest as ReviewManifest;return sha256(canonicalJson(content))}
@@ -128,5 +138,5 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
   return {id:r.sourceId,name,role,state,access:decision?.targets.some((target:{kind:string})=>target.kind==='staff')?'carry':'held',...(reason?{reason}:{})}
  }),report=JSON.stringify({diagnostics,decisions,...(staff.length?{staff}:{})}),reportRef={key:objectKey(run,`report/${manifest.fingerprint}`),sha256:sha256(report)}
  await putPrivateAll(env,run,[...batches.map(child=>child.key),key,reportRef.key],index=>{if(index===batches.length)return canonicalJson(manifest);if(index>batches.length)return report;const {plan,body}=childPlan(records.slice(...ranges[index]));if(plan.fingerprint!==batches[index].fingerprint)throw new Error('review_plan_changed');return body},{httpMetadata:{contentType:'application/json'}})
- await updateRun(env,run,{state:'ready',review_fingerprint:manifest.fingerprint,total:batches.reduce((n,batch)=>n+batch.total,0),plan_json:JSON.stringify({fingerprint:manifest.fingerprint,mappingRevision:MAPPING_REVISION,counts,duplicateRecords:duplicates,report:reportRef}),cursor:0})
+ await updateRun(env,run,{state:'ready',review_fingerprint:manifest.fingerprint,total:batches.reduce((n,batch)=>n+batch.total,0),plan_json:JSON.stringify({fingerprint:manifest.fingerprint,mappingRevision:MAPPING_REVISION,counts,duplicateRecords:duplicates,newestMessageAt:newestMessageAt(run,source),report:reportRef}),cursor:0})
 }

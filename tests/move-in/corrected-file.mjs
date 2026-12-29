@@ -9,6 +9,6 @@ export function correctedFile(corrected){
   user(31,'Fictional Buyer'),user(32,'Fictional Control'),user(33,'Fictional Teammate','agent'),
   ticket(7312,'Wood selection',31,[comment(81001,'Please advise',1,31),comment(81002,corrected?'Cedar':'Pine',2,33),
    ...corrected?[comment(81003,'Check inventory privately',3,33,false),comment(81004,'Ready for collection',4,33)]:[]]),
-  ticket(73120,'Other selection',32,[comment(82001,'Elm',1,32),comment(82002,'Control team only',2,33,false)]),
+  ticket(73120012,'Other selection',32,[comment(82001,'Elm',1,32),comment(82002,'Control team only',2,33,false)]),
  ].map(JSON.stringify).join('\n')+'\n')
 }

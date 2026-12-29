@@ -26,7 +26,7 @@ On the ticket you want to keep, select **Merge ticket**. Enter the source ticket
 
 The surviving operator thread includes the source histories. Customer access stays tied to each ticket's original identity. When the same customer owns both tickets, their widget follows the surviving ticket. A merge never grants one customer access to another customer's history.
 
-A question that still waited on the source keeps waiting on the survivor, and solving the survivor names it first. A reply on the survivor does not reach the source's customer when that is somebody else, so their question stays listed until you solve anyway. To answer them on their own ticket, undo the merge before either ticket changes again.
+A question that still waited on the source keeps waiting on the survivor, and solving the survivor names it first. The Inbox row says **Merged question waits**, the Ticket panel says since when, and the agent's waiting list keeps the survivor with that time, whatever its status. The next public reply on the survivor ends the wait. Its response target counts from the question, or from the last answer the survivor had before the merge. A reply on the survivor does not reach the source's customer when that is somebody else, so their question stays listed until you solve anyway, and the survivor gets no response target for it. To answer them on their own ticket, undo the merge before either ticket changes again.
 
 Open **Merge history → Undo merge** to restore the source to the queue. Undo is refused if either ticket changed or partner activity advanced after the merge. Review the retained history when undo is unsafe.
 

@@ -3,7 +3,8 @@ import type {WorkflowCalendar} from './calendars'
 import type {SlaPolicy} from './sla-policy'
 
 export type SlaMetric='first_response'|'next_response'|'resolution'|'unattended'
-export type SlaClock={metric:SlaMetric;cycle:number;started_at:number;due_at:number|null;remaining_minutes:number;completed_at:number|null;breached:boolean;spent_ms:number;target_ms:number;breached_at:number|null}
+export type SlaClock={metric:SlaMetric;cycle:number;started_at:number;due_at:number|null;remaining_minutes:number;completed_at:number|null;breached:boolean;spent_ms:number;target_ms:number;breached_at:number|null;
+ /** Of a response target that ended: whether a public answer ended it, or Solved or Closed did. */answered?:boolean}
 export type SlaState={reply_order?:number;status:string;pause_reason:string|null;clocks:SlaClock[];cursor_at:number;response_count:number;resolution_count:number;waiting:boolean;customer_started:boolean}
 export type SlaEvent={id:number;at:number;kind:string;after_json:string;before_json:string|null}
 const MINUTE=60000
@@ -15,7 +16,12 @@ function start(state:SlaState,metric:SlaMetric,cycle:number,at:number,minutes:nu
  state.clocks.push({metric,cycle,started_at:at,due_at:null,remaining_minutes:minutes,completed_at:null,breached:false,spent_ms:0,target_ms:minutes*MINUTE,breached_at:null})
 }
 function active(state:SlaState,metric:SlaMetric){return state.clocks.find(c=>c.metric===metric&&c.completed_at===null)}
-function finishResponse(state:SlaState,at:number){for(const clock of state.clocks)if(clock.completed_at===null&&clock.metric!=='resolution')clock.completed_at=at;state.waiting=false}
+function finish(clock:SlaClock,at:number,answered:boolean){clock.completed_at=at;if(clock.metric!=='resolution')clock.answered=answered}
+/** Only a public answer meets a response target. One in the same moment as Solved still counts. */
+function finishResponse(state:SlaState,at:number){
+ for(const clock of state.clocks)if(clock.metric!=='resolution'&&(clock.completed_at===null||clock.completed_at===at))finish(clock,at,true)
+ state.waiting=false
+}
 export function advanceSla(state:SlaState,policy:SlaPolicy,calendar:WorkflowCalendar,to:number){
  const from=state.cursor_at
  if(to<from)return
@@ -35,7 +41,6 @@ export function advanceSla(state:SlaState,policy:SlaPolicy,calendar:WorkflowCale
 function ensureResolution(state:SlaState,policy:SlaPolicy,at:number){if(!active(state,'resolution'))start(state,'resolution',++state.resolution_count,at,policy.resolution_minutes)}
 function customerWaiting(state:SlaState,policy:SlaPolicy,at:number,reopened=false){
  if(state.waiting&&!reopened)return
- if(reopened)finishResponse(state,at)
  state.waiting=true
  const first=state.response_count===0&&!state.clocks.some(c=>c.metric==='first_response')&&!reopened
  start(state,first?'first_response':'next_response',++state.response_count,at,first?policy.first_response_minutes:policy.next_response_minutes)
@@ -45,7 +50,7 @@ function transition(state:SlaState,policy:SlaPolicy,next:string,at:number){
  const previous=state.status
  state.status=next
  if(terminal(next)&&!terminal(previous)){
-  for(const clock of state.clocks)if(clock.completed_at===null)clock.completed_at=at
+  for(const clock of state.clocks)if(clock.completed_at===null)finish(clock,at,false)
   state.waiting=false
  }else if(!terminal(next)&&terminal(previous)&&state.customer_started){
   ensureResolution(state,policy,at);customerWaiting(state,policy,at,true)
@@ -61,6 +66,10 @@ export function applySlaEvent(state:SlaState,policy:SlaPolicy,calendar:WorkflowC
  }else if(event.kind==='customer_reply'&&!after.is_note){
   const next=after.status_category??(['pending','on_hold','solved'].includes(state.status)?'open':state.status)
   transition(state,policy,next,event.at)
+  state.customer_started=true
+  if(!terminal(state.status)){ensureResolution(state,policy,event.at);customerWaiting(state,policy,event.at)}
+ }else if(event.kind==='merged_question'){
+  // The customer of a merged ticket waits here now. Whoever solved this ticket since has settled it.
   state.customer_started=true
   if(!terminal(state.status)){ensureResolution(state,policy,event.at);customerWaiting(state,policy,event.at)}
  }else if(after.status_category)transition(state,policy,after.status_category,event.at)

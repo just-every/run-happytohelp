@@ -21,11 +21,11 @@ async function firstHour(){
   assert.deepEqual(await copies(),[0,1],'an answer that repeats an article comes in word for word')
   const {pull,next}=await call('import.zendesk.status');assert.equal(pull.state,'done');assert.equal(pull.read_from,ago(90).slice(0,10));assert.match(next,/oldest_first/)
   const list=async args=>call('conversations.list',{needs_reply:true,oldest_first:true,...args}),numbers=page=>page.conversations.map(row=>Number(row.other_desk.source_ticket_id))
-  const page=await list();assert.deepEqual(numbers(page),[ten,two]);assert.equal(page.older_waiting.count,1);assert.equal(page.older_waiting.oldest_at,Date.parse(desk.tickets.get(month).comments[0].created_at))
+  const page=await list();assert.deepEqual(numbers(page),[ten,two]);assert.equal(page.older_waiting.count,1);assert.deepEqual([page.older_waiting.tickets.map(t=>t.source_ticket_id),page.older_waiting.more],[[String(month)],0]);assert.equal((await call('conversations.read',{id:page.older_waiting.tickets[0].id})).ticket.id,page.older_waiting.tickets[0].id);assert.equal(page.older_waiting.oldest_at,Date.parse(desk.tickets.get(month).comments[0].created_at))
   const one=await list({limit:1}),rest=await list({limit:1,cursor:one.next_cursor});assert.deepEqual([numbers(one),numbers(rest),rest.next_cursor],[[ten],[two],null])
   assert.equal(await f.ticket(years),undefined,'an account of many years does not hold up the first hour')
   // The owner's own pull still brings everything, and later ones go on from it.
-  assert.equal((await f.ownerPull()).state,'applied');assert.equal((await f.ticket(years)).other_desk.status,'open');assert.equal((await list()).older_waiting.count,2);assert.equal((await f.ticket(done)).status,'solved')
+  assert.equal((await f.ownerPull()).state,'applied');assert.equal((await f.ticket(years)).other_desk.status,'open');assert.deepEqual((await list()).older_waiting.tickets.map(t=>Number(t.source_ticket_id)),[years,month]);assert.equal((await f.ticket(done)).status,'solved')
   desk.writes(done,owner,article);assert.equal((await f.pull()).pull.read_from,undefined);assert.deepEqual(numbers(await list()),[ten,two])
   assert.deepEqual(await copies(),[0,1,1],'and so does the same answer given again since, once')
   assert.deepEqual(f.left(),[],'nobody hears of it')

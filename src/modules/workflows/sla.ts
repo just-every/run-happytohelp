@@ -9,6 +9,7 @@ import {calendarData,type WorkflowCalendar} from './calendars'
 import {policyData,policyMatches,type SlaPolicy} from './sla-policy'
 import {applySlaEvent,advanceSla,newSlaState,slaNextCheck,type SlaState} from './sla-clocks'
 import {slaEvents,slaEventSources} from './sla-events'
+import {slaAnsweredSql,slaOutcomeSql,type SlaOutcome} from './sla-outcome'
 import {desiredSlaAlerts,slaAlertStatements,type SlaAlertTicket} from './sla-alerts'
 
 export function slaAlertData(row:any){return {...row}}
@@ -70,11 +71,12 @@ export async function ticketSla(env:Env,projectId:string,id:string){
  if(ticket.finished)await ensureSlaHistory(env,{ids:[id]})
  else await syncSlaTickets(env,[id])
  const [row,alerts]=await Promise.all([
-  env.DB.prepare(`SELECT s.*,(${legacySlaSql}) updating FROM ticket_sla_state s WHERE project_id=? AND conversation_id=?`).bind(projectId,id).first<any>(),
+  env.DB.prepare(`SELECT s.*,(${legacySlaSql}) updating,(SELECT json_group_array(json_object('answered',${slaAnsweredSql()},'outcome',${slaOutcomeSql('?3')}) ORDER BY j.key) FROM json_each(s.state_json,'$.clocks') j) endings
+   FROM ticket_sla_state s WHERE project_id=?1 AND conversation_id=?2`).bind(projectId,id,workflowNow(env)).first<any>(),
   env.DB.prepare('SELECT * FROM sla_alerts WHERE project_id=? AND conversation_id=? ORDER BY created_at DESC,id').bind(projectId,id).all<any>()
  ])
  requireSlaHistory(!!row?.updating)
  if(!row)return {policy:null,calendar:null,pause_reason:null,clocks:[],alerts:alerts.results.map(slaAlertData)}
- const state=JSON.parse(row.state_json) as SlaState
- return {policy:JSON.parse(row.policy_json) as SlaPolicy,calendar:JSON.parse(row.calendar_json) as WorkflowCalendar,pause_reason:state.pause_reason,clocks:state.clocks.map(({spent_ms,target_ms,breached_at,...clock})=>clock),last_event_id:row.last_event_id,updated_at:row.updated_at,alerts:alerts.results.map(slaAlertData)}
+ const state=JSON.parse(row.state_json) as SlaState,endings=JSON.parse(row.endings) as {answered:0|1|null;outcome:SlaOutcome}[]
+ return {policy:JSON.parse(row.policy_json) as SlaPolicy,calendar:JSON.parse(row.calendar_json) as WorkflowCalendar,pause_reason:state.pause_reason,clocks:state.clocks.map(({spent_ms,target_ms,breached_at,answered:_answered,...clock},index)=>({...clock,answered:endings[index].answered===null?null:!!endings[index].answered,outcome:endings[index].outcome})),last_event_id:row.last_event_id,updated_at:row.updated_at,alerts:alerts.results.map(slaAlertData)}
 }

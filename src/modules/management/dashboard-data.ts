@@ -4,6 +4,7 @@ import {pastResolutionFeedback} from '../outcomes/operator-feedback'
 import type {Env} from '../../platform/env'
 import {messagesData} from './dashboard-messages'
 import {ticketPresentation} from '../tickets/presentation'
+import {mergedWaitSql,type MergedWait} from '../conversation-actions/merged-wait'
 import {compareValues} from './inbox-order'
 import {presentSuggestions,suggestionGenerationSql} from '../ai-support/presentation'
 export {messagesData} from './dashboard-messages'
@@ -41,11 +42,13 @@ export async function conversationsData(env:Env,rows:any[],userId:string,withHis
   env.DB.prepare(`SELECT page.value->>0 hydration_conversation_id,g.rowid sequence,g.* FROM json_each(?) page CROSS JOIN ai_generations g ON g.rowid=(SELECT latest.rowid FROM ai_generations latest WHERE latest.project_id=page.value->>1 AND latest.conversation_id=page.value->>0 AND ${suggestionGenerationSql('latest')} ORDER BY latest.rowid DESC LIMIT 1)`).bind(pairs),
   env.DB.prepare(`SELECT cp.conversation_id hydration_conversation_id,u.*,cp.id participant_id,cp.joined_via participant_joined_via,cp.conversation_id FROM contacts u JOIN conversation_participants cp ON cp.contact_id=u.id JOIN conversations c ON c.id=cp.conversation_id AND c.project_id=u.project_id WHERE cp.conversation_id IN (${selected}) ORDER BY cp.created_at,cp.id`).bind(ids),
   env.DB.prepare("SELECT o.target_id hydration_conversation_id,o.source_user_id,o.display_name FROM json_each(?) page CROSS JOIN legacy_actor_origins o ON o.project_id=page.value->>1 AND o.target_id=page.value->>0 AND o.target_table='conversations' AND o.field='assigned_to'").bind(pairs),
-  env.DB.prepare('SELECT m.source_id hydration_conversation_id,m.target_id FROM json_each(?) page CROSS JOIN conversation_merges m ON m.project_id=page.value->>1 AND m.source_id=page.value->>0 AND m.undone_at IS NULL').bind(pairs)
+  env.DB.prepare('SELECT m.source_id hydration_conversation_id,m.target_id FROM json_each(?) page CROSS JOIN conversation_merges m ON m.project_id=page.value->>1 AND m.source_id=page.value->>0 AND m.undone_at IS NULL').bind(pairs),
+  // Only a ticket that others were merged into.
+  env.DB.prepare(`SELECT c.id hydration_conversation_id,${mergedWaitSql()} merged FROM json_each(?) page CROSS JOIN conversation_merges held ON held.project_id=page.value->>1 AND held.target_id=page.value->>0 AND held.undone_at IS NULL CROSS JOIN conversations c ON c.id=held.target_id AND c.project_id=held.project_id GROUP BY c.id`).bind(pairs)
  ])
  const byId=(values:any[])=>new Map(values.map(row=>[String(row.id),row]))
  const relation=(values:any[],many=false)=>{const map=new Map<string,any>();for(const {hydration_conversation_id,...row} of values){const key=String(hydration_conversation_id);if(many){if(!map.has(key))map.set(key,[]);map.get(key).push(row)}else if(!map.has(key))map.set(key,row)}return map}
- const contacts=byId(data[0].results),agents=byId(data[1].results),unread=new Map(data[3].results.map(row=>[String(row.conversation_id),row.total])),ais=relation(data[4].results),imported=relation(data[5].results),resolutions=relation(data[7].results),generation=relation(data[8].results),participants=relation(data[9].results,true),historicalAssignments=relation(data[10].results),aliases=relation(data[11].results)
+ const contacts=byId(data[0].results),agents=byId(data[1].results),unread=new Map(data[3].results.map(row=>[String(row.conversation_id),row.total])),ais=relation(data[4].results),imported=relation(data[5].results),resolutions=relation(data[7].results),generation=relation(data[8].results),participants=relation(data[9].results,true),historicalAssignments=relation(data[10].results),aliases=relation(data[11].results),mergedWaits=relation(data[12].results)
  const [messages,histories,tickets,workflows,tags]=await Promise.all([
   messagesData(env,data[2].results,new Map(rows.map(row=>[String(row.id),row.channel]))),
   withHistory?Promise.all(rows.map(row=>pastResolutionFeedback(env,row.project_id,row.id,userId))):Promise.resolve([]),
@@ -57,7 +60,8 @@ export async function conversationsData(env:Env,rows:any[],userId:string,withHis
  const lastMessages=byId(messages)
  return rows.map((row,index)=>{
   const key=String(row.id),contact=person(contacts.get(String(row.contact_id))),agent=row.assigned_to?person(agents.get(String(row.assigned_to))):null,last=lastMessages.get(String(row.last_message_id)),ai=ais.get(key)||null
-  return {...row,historical_assignment:historicalAssignments.get(key)||null,...tickets.get(key),...workflows.get(key),merged_into:aliases.get(key)?.target_id??null,imported:imported.get(key)||null,tags:tags.get(key)||[],resolution:resolution(resolutions.get(key)),...(withHistory?{resolutionHistory:histories[index]}:{}),contact,agent,agent_id:agent?.id,ai,ai_id:ai?.id||null,metadata:{suggestions:presentSuggestions(generation.get(key))},last_message_at:last?.created_at||null,last_message:last||null,created_at:iso(row.created_at),updated_at:iso(row.updated_at),resolved_at:iso(row.resolved_at),unread_contact_messages_count:unread.get(key)||0,participants:(participants.get(key)||[]).map((p:any)=>participantData(p,{id:p.participant_id,conversation_id:row.id,joined_via:p.participant_joined_via}))}
+  const waits=JSON.parse(mergedWaits.get(key)?.merged??'null') as MergedWait|null
+  return {...row,merged_question:waits&&{since:iso(waits.since),reply_here_reaches:!!waits.reached},historical_assignment:historicalAssignments.get(key)||null,...tickets.get(key),...workflows.get(key),merged_into:aliases.get(key)?.target_id??null,imported:imported.get(key)||null,tags:tags.get(key)||[],resolution:resolution(resolutions.get(key)),...(withHistory?{resolutionHistory:histories[index]}:{}),contact,agent,agent_id:agent?.id,ai,ai_id:ai?.id||null,metadata:{suggestions:presentSuggestions(generation.get(key))},last_message_at:last?.created_at||null,last_message:last||null,created_at:iso(row.created_at),updated_at:iso(row.updated_at),resolved_at:iso(row.resolved_at),unread_contact_messages_count:unread.get(key)||0,participants:(participants.get(key)||[]).map((p:any)=>participantData(p,{id:p.participant_id,conversation_id:row.id,joined_via:p.participant_joined_via}))}
  })
 }
 /** Each conversation's tags ({id,name}) in tag name order (normalized_name, BINARY: code point order), from its

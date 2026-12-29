@@ -470,7 +470,9 @@ export async function comparisonJourney(){
    await app.sql("UPDATE move_in_message_sources SET source_time=NULL,time_provenance='conversation-created-context' WHERE message_id=?",imported.message_id)
    await write(outside,other,{...answer,at:now-1000})
    const limited=await read('looked',7)
-   assert.deepEqual([limited.comparison.team,limited.comparison.missing_time],[{seconds:5,answers:1},2])
+   assert.deepEqual([limited.comparison.team,limited.comparison.missing_time,limited.comparison.answered],[{seconds:5,answers:1},1,2])
+   // An answer from before the customer wrote answers something else: shown on the row, counted as unknown.
+   const early=limited.turns.find(row=>row.message_id===other.message_id).actual;assert.equal(early.outside.before_message,true)
    assert.equal(limited.turns.find(row=>row.message_id===imported.message_id).actual.elapsed_seconds,null)
    // An action without a reply can be judged as service. There are no words to grade.
    await write(propose,other,{would:'act',action:'Ask the warehouse.'})
@@ -489,7 +491,7 @@ export async function comparisonJourney(){
   assert.equal((await app.first('SELECT count(*) n FROM outside_tickets WHERE project_id=?',owner.projectId)).n,1)
   const reached=app.requests.length
   for(const report of [await native(base+'?days=7'),await read('looked',7),await native(base+'/on?days=7'),await call(dryRun,{days:7})]){
-   assert.deepEqual([report.comparison.rows,report.comparison.answered],[5,3])
+   assert.deepEqual([report.comparison.rows,report.comparison.answered],[5,2])
   }
   assert.equal(app.requests.length,reached)
  }finally{await app.close()}

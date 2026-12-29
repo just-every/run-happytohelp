@@ -884,8 +884,8 @@ while Zendesk has them as New or Open. Each such row has `other_desk`:
 
 Once the agent has the owner's yes, messages count from 30 days before the first
 import from Zendesk that still stands. So whoever is waiting when you begin is in the
-list. Tickets left open there for longer are counted in `older_waiting` on the first page.
-`{"moved_in":true}` lists them. Ask the owner whether they still need an answer.
+list. Tickets left open there for longer are named in `older_waiting` on the first page, up
+to 20 of them by number, with `more` for the rest. `{"moved_in":true}` lists them all. Ask the owner whether they still need an answer.
 
 Without that yes, as after a move, messages count only from the start of that import,
 or from one day before the first uploaded file was applied. A file is read some time
@@ -1159,12 +1159,14 @@ IDs must be positive safe integers or canonical positive decimal strings. String
 ### Recover a corrected Zendesk upload
 
 **Complete** means that the approved work finished. Read **Needs fixing** too.
+If some of the file's tickets are not in your Inbox when you open the review, the heading
+says how many are, such as **0 of 9 tickets in your Inbox**.
 When an owner’s upload flags a changed Zendesk ticket as a conflict, Move in
 skips the **whole ticket**, including any new replies and
 private notes in it. A private note can explain a correction to the team. It
 does not change what the public reply says.
 
-1. Search the Inbox by original Zendesk number. Read the public replies
+1. Search the Inbox by original Zendesk number, with or without `#`. Read the public replies
    and private notes separately. Check an unchanged ticket from the same
    file too. **Inspect import** opens the earlier import if it belongs to you.
 2. **Do not undo live work to correct a ticket.** **Undo whole import** can
@@ -1191,6 +1193,9 @@ does not change what the public reply says.
    A ticket absent from the file needs its own complete source and review.
    Erased records cannot be restored this way.
 6. Check both the corrected and unchanged tickets in the Inbox again.
+   **Newest message in this file** says where the file ends, in your browser's time
+   zone. Tickets and replies written later in Zendesk are not in it. A review from
+   before 0.4.160 does not say it until you choose **Review again**.
    **Inbox check** looks up numbers within your access. Finding the same
    number does not verify the words. Download a fresh workspace JSON export
    and check its `scope` and `exportedAt`. Match the conversation ID at the

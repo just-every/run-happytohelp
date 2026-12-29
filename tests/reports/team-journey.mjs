@@ -3,6 +3,12 @@ import {assertReportProjection} from './cohort-projection.mjs'
 import {startApp} from '../journeys/kit/app.mjs'
 import {seedReportFixture,reportDates,reportStart,reportEnd,insert} from '../helpers/reports-team-fixture.mjs'
 
+/** Every fixture clock has ended: late, by an answer in time, or by Solved with nobody having answered. */
+function slaFigures(clocks){
+ const breached=clocks.filter(c=>c.breached).length,ended_without_answer=clocks.filter(c=>!c.breached&&c.answered===false).length,met=clocks.length-breached-ended_without_answer,denominator=met+breached
+ return {met,breached,pending:0,ended_without_answer,denominator,rate:denominator?met/denominator:null}
+}
+
 export async function teamReportsJourney(){
  const sent=[]
  const app=await startApp({captureQueue:true,bindings:{EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'fixture-key',EMAIL_FROM:'support@example.test'},outbound:async(request,entry)=>{assert.equal(new URL(request.url).hostname,'api.resend.com');sent.push(JSON.parse(entry.body));return Response.json({id:'report-mail-'+sent.length})}})
@@ -37,7 +43,7 @@ export async function teamReportsJourney(){
   assert.equal(report.backlog.buckets.reduce((n,r)=>n+r.count,0),report.backlog.total)
   const age=raw.filter(t=>!['solved','closed'].includes(t.status_category)).map(t=>report.generatedAt-t.created_at)
   assert.deepEqual(report.backlog.buckets.map(b=>b.count),[age.filter(x=>x<86400000).length,age.filter(x=>x>=86400000&&x<259200000).length,age.filter(x=>x>=259200000&&x<604800000).length,age.filter(x=>x>=604800000&&x<2592000000).length,age.filter(x=>x>=2592000000).length])
-  for(const metric of ['first_response','next_response','resolution']){const clocks=fixture.slaRows.flatMap(s=>JSON.parse(s.state_json).clocks).filter(c=>c.metric===metric),breached=clocks.filter(c=>c.breached).length;assert.deepEqual(report.sla[metric],{met:clocks.length-breached,breached,pending:0,total:clocks.length,denominator:clocks.length,rate:(clocks.length-breached)/clocks.length})}
+  for(const metric of ['first_response','next_response','resolution']){const clocks=fixture.slaRows.flatMap(s=>JSON.parse(s.state_json).clocks).filter(c=>c.metric===metric),figures=slaFigures(clocks);assert.ok(metric==='resolution'?!figures.ended_without_answer:metric!=='first_response'||figures.ended_without_answer);assert.deepEqual(report.sla[metric],{...figures,total:clocks.length})}
   assert.equal(report.reopens.reopened,raw.filter(t=>t.reopened).length)
   assert.equal(report.reopens.rate,fixture.tickets.filter(t=>t.reopened).length/fixture.tickets.filter(t=>t.wasResolved).length)
   const totalMs=fixture.timerRows.reduce((n,t)=>n+t.ended_at-t.started_at,0)
@@ -113,7 +119,7 @@ export async function teamReportsJourney(){
    const row=expected.breakdowns[dimension][i]
    for(const path of ['tickets','firstResponse.count','firstResponse.median','firstResolution.count','csat.positive','csat.rated','ai.handedOff','ai.failed','ai.uncertain','sla.resolution.denominator','reopens.denominator','reopens.reopened']){const value=path.split('.').reduce((value,key)=>value[key],row);assert.ok(csv.includes(`"breakdowns.${dimension}.${i}.${path}","${value===null?'null':value}"`),'scheduled CSV includes '+dimension+' '+path)}
   }
-  for(const metric of ['first_response','next_response','resolution'])for(const key of ['met','breached','pending','total','denominator','rate'])assert.ok(csv.includes(`\"sla.${metric}.${key}\",\"${expected.sla[metric][key]===null?'null':expected.sla[metric][key]}\"`))
+  for(const metric of ['first_response','next_response','resolution'])for(const key of ['met','breached','pending','ended_without_answer','total','denominator','rate'])assert.ok(csv.includes(`\"sla.${metric}.${key}\",\"${expected.sla[metric][key]===null?'null':expected.sla[metric][key]}\"`))
   for(const key of ['resolved','denominator','reopened','events','rate'])assert.ok(csv.includes(`\"reopens.${key}\",\"${expected.reopens[key]===null?'null':expected.reopens[key]}\"`))
   for(const key of ['total_ms','session_count'])assert.ok(csv.includes(`\"handleTime.${key}\",\"${expected.handleTime[key]}\"`))
   const deliveries=await app.sql('SELECT state FROM report_schedule_deliveries WHERE schedule_id=?',schedule.id)
@@ -215,8 +221,8 @@ function assertBreakdowns(report,fixture,companyId,accountTickets){
   assert.equal(row.ai.failed,indices.filter(i=>i%7===0).length);assert.equal(row.ai.uncertain,row.ai.failed)
   assert.equal(row.ai.outcomeUnknown,indices.filter(i=>!['solved','closed'].includes(fixture.tickets[i].status_category)).length)
   for(const metric of ['first_response','next_response','resolution']){
-   const clocks=indices.flatMap(i=>JSON.parse(fixture.slaRows[i].state_json).clocks).filter(c=>c.metric===metric),denominator=clocks.length,breached=clocks.filter(c=>c.breached).length,met=denominator-breached
-   assert.deepEqual(row.sla[metric],{met,breached,pending:0,denominator,rate:denominator?met/denominator:null},dimension+' SLA '+metric)
+   const clocks=indices.flatMap(i=>JSON.parse(fixture.slaRows[i].state_json).clocks).filter(c=>c.metric===metric)
+   assert.deepEqual(row.sla[metric],slaFigures(clocks),dimension+' SLA '+metric)
   }
  }
 }

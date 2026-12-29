@@ -8,6 +8,7 @@ import {unknownTurn} from './conversation-id'
 import {ticketScopeSql} from '../../modules/access/ticket-scope'
 import {contactAvailableSql} from '../../modules/conversations/contact-privacy'
 import {writableConversationSql} from '../../modules/conversation-actions/merge-read'
+import {mergedCandidatesSql} from '../../modules/conversation-actions/merged-wait'
 import {livePortalContact} from '../../modules/portal/identity'
 import {realContactSql} from '../../modules/customers/no-requester'
 import {selectedTarget} from './local-credentials'
@@ -23,10 +24,11 @@ const contactId=(column:'m.actor_id'|'c.requester_id'|'author.value')=>`SELECT c
 
 const openHere="c.status_category IN ('new','open') AND c.resolved_at IS NULL"
 /** Every ticket somebody can be waiting on: unfinished here, or finished here and still open in the desk it
- * came from. The queue starts from these two indexed sets and asks no other ticket for its turn. Takes the
- * project twice. */
+ * came from. A merged question can wait on any surviving ticket. The queue starts from these indexed sets
+ * and asks no other ticket for its turn. Takes the project three times. */
 export const waitingCandidatesSql=`SELECT id FROM conversations INDEXED BY ticket_status_queue WHERE project_id=? AND status_category IN ('new','open') AND resolved_at IS NULL
- UNION ALL ${finishedHereOpenThereIdsSql}`
+ UNION ${finishedHereOpenThereIdsSql}
+ UNION ${mergedCandidatesSql}`
 // Select the latest public turn BEFORE checking its author. An answer, erased
 // turn or old imported message must never uncover an earlier question. A message
 // brought in counts only while the other desk is followed and still waits itself (`since` is what `waitsSince`

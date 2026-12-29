@@ -19,6 +19,8 @@ import {ownerAnswerSummary} from './owner-waiting'
 import {scheduledFilterSql,scheduledRowSql} from './scheduled-read'
 import {heardThere,leftOut} from './outside-desk-heard'
 import {olderWaitingSummary} from './older-waiting'
+import {mergedWaitSql} from '../../modules/conversation-actions/merged-wait'
+import {mergedWaits} from './merged-waiting'
 import {followedMailboxesSummary} from './followed-mailboxes'
 import {ticketUrl} from '../../modules/api-integrations/ticket-link'
 
@@ -77,18 +79,19 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
   ${requester_id===undefined&&email===undefined?'':`AND c.requester_id IN (SELECT ct.id FROM contacts ct WHERE ct.project_id=c.project_id AND ${contactWritableSql('ct')}
    ${requester_id===undefined?'':'AND ct.id=?'} ${email===undefined?'':'AND lower(ct.email)=lower(trim(?))'})`}${problem_id===undefined?'':problemTicketsSql}${source_ticket_id===undefined?'':' AND EXISTS(SELECT 1 FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id AND s.source_id=?)'}${from===undefined?'':changedSinceSql}`
  // The order of the placeholders above: visibility, then ticket, requester, email, problem, source ticket and time.
- const params=[...(needs_reply?[actor.projectId,actor.projectId]:[]),actor.projectId,q,actor.id,targets,targets,...(only?[only.ticket]:[]),...(requester_id===undefined?[]:[requester_id]),...(email===undefined?[]:[email]),...(problem_id===undefined?[]:[problem_id,actor.projectId,problem_id]),...(source_ticket_id===undefined?[]:[source_ticket_id.replace(/^#/,'')]),...(from===undefined?[]:changedSince(actor.projectId,from))]
+ const params=[...(needs_reply?[actor.projectId,actor.projectId,actor.projectId]:[]),actor.projectId,q,actor.id,targets,targets,...(only?[only.ticket]:[]),...(requester_id===undefined?[]:[requester_id]),...(email===undefined?[]:[email]),...(problem_id===undefined?[]:[problem_id,actor.projectId,problem_id]),...(source_ticket_id===undefined?[]:[source_ticket_id.replace(/^#/,'')]),...(from===undefined?[]:changedSince(actor.projectId,from))]
  // For oldest first, find the latest question once and read history only for
  // tickets that still wait. Use the same evidence to order and display them.
  // If history is incomplete, the question's time is only a sorting fallback.
- const keys=`c.id,c.revision,c.ticket_version,c.updated_at,${waitingTurnSql(since)} needs_reply_message_id
+ const keys=`c.id,c.revision,c.ticket_version,c.updated_at,${waitingTurnSql(since)} needs_reply_message_id,${mergedWaitSql()} merged_json
   ${moved_in?`,${movedInTurnSql} moved_in_json`:''}${mail_stopped?','+stopFrontierSql:''}`
  const order=oldest_first?'wait_order,c.id':'c.updated_at DESC,c.id'
  const queue=oldest_first?`WITH candidates AS MATERIALIZED (SELECT ${keys},c.project_id,c.last_message_id ${source}),
-  waiting AS MATERIALIZED (SELECT c.*,${replyEvidenceSql} evidence FROM candidates c WHERE c.needs_reply_message_id IS NOT NULL)
-  SELECT c.*,coalesce(json_extract(evidence,'$.continuous_wait_since'),
-   (SELECT latest.created_at FROM messages latest WHERE latest.id=c.needs_reply_message_id)) wait_order FROM waiting c`
-  :`SELECT ${keys} ${source} ${needs_reply?'AND needs_reply_message_id IS NOT NULL':''}`
+  waiting AS MATERIALIZED (SELECT c.*,${replyEvidenceSql} evidence FROM candidates c WHERE c.needs_reply_message_id IS NOT NULL OR c.merged_json IS NOT NULL)
+  SELECT c.*,min(coalesce(json_extract(evidence,'$.continuous_wait_since'),
+    (SELECT latest.created_at FROM messages latest WHERE latest.id=c.needs_reply_message_id),9e15),
+   coalesce(merged_json->>'since',9e15)) wait_order FROM waiting c`
+  :`SELECT ${keys} ${source} ${needs_reply?'AND (needs_reply_message_id IS NOT NULL OR merged_json IS NOT NULL)':''}`
  // Recheck the prefix, take the page and look one ticket ahead in a single
  // ordered snapshot. Only the page needs details. Count its API notes together
  // because api_notes has no index on conversation_id.
@@ -102,7 +105,7 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
     ${problemIdSql} problem_id,${automaticMailSql} automatic_json,${oldest_first?'q.evidence':replyEvidenceSql} evidence,
     ${otherDeskSql} other_desk_json,${scheduledRowSql} scheduled_json,turn.created_at waiting_since,turn.revision needs_reply_message_revision
     ${people?`,${requesterSql('c.id')} requester_json`:''}${messages?`,${latestCustomerSql} latest_json`:''}
-    ${moved_in?',q.moved_in_json':''}${mail_stopped?','+stopPageSql(only?.before):''}
+    ,q.merged_json${moved_in?',q.moved_in_json':''}${mail_stopped?','+stopPageSql(only?.before):''}
    FROM selected q CROSS JOIN conversations c ON c.id=q.id
    LEFT JOIN (SELECT conversation_id,count(*) notes FROM api_notes
     WHERE conversation_id IN (SELECT id FROM selected) GROUP BY conversation_id) api ON api.conversation_id=c.id
@@ -114,7 +117,7 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const desk=(ctx.grant && ctx.clientId==='rer-business' || isOwnKeyAgent(ctx.agent.id)) && access.key==='owner' && needs_reply && Object.keys(args).every(k=>k==='needs_reply')
   ?leftOut(env,ctx,access,actor.projectId,0):null
  const linked=env.DB.prepare('SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=? AND owner_user_id=?').bind(actor.projectId,actor.id)
- const [walk,excluded,owns]=await env.DB.batch<Frontier & {project_id:string;wait_order?:number;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null;automatic_json?:string|null;moved_in_json?:string|null;other_desk_json?:string|null;scheduled_json?:string|null;status:string}>([page,...(desk?[desk,linked]:[])])
+ const [walk,excluded,owns]=await env.DB.batch<Frontier & {project_id:string;wait_order?:number;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null;automatic_json?:string|null;moved_in_json?:string|null;other_desk_json?:string|null;scheduled_json?:string|null;merged_json?:string|null;status:string}>([page,...(desk?[desk,linked]:[])])
  const latest=owns?.results.length&&excluded!.results.length?(await heardThere(env,actor.projectId,0,1,excluded!.results as unknown as {email:string}[],true))[0]:null
  const prior=walk.results.slice(0,offset)
  if(cursor!==undefined&&(prior.length!==offset||digest!==await fingerprint(prior)))restart()
@@ -127,13 +130,15 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const unread=needs_reply&&cursor===undefined&&!only&&await stoppedMailbox(env,actor.projectId)
  const mail={...(looksAll||unread?{mail_arrival:await mailArrival(env,actor.projectId)}:{}),...(cursor===undefined&&more===undefined?await heldMailSummary(env,ctx,actor):{}),
   ...(needs_reply&&cursor===undefined&&!automatic_mail&&!moved_in&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id,scheduled_reply,from].every(value=>value===undefined)?{...await ownerAnswerSummary(env,ctx,actor),...targets===null?{...await olderWaitingSummary(env,actor,since),...await followedMailboxesSummary(env,actor.projectId)}:{}}:{})}
- return redacted({conversations:await Promise.all(conversations.map(async({project_id,wait_order,evidence,stops,stopped_json,requester_json,latest_json,automatic_json,moved_in_json,other_desk_json,scheduled_json,...row})=>{
+ const merged=await mergedWaits(env,actor,targets,conversations)
+ return redacted({conversations:await Promise.all(conversations.map(async({project_id,wait_order,evidence,stops,stopped_json,requester_json,latest_json,automatic_json,moved_in_json,other_desk_json,scheduled_json,merged_json,...row})=>{
   const excerpt=messages?await excerptOf(env,ctx,latest_json??null):null
   return {
    ...row,url:ticketUrl(env,ctx.origin,project_id,row.id),automatic_mail:JSON.parse(automatic_json??'null'),...(moved_in_json?{moved_in:JSON.parse(moved_in_json)}:{}),...inOtherDesk(other_desk_json,row.status),...(scheduled_json&&!connected?{scheduled_reply:JSON.parse(scheduled_json)}:{}),...(people?{requester:JSON.parse(requester_json??'null')}:{}),...excerpt,
    request_resolution:{state:'unverified',customer_message_id:excerpt?.excerpt_message_id??null},
    ...(stopped_json?await stoppedReplies(env,stopScope,row.id,stopped_json):{}),
    ...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,latest_reply_at:null,continuous_wait_since:null}),
+   ...merged.get(row.id)?.(evidence),
   }
  })),next_cursor,...mail,...(owns?.results.length?{kept_waiting:latest?Date.parse(latest.at):0}:{})})
 }

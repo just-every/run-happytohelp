@@ -22,8 +22,8 @@ export default function TeamReports({projectId}) {
             <div className="team-report-metrics">
                 <Metric title="Incoming tickets" value={reportCount(report.denominators.cohort)} detail="Created in this range"/>
                 <Metric title="Current backlog" value={reportCount(report.backlog.total)} detail={`Oldest ${reportDuration(report.backlog.oldest_age_ms)}`}/>
-                <Metric title="First response SLA" value={reportPercent(report.sla.first_response.rate)} detail={`${report.sla.first_response.met} / ${report.sla.first_response.denominator} eligible clocks`}/>
-                <Metric title="Next response SLA" value={reportPercent(report.sla.next_response.rate)} detail={`${report.sla.next_response.met} / ${report.sla.next_response.denominator} eligible clocks`}/>
+                <Metric title="First response SLA" value={reportPercent(report.sla.first_response.rate)} detail={responseDetail(report.sla.first_response)}/>
+                <Metric title="Next response SLA" value={reportPercent(report.sla.next_response.rate)} detail={responseDetail(report.sla.next_response)}/>
                 <Metric title="Resolution SLA" value={reportPercent(report.sla.resolution.rate)} detail={`${report.sla.resolution.met} / ${report.sla.resolution.denominator} eligible clocks`}/>
                 <Metric title="Reopen rate" value={reportPercent(report.reopens.rate)} detail={`${report.reopens.reopened} / ${report.reopens.denominator ?? report.reopens.resolved} resolved tickets · ${report.reopens.events} events`}/>
                 <Metric title="Handle time" value={reportDuration(report.handleTime.total_ms)} detail={`${reportCount(report.handleTime.session_count)} recorded sessions`}/>
@@ -35,6 +35,8 @@ export default function TeamReports({projectId}) {
         </>}
     </section>;
 }
+
+const responseDetail = row => `${row.met} / ${row.denominator} eligible clocks${row.ended_without_answer ? ` · ${reportCount(row.ended_without_answer)} ended without an answer` : ''}`;
 
 function Metric({title, value, detail}) {
     return <section className="team-report-metric"><h3>{title}</h3><strong>{value}</strong><p>{detail}</p></section>;

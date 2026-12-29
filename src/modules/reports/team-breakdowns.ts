@@ -1,5 +1,6 @@
 import {statement,type TeamReportContext} from './team-scope'
 import {teamDimensionsSQL} from './team-workload'
+import {slaRate} from '../workflows/sla-outcome'
 import {teamDurations,teamDimensionSla,dimensionKey} from './team-distributions'
 import {containmentEvidenceSQL,containmentClassificationSQL,containmentCounts,type Containment} from './team-containment'
 
@@ -12,7 +13,7 @@ interface Breakdown {
  csat:{rated:number;positive:number;rate:number|null}
  reopens:{resolved:number;denominator:number;reopened:number;events:number;historyUnknown:number;rate:number|null}
  ai:{closed:number;handedOff:number;assignmentHandoffs:number;failed:number;uncertain:number;outcomeUnknown:number;containment:Containment}
- sla:Record<string,{met:number;breached:number;pending:number;denominator:number;rate:number|null}>
+ sla:Record<string,ReturnType<typeof slaRate>>
 }
 
 /** Reduce each source independently before joining it to dimensions. Joining raw
@@ -52,7 +53,7 @@ export async function teamBreakdowns(context:TeamReportContext){
   const key=dimensionKey(row.dimension,row.id)
   const distribution=(values:Map<string,{count:number;median:number|null;p90:number|null}>)=>values.get(key)??{count:0,median:null,p90:null}
   const sla=services.get(key)??[]
-  const service=Object.fromEntries(['first_response','next_response','resolution'].map(metric=>{const r=sla.find(r=>r.metric===metric)??{met:0,breached:0,pending:0},denominator=r.met+r.breached;return [metric,{met:r.met,breached:r.breached,pending:r.pending,denominator,rate:denominator?r.met/denominator:null}]}))
+  const service=Object.fromEntries(['first_response','next_response','resolution'].map(metric=>[metric,slaRate(sla.find(r=>r.metric===metric)??{met:0,breached:0,pending:0,ended_without_answer:0})]))
   breakdowns[row.dimension as Dimension].push({id:row.id,label:row.label,tickets:row.tickets,firstResponse:distribution(responses),firstResolution:distribution(resolutions),reopens:{resolved:row.resolved,denominator:row.reopenDenominator,reopened:row.reopened,events:row.reopenEvents,historyUnknown:row.historyUnknown,rate:row.reopenDenominator?row.reopened/row.reopenDenominator:null},recovery:{recovered:row.recovered,notRecovered:row.notRecovered,answered:row.recovered+row.notRecovered,unknown:row.recoveryUnknown,rate:row.recovered+row.notRecovered?row.recovered/(row.recovered+row.notRecovered):null},csat:{rated:row.rated,positive:row.positive,rate:row.rated?row.positive/row.rated:null},ai:{closed:row.closed,handedOff:row.handedOff,assignmentHandoffs:row.assignmentHandoffs,failed:row.failed,uncertain:row.uncertain,outcomeUnknown:row.outcomeUnknown,containment:containmentCounts(row)},sla:service})
  }
  return breakdowns

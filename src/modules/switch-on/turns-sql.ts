@@ -36,6 +36,10 @@ export const person=(message:string)=>`NOT EXISTS(SELECT 1 FROM inbound_emails a
  AND auto.conversation_id=${message}.conversation_id AND auto.automatic=1 AND (auto.message_id=${message}.id OR auto.local_id=${message}.local_id))`
 export const answered=`r.actor_role IN ('owner','admin','operator','ai') AND ${person('r')}`
 
+/** An outside answer dated before the customer wrote answered something else. The row says so, and what happened to this
+ * message stays unknown. Times are compared by the second, because another desk gives no more. */
+export const earlyOutsideSql=(turn:string,message:string)=>`coalesce(${turn}.outside='answered' AND ${turn}.outside_at/1000<${message}.created_at/1000,0)`
+
 /** A customer message the member may read: m in conversation c. Bind the project and the member. */
 export const readableTurnSql=(project:string,member:string)=>`c.project_id=${project} AND m.conversation_id=c.id AND m.project_id=c.project_id
  AND m.actor_role='contact' AND m.erased_at IS NULL AND ${ticketScopeSql(member)} AND ${contactAvailableSql()}`
@@ -54,7 +58,7 @@ const current=`verdict_of=proposed_at AND (grade IS NULL OR real<>'')
 const turns=(among:string)=>`recorded AS MATERIALIZED (SELECT m.id message_id,m.conversation_id,m.revision,m.created_at,c.subject,c.channel,
  CASE WHEN s.left_out=1 THEN NULL ELSE s.would END would,s.left_out,s.reply,s.action,coalesce(s.needs,'') needs,s.proposed_at,s.rewritten,
  s.would='hold' AND s.needs<>'' hold_owner,s.would='hold' AND s.action<>'' hold_action,s.would='hold' AND s.reply<>'' hold_draft,
- s.verdict_of,s.verdict grade,s.verdict_why reason,${evidence('s')} evidence,s.money marked,s.outside,s.outside_text,s.outside_at,s.outside_by,
+ s.verdict_of,s.verdict grade,s.verdict_why reason,${evidence('s')} evidence,s.money marked,CASE WHEN NOT ${earlyOutsideSql('s','m')} THEN s.outside END outside,${earlyOutsideSql('s','m')} outside_early,s.outside_text,s.outside_at,s.outside_by,
  coalesce((SELECT r.id FROM messages r WHERE r.conversation_id=m.conversation_id AND r.revision>m.revision AND r.created_at>=m.created_at AND ${answered} ORDER BY r.revision LIMIT 1),
   (SELECT r.id FROM conversation_merges g JOIN conversations t ON t.id=g.target_id AND t.project_id=g.project_id
    JOIN messages r ON r.conversation_id=t.id WHERE g.project_id=c.project_id AND g.source_id=c.id AND g.undone_at IS NULL

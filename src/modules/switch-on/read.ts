@@ -5,7 +5,7 @@ import {messagesData} from '../management/dashboard-messages'
 import type {HoldCounts,HoldFlags} from './holds'
 import {knownThen} from './known'
 import {comparisonColumns,comparisonOf,elapsed,firstProposal,moneyReview,type ComparisonRow} from './comparison'
-import {oneTurnSql,orderOf,person,readableTurnSql,turnsSql,views,type View} from './turns-sql'
+import {earlyOutsideSql,oneTurnSql,orderOf,person,readableTurnSql,turnsSql,views,type View} from './turns-sql'
 
 export const pageSize=20
 const day=86400000
@@ -13,7 +13,8 @@ type Totals=HoldCounts&Record<'turns'|'looked_at'|'reply'|'act'|'hold'|'none'|'h
 interface Review extends HoldFlags,ComparisonRow {channel:string;customer:string|null;verdict_why:string|null}
 interface Row extends Review {conversation_id:string;subject:string;source:string|null
  left_out:number|null;needs:string;proposed_at:number|null
- outside:'answered'|'not_answered'|null;outside_text:string;outside_at:number|null;outside_by:string|null;customer:string;before:string|null}
+ /** Null where the recorded answer is older than the message; outside_early then says so. */
+ outside:'answered'|'not_answered'|null;outside_early:number;outside_text:string;outside_at:number|null;outside_by:string|null;customer:string;before:string|null}
 interface Reply {id:string;conversation_id:string;content:string;created_at:number;erased_at:number|null;actor_role:string;channel:string;imported:number;author_json:string|null;mail:string|null;email_status:unknown;channel_status:unknown}
 
 const count=(name:string,where:string)=>`count(*) FILTER(WHERE ${where}) ${name}`
@@ -37,7 +38,7 @@ export const customerSql=`(SELECT group_concat(part.content,char(10)||char(10) O
  AND (part.revision=turns.revision OR ${person('part')})
  AND part.revision>coalesce((SELECT max(before.revision) FROM messages before WHERE before.conversation_id=turns.conversation_id
   AND before.revision<turns.revision AND (before.actor_role NOT IN ('contact','system')
-   OR EXISTS(SELECT 1 FROM switch_on_turns told WHERE told.message_id=before.id AND told.outside='answered'))),0))`
+   OR EXISTS(SELECT 1 FROM switch_on_turns told WHERE told.message_id=before.id AND told.outside='answered' AND NOT ${earlyOutsideSql('told','before')}))),0))`
 
 // What the team had last told them by then: "it is cancelled" reads as invented to whoever does not see it was.
 const beforeSql=`(SELECT earlier.content FROM messages earlier WHERE earlier.conversation_id=turns.conversation_id AND earlier.revision<turns.revision
@@ -83,7 +84,7 @@ export async function readSwitchOn(env:Env,projectId:string,userId:string,{days=
 }
 
 function actual(row:Row,reply:Reply|undefined){
- const outside=row.outside?{state:row.outside,text:row.outside_text,at:row.outside_at,recorded_by:row.outside_by}:null
+ const outside=row.outside||row.outside_early?{state:row.outside??'answered',text:row.outside_text,at:row.outside_at,recorded_by:row.outside_by,...row.outside_early&&{before_message:true}}:null
  return {state:reply?'answered_here':row.outside==='answered'?'answered_outside':row.outside??'unknown',outside,elapsed_seconds:elapsed(row),
   reply:reply?{by:reply.actor_role==='ai'?'assistant':authorEvidence(reply.author_json).kind,text:reply.erased_at?null:reply.content,at:reply.created_at,imported:!!reply.imported,
    email:recordedMessageMail(reply.mail)??reply.email_status,channel:reply.channel_status,in_chat:reply.channel==='widget'&&!reply.erased_at}:null}

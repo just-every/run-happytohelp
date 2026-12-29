@@ -181,8 +181,34 @@ export async function waitingQueueJourney(){
   }
   await busyQueue(app.db,owner,requester,call)
   await queueHistory(f,{page,ok,refused,call,list,read,requester,at})
+  await mergedQuestions(f,requester,page)
   console.log('Signed queue passed: 101 tied, 101 newer answered, 101 newer waiting, restart and rescan, exact turn behind 1000 notices, reassignment, erasure and revocation')
  }finally{await app.close()}
+}
+
+// A merge answers nobody: the question of the merged ticket waits on the surviving one until a public reply there.
+async function mergedQuestions({app,owner,native},requester,page){
+ const p=owner.projectId,q='Merged collection',desk=`/api/dashboard/projects/${p}/conversations/`
+ const turn=(id,n,role,time)=>app.db.batch([
+  app.db.prepare('INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(`${id}-${n}`,p,id,`${id}-${n}`,role==='contact'?requester:owner.userId,role,'Synthetic turn',n,time),
+  app.db.prepare('UPDATE conversations SET revision=?,last_message_id=?,updated_at=? WHERE id=?').bind(n,`${id}-${n}`,time,id)])
+ const ticket=async(id,time,...roles)=>{
+  await app.db.prepare("INSERT INTO conversations(id,project_id,contact_id,subject,status_id,status_category,created_at,updated_at) VALUES(?,?,?,?,'open','open',?,?)").bind(id,p,requester,q,time,time).run()
+  for(const [index,role] of roles.entries())await turn(id,index+1,role,time+index*1000)
+ }
+ const version=async id=>(await native(desk+id+'/ticket')).data.ticket_version,rows=async()=>(await page({q,needs_reply:true,oldest_first:true})).conversations
+ const merge=async(source,target)=>(await native(desk+target+'/merge',{body:{source_id:source,source_version:await version(source),target_version:await version(target)}})).data
+ await ticket('merged-a',at,'contact','owner');await ticket('merged-b',at+600_000,'contact','contact')
+ for(const last of [false,true]){
+  const merged=await merge('merged-b','merged-a'),[row,...more]=await rows()
+  assert.deepEqual([row.id,more.length,row.needs_reply_message_id,row.reply_state,row.continuous_wait_since],['merged-a',0,null,'unanswered',at+600_000])
+  assert.deepEqual([row.merged_waiting.ticket_id,row.merged_waiting.message_id,row.merged_waiting.reply_here_reaches],['merged-b','merged-b-1',true])
+  if(last)break
+  await native(`${desk}merged-a/merges/${merged.id}/undo`,{body:{}})
+  assert.deepEqual((await rows()).map(row=>[row.id,row.merged_waiting]),[['merged-b',undefined]],'Undo gives the question back to its own ticket')
+ }
+ await turn('merged-a',3,'owner',Date.now());assert.deepEqual(await rows(),[],'a public reply on the surviving ticket ends the wait')
+ await ticket('merged-c',at,'contact','owner');await merge('merged-c','merged-a');assert.deepEqual(await rows(),[],'two answered tickets leave nobody waiting')
 }
 
 // Latest questions arrive in the opposite order from the waits. Count the

@@ -3,6 +3,10 @@ import {Link} from '@tanstack/react-router';
 
 const numbers=tickets=>tickets.slice(0,10).map(t=>'#'+t.sourceId).join(', ')+(tickets.length>10?` and ${tickets.length-10} more`:'');
 
+const when=at=>new Date(at).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
+/** Where the file ends. A review from before 0.4.160 did not note it. */
+const FileEnd=({at})=><p>{at?<><b>Newest message in this file: <time dateTime={new Date(at).toISOString()}>{when(at)}</time>.</b> Later tickets and replies are not in it.</>:'This older review does not say where its file ends. Choose Review again to see the time of its newest message.'}</p>;
+
 /** The saved review describes the file. The ticket check describes only what
  * the reviewer can find now. Neither is a comparison of the current text. */
 export function ZendeskRecovery({projectId,run,busy,onOpen,onReview}){
@@ -25,6 +29,7 @@ export function ZendeskRecovery({projectId,run,busy,onOpen,onReview}){
   {!ready&&tickets.length>0&&<section aria-label="Current Zendesk tickets">
    <h3>Inbox check</h3>
    <p>{visible.length} of {tickets.length} Zendesk ticket numbers found when this review opened. Reload to check again. Finding a number does not verify the text. Check public replies and private notes separately in the Inbox or a fresh workspace JSON export from Reports. Saved downloads do not change.</p>
+   <FileEnd at={run.plan?.newestMessageAt}/>
    {missing.length>0&&<p className="move-in-warning" role="alert"><b>Unavailable in your Inbox · {numbers(missing)}</b><br/>An undo or a change in access can make a ticket unavailable. The saved review does not restore it.</p>}
    {visible.length>0&&<div className="move-in-actions">
     {visible.slice(0,10).map(t=><Link key={t.sourceId} to={`/projects/${projectId}/conversations`} search={{q:'#'+t.sourceId}}>Check #{t.sourceId} in Inbox</Link>)}

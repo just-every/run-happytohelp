@@ -46,6 +46,11 @@ configured order; the first active match supplies the ticket's commitments.
 First response measures the wait for the first public answer. Next response
 measures the wait after a customer reply. Resolution measures business time
 until the ticket is solved. Private notes do not count as public answers.
+Only a public answer meets a response target. Solved or Closed ends the wait, but
+answers nobody: the ticket and the reports then say **Ended without an answer**, which is
+neither met nor breached. If the target was already late, it stays breached. A later
+customer message opens a new wait. For a ticket solved before 0.4.160 the same rule is
+applied when it is read, from the saved history of its answers.
 Pending pauses running commitments while the team waits for the customer;
 On-hold pauses them when the policy's On-hold option is enabled. Outside business
 hours also pauses working time. The ticket shows the reason for a pause.

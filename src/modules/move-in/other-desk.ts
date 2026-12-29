@@ -47,14 +47,18 @@ export const openInOtherDeskSql=`EXISTS(SELECT 1 FROM move_in_conversations desk
 export const waitsInOtherDeskSql=(since:string)=>`EXISTS(SELECT 1 FROM move_in_conversations desk WHERE desk.conversation_id=c.id AND desk.project_id=c.project_id
   AND ${openThere('desk')} AND m.created_at>${since} AND (c.resolved_at IS NULL AND c.status_category IN ('new','open') OR m.created_at>c.resolved_at))`
 
-/** How many unfinished tickets are open in the other desk with their customer's message last, written there no later
- * than `since`, and the oldest of them. Takes the project, then what `visible` needs. */
-export const olderOpenThereSql=(since:string,visible:string)=>`SELECT count(*) count,min(at) oldest_at FROM (SELECT ${since} since,(
+/** How many of these tickets a reader gets by name. */
+export const OLDER_NAMED=20
+/** The unfinished tickets that are open in the other desk with their customer's message last, written there no later
+ * than `since`: how many, the oldest time, and the longest waiting by number. Takes the project, then what `visible` needs. */
+export const olderOpenThereSql=(since:string,visible:string)=>`SELECT count(*) count,min(at) oldest_at,
+ json_group_array(json_object('id',id,'source',source,'source_ticket_id',source_ticket_id,'waiting_since',at)) FILTER (WHERE place<=${OLDER_NAMED}) tickets
+ FROM (SELECT old.*,row_number() OVER (ORDER BY at,id) place FROM (SELECT ${since} since,c.id,desk.vendor source,desk.source_id source_ticket_id,(
   SELECT CASE WHEN m.actor_role='contact' AND m.erased_at IS NULL AND EXISTS(SELECT 1 FROM move_in_message_sources imported WHERE imported.message_id=m.id) THEN m.created_at END
   FROM messages m WHERE m.conversation_id=c.id AND m.project_id=c.project_id AND m.actor_role<>'system' ORDER BY m.revision DESC,m.id DESC LIMIT 1) at
  FROM move_in_conversations desk INDEXED BY move_in_open_desk CROSS JOIN conversations c ON c.id=desk.conversation_id
  WHERE desk.project_id=? AND ${openThere('desk')} AND c.resolved_at IS NULL AND c.status_category IN ('new','open') AND ${visible}) old
- WHERE at<=since`
+ WHERE at<=since)`
 
 /** Ticket `c` in the desk it came from, and whether its latest public turn was written there. Null for a ticket that began here. */
 export const otherDeskSql=`(SELECT json_object('source',desk.vendor,'source_ticket_id',desk.source_id,'status',desk.source_state,'written_at',(

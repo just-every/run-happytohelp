@@ -16,7 +16,8 @@ function repair(row:Snapshot,sources:SlaSources){
  const policy=JSON.parse(row.policy_json),calendar=JSON.parse(row.calendar_json)
  const key={p:row.project_id,c:row.id,v:row.ticket_version,r:row.revision,event:row.last_event_id,policy:row.policy_id,was:row.state_json,previous:row.next_check_at,updated:row.updated_at,policy_json:row.policy_json,calendar_json:row.calendar_json}
  const journal=sources.journal.filter(e=>e.at<=at&&e.id<=row.last_event_id)
- const events=slaEvents(row,{journal,messages:sources.messages.filter(m=>m.created_at<=at),history:sources.history.filter(h=>h.at<=at)},at)
+ // The old writer knew no merged questions, and its waits must match one by one. The next sync adds them.
+ const events=slaEvents(row,{journal,messages:sources.messages.filter(m=>m.created_at<=at),history:sources.history.filter(h=>h.at<=at),merged:[]},at)
  const unchanged={...key,state:JSON.stringify({...old,reply_order:1}),next:row.next_check_at,moves:{},finished:{},splits:{}}
  if(!events.some(e=>e.kind==='operator_reply'&&!JSON.parse(e.after_json).is_note))return unchanged
  const {state,warnings}=replayHistory(row.created_at,events,policy,calendar,at)

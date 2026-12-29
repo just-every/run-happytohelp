@@ -1609,11 +1609,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "549b968344b6875a732d622dc7ec8b67e9e918521722a362dda06d7537a13077",
+      "sha256": "c5a0892487c09ca705b3be092f4b9cd86a826ffca8be0cef0c700342e15d0e85",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "0636d0fce0ee7efacef8d3d379593819c00e5dc67a56d5cdd6030af64de1d116",
+      "sha256": "a044f29084774b22365a81f18c7de21a1174a53e7db66dbaac6041f60a0d4040",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "22d3b48ec65548c5710834148e0529f6219600d53f040f75b1eaa2eb8b546358",
+      "sha256": "6b19edc997ce4e5666d625e0b64533afe2e0fd6abeb15d6113d1be939edb9e42",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3137,7 +3137,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "bd3a6d29b880a7b1db307c8b4c853ab40b3b91a51d7a727c76f582c683698f22",
+      "sha256": "266bf92ea126f38e4cb0af93316fca6d160d05afe0254d022aeab5a81d1e16a1",
       "executable": false
     },
     "package.json": {
@@ -3229,11 +3229,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "dc11c14dce02bc88700a88e0eb73933e8f15d93a8653936c710a105c94858463",
+      "sha256": "0ed26b0a64794e045e8dafebf851b6fca528c8b7abc84bd4651385beea86a449",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "951317bdff94d0092247d9bb7f6e734ef13b1cbc1e6acda57c94c80f38043cd7",
+      "sha256": "12fd9a25a142c2ef8ad30fb3c03ba8b3681960303070ff563994c74bd6aa8e01",
       "executable": false
     },
     "rer-project.json": {
@@ -17197,7 +17197,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/own-key-connection.ts": {
-      "sha256": "a52bf6ea4bbe9b36a016ebf12f86e16a002a3b64d7325c24807acd7de147e7bc",
+      "sha256": "4d8b8c0735b4745587c746cd46890de07b0ebc2f0eb43f7bc54b09f19c24723e",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/own-key-script.ts": {

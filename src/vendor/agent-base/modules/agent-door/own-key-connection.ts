@@ -5,15 +5,21 @@ export const OWN_KEY_TOKEN = /^rerk_[0-9a-f]{64}$/
 /** The same name identifies a key on the owner's list and in either client's settings. */
 export const connectionName = (seed: string, id: string) => `${seed}-${id.slice(0, 6)}`
 
-/** Only the public name and address go in the command. Bash and zsh read the key without echo in a subshell.
- * Keep it out of tracing, the environment and argv. Only the shell's own printf handles it on the way to stdin. */
+/** Disable echo before inviting a paste. A separate prompt followed by read -s alone can echo fast input.
+ * Restore the terminal even on cancellation. Only the shell's printf sends the key to the client, on stdin. */
 function claudeSetup(name: string, address: string) {
   const url = JSON.stringify(address).replaceAll("'", '\\u0027') // A JSON string inside shell single quotes.
   return String.raw`(
   set +ax
   unset rer_key
+  rer_tty=$(stty -g) || exit 1
+  trap 'stty "$rer_tty"' EXIT
+  trap 'exit 1' HUP INT TERM
+  stty -echo || exit 1
   printf 'Paste key (hidden) and press Enter: '
   IFS= read -rs rer_key || exit 1
+  stty "$rer_tty" || exit 1
+  trap - EXIT HUP INT TERM
   echo
   [[ $rer_key =~ ${OWN_KEY_TOKEN.source} ]] || { echo 'Invalid key. Copy the key and try again.'; exit 1; }
   builtin printf '{"type":"http","url":%s,"headers":{"Authorization":"Bearer %s"}}\n' '${url}' "$rer_key" |

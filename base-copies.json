@@ -6785,20 +6785,16 @@
     {
       "path": "src/vendor/agent-base/modules/agent-door/own-key-connection.ts",
       "originPath": "modules/agent-door/own-key-connection.ts",
-      "revision": "71d0013214e9ea969cc97ad0ac8375b29382b822",
+      "revision": "48c3e06b3fc3ba5992758112be25fda97fd38ad4",
       "files": {
-        "src/vendor/agent-base/modules/agent-door/own-key-connection.ts": "a52bf6ea4bbe9b36a016ebf12f86e16a002a3b64d7325c24807acd7de147e7bc"
+        "src/vendor/agent-base/modules/agent-door/own-key-connection.ts": "4d8b8c0735b4745587c746cd46890de07b0ebc2f0eb43f7bc54b09f19c24723e"
       },
       "modes": {
         "src/vendor/agent-base/modules/agent-door/own-key-connection.ts": "100644"
       },
       "originFiles": [
         "modules/agent-door/own-key-connection.ts"
-      ],
-      "rerRelease": {
-        "version": "0.2.287",
-        "revision": "71d0013214e9ea969cc97ad0ac8375b29382b822"
-      }
+      ]
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/own-key-script.ts",

@@ -693,7 +693,13 @@ the timer and forget its history.
   the agent from starting.
 - **What it cannot do.** A **Look and work** key leaves private notes only. A person on your team sends every answer.
 
-After an update of HappyToHelp, run `on` again with the same options. On return to 0.4.153 [remove the card options](docs/keep-your-desk.md#let-your-agent-check-a-job-card) first and repeat `on` from that version. Before going back to 0.4.152, [take one file along](docs/keep-your-desk.md#if-you-go-back-to-04152). Do not run `off` first: the timer then forgets which messages
+An existing timer keeps its program and connection until you update it. While agents are paused,
+prepare the exact name and all the options you still want. When ready, resume agents, then run
+`on --server NAME` with those options from the version you are using, even on return to 0.4.155.
+Check `status`. The timer can start work immediately. Avoid the Claude Code setup command from
+0.4.155 or earlier. [Keep working settings private](docs/keep-your-desk.md#replace-a-key).
+
+On return to 0.4.153 [remove the card options](docs/keep-your-desk.md#let-your-agent-check-a-job-card) first and repeat `on` from that version. Before going back to 0.4.152, [take one file along](docs/keep-your-desk.md#if-you-go-back-to-04152). Do not run `off` first: the timer then forgets which messages
 it already started your agent for.
 
 ### Remove a deployment

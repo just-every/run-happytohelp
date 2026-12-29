@@ -93,11 +93,13 @@ steps 1 and 2.
    a private note in Freshdesk. Review **What this opens**. Choose **Make key**. The page shows
    **Key** once. Keep this page, the clipboard, client settings and backups private.
 
-   - **Claude Code** — In an interactive Bash or zsh terminal, run the whole **Claude Code** block.
+   - **Claude Code** — Run the whole **Claude Code** block in interactive Bash or zsh with `stty`.
+     The block turns off terminal echo before showing the prompt.
      Wait for **Paste key (hidden)**. Only then copy **Key**, paste it and press Enter. Nothing shows
      as you paste. If the prompt is missing, stop. Never paste the key at a shell prompt or in chat.
      Claude Code must accept JSON on standard input. Check the name and address with `claude mcp list`.
-     The key stays in plain text in your user settings.
+     Press Ctrl+C at the hidden prompt to cancel. After setup, Claude Code stores the key in plain text
+     in your user settings.
    - **Codex** — The **Codex** block contains the key. Put it in your private `~/.codex/config.toml`
      (or `config.toml` in your chosen Codex home). Keep other entries. Never run this block in Terminal
      or share a dump of the settings.
@@ -111,7 +113,7 @@ steps 1 and 2.
    [turn on the timer](#start-your-agent-only-when-a-customer-waits), and your computer starts it when a customer writes,
    evenings and weekends too, as long as it is awake.
 
-**Already used an older Claude Code command?** Stop that key at `/agents/keys` and
+**Used the Claude Code command from 0.4.155 or earlier?** Stop that key at `/agents/keys` and
 [replace it](#replace-a-key). The old command could leave the key in shell history and expose
 it to other programs. Deleting a client entry alone leaves the key active. Stopping the key
 cannot erase copies from history, settings or backups.
@@ -148,7 +150,10 @@ unclear, check the ticket before trying again.
    Verify the old name, scope and address before removing only that entry. For Claude Code user
    settings run `claude mcp remove --scope user NAME` with the **old** name. In Codex delete
    only its old settings block. Check backups too.
-4. When ready to resume, check the new connection in a fresh session with one numbered read.
+4. While paused, prepare the timer command if you use one. An existing timer keeps its old
+   connection and program until you update it. Do not reuse the old name. `on` checks the desk
+   and fails while agents are paused.
+5. When ready, resume agents. Check the new connection in a fresh session with one numbered read.
    If you had a timer, [set it again](#start-your-agent-only-when-a-customer-waits) with
    `on --server NAME`, the **new** connection name and every option you want to keep.
    A timer can start work immediately. Check `status`. Leave an unused timer off.
@@ -445,9 +450,11 @@ instructions. Keep card and notice options out unless you want them. Use `--serv
 - **What your agent said last** is in the file that `status` names. It can quote your customers, and only you can read it.
 - **While the computer is off or asleep, nothing looks.** On a Mac you also have to be signed in. If HappyToHelp runs on that same computer,
   it needs `--app` [to come back after a restart](#bring-happytohelp-back-after-a-restart).
-- **After an update of HappyToHelp** run `on` again, so that the timer uses the new program. Give it the same options as before: each
-  `on` sets all of them anew, and what you leave out goes back to the usual. If you paused agents, resume them first: `on` ends with an
-  error while they are paused. `off` also forgets which messages your agent was started for, so do not use it for an update.
+- **After an update or a return to 0.4.155**, check the connection and prepare all your options
+  while paused. Resume only when ready. Run `on --server NAME` with those options from the version
+  you are using. Check `status`. Version 0.4.155 defaults to `happytohelp` without the name and
+  does not check the fingerprint. Keep working settings and avoid its old Claude Code setup command.
+  Never use `off` for this switch. It erases start history.
 
 We tried it on a Mac with its own timer and with an invented Freshdesk, and the Linux part with a stand-in for its timer. Check your own setup with `status` after the first start.
 

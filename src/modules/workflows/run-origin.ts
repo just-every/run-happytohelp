@@ -1,3 +1,5 @@
+import {noticeReceiptJoin} from './notice-permission'
+
 // Ticket metadata and its journal event share the writer's timestamp. The
 // operation binds the exact history row, including for an older queued event.
 export const legacyTicketEventSql=`e.kind='changed' AND e.source='api' AND EXISTS(
@@ -11,6 +13,7 @@ export const legacyWorkflowAllowedSql='NOT EXISTS(SELECT 1 FROM agent_door_effec
 export const legacyCustomerNoticeSql=`(NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM agent_door_business_asks)
  OR EXISTS(SELECT 1 FROM agent_door_standing_approvals s JOIN agent_door_state ds ON ds.id=1
   JOIN memberships m ON m.project_id=c.project_id AND m.user_id=s.native_owner AND m.role='owner'
+  ${noticeReceiptJoin}
   WHERE s.surface='happytohelp.workflows.notice.customer' AND s.revoked_at IS NULL
   AND s.business=json_extract(ds.envelope,'$.business') AND s.installation=json_extract(ds.envelope,'$.sub')
   AND ds.local_paused=0 AND json_extract(ds.envelope,'$.paused')=0

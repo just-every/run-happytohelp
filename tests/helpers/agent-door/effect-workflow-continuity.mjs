@@ -27,14 +27,26 @@ export async function legacyContinuity({fixture, rpc, mcp, draft, updateTool, dr
   assert.equal(priorDraft.usage_id, saved.id)
   const installer = await installerContinuity(fixture, rpc, mcp, draft)
 
-  // Under /1 the owner had already said yes to his manager's changes triggering customer notices; that row lets this change run.
-  await app.db.prepare(`INSERT INTO agent_door_standing_approvals(id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval)
-    VALUES(?,?,?,?,?,'happytohelp.workflows.notice.customer','ask-customer-send','["standard"]',?,?)`)
-    .bind(randomUUID(), context.business, context.signer.installationId, context.person.sub, owner.userId, new Date().toISOString(), randomUUID()).run()
+  // A standing row alone cannot prove permission. Have the owner approve
+  // an actual /1 change. A later recipient edit stops just that delivery.
+  const first = await emailTicket('legacy-blocked-first')
   const [queued, blocked, human] = await Promise.all(['legacy-mixed-queued', 'legacy-blocked', 'legacy-mixed-human'].map(emailTicket))
   await settleEvents()
   await publish({subject:'Synthetic request legacy-mixed-', message:notice, note:privateNote})
   await publish({subject:'Synthetic request legacy-blocked', message:notice})
+  const request = resultOf(await mcp(updateTool, first.args, token))
+  const path = '/agents/api/approvals/' + request._meta['com.runeditrun/approval'].id
+  const headers = {Origin:app.origin, Cookie:'h2h_session=' + owner.token}
+  const {revision:asked, summary_sha256, yes} = (await app.ok(path, {headers})).approval
+  // Interrupt before the event lease so the scheduler can claim it immediately.
+  const decision = await app.ok(path + '/approve', {body:{revision:asked, summary_sha256, yes},
+    headers:{...headers, 'x-test-fault':'db-once', 'x-test-statement':'UPDATE workflow_events SET lease_token=\\?,lease_until='}})
+  assert.equal(decision.approval.state, 'executed')
+  await native('/api/dashboard/projects/' + owner.projectId + '/conversations/' + first.id + '/participants',
+    {body:{email:'added@requester.example.test'}})
+  await settleEvents()
+  assert.deepEqual((await runs(first.id)).map(run => run.state), ['cancelled'])
+  assert.equal(deliveries.length, 0)
   await mcp(updateTool, queued.args, token, {
     'x-test-fault':'db-once', 'x-test-statement':'UPDATE workflow_events SET lease_token=\\?,lease_until=',
   })

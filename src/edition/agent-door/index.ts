@@ -14,6 +14,7 @@ import {nativePress} from './native-press'
 import {PRESS_HEADER} from './native-press-wire'
 import {withTicketSince,yesToShown} from './owner-answers'
 import {withLastingYes} from './lasting-yes'
+import {noticeStanding} from './notice-standing'
 import {markDeclined} from './answer-kinds'
 import {kindOfCall,kindOfRequest,withoutKinds} from './kind-door'
 import {addressOfCall,addressOfRequest} from './address-door'
@@ -149,7 +150,8 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  if(declined)await markDeclined(env,declined)
  if(declined&&owner)await noteDecline(env,declined,noted!)
  if(!response?.ok||!history&&!standing&&path!=='/agents')return response
- return withStandingAddresses(env,request,await withStandingKinds(env,request,history?await publicationHistory(env.DB,response):response,options))
+ const records=await noticeStanding(env.DB,history?await publicationHistory(env.DB,response):response,standing)
+ return withStandingAddresses(env,request,await withStandingKinds(env,request,records,options))
 }
 const originOf=(request:Request,env:Env)=>typeof env.APP_ORIGIN==='string'?new URL(env.APP_ORIGIN).origin:new URL(request.url).origin
 /** While the Business may ask and not enter, all it sends ends here. Null: the setting is off, or the request is somebody else's. */

@@ -26,7 +26,7 @@ const standingWords:Readonly<Record<string,{covers:string;does_not_cover:string}
   does_not_cover:markToAsk+' Replies to tickets kept in HappyToHelp have a yes of their own.'},
  [ARTICLE]:{covers:'This yes publishes this exact draft and also covers later help articles, until the owner takes it back.',
   does_not_cover:'An article that you say decides something about money, such as a price or a refund, still asks each time, and so does a sum that no published article names, unless the company\'s policy has a rule for it. Replies to customers, conversations you start and workflow notices each ask separately.'},
- [WORKFLOW_NOTICE]:{covers:'This yes covers the listed recipients for this change. If the change succeeds with a confirmed audience it also covers notices triggered by later changes, until the owner takes it back.',
+ [WORKFLOW_NOTICE]:{covers:'This yes covers the listed recipients for this change. If the change succeeds with confirmed recipients and no earlier permission is on hold, this yes also covers notices triggered by later changes until the owner takes it back.',
   does_not_cover:'Replies to customers, conversations you start and help articles each ask separately.'},
  [START_ONCE]:{covers:'This yes sends this text once, to the people named in this request.',
   does_not_cover:'Every other conversation you start asks again, unless the owner allows mails to that one address: set ask_for_address when he wants that. Replies to customers have a yes of their own.'},

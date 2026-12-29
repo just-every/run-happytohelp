@@ -442,6 +442,20 @@ after this change succeeds with confirmed recipients. A rule that asks every
 time still applies. A change approved for one audience cannot redirect that
 notice to a different address or add a recipient, even under a lasting yes.
 
+**Check older permission with the person who gave it.** On `/agents`, open
+**Standing approvals → Workflow notices to customers → first request**.
+A yes already given on 0.4.157 could cover later notices even after the first
+change was refused. Without a confirmed first change, 0.4.158 shows **On hold**.
+The decision stays recorded. While it is held, a new approval covers only that
+change. Only the giver should use **Take back** if they want to withdraw it.
+A later request can then ask for lasting permission again. An earlier completed
+change can still authorize future changes even if its delivery was cancelled.
+
+Check this in HappyToHelp. Business Today can identify a first request without
+showing whether the permission still counts. A yes to replies is separate.
+Keep outbound delivery isolated if anything is unclear. Returning to 0.4.157
+can put a held permission back in force.
+
 **Check the result separately.** An executed decision records the ticket change.
 Open **Rule execution history** and check each delivery. A stop can leave some
 copies already sent. A lost answer can leave delivery uncertain. Reconcile each

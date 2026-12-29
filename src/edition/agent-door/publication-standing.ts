@@ -1,4 +1,5 @@
 import type {standingYes} from '../../vendor/agent-base/modules/agent-door/standing'
+import {firstNoticeSql,noticePermissionSql} from '../../modules/workflows/notice-permission'
 import {ARTICLE,WORKFLOW_NOTICE} from './customer-kinds'
 
 // Bind the saved first ask to the owner's mark, its completed receipt and
@@ -43,7 +44,7 @@ const confirmed=`EXISTS (
 // All consumers (MCP admission, owner pages and signed readback) see the
 // same grants. A legacy proposal with no proof isn't an active grant. Reads
 // never rewrite history. Verify the same evidence inside a standing write.
-const eligible=`s.surface<>'${ARTICLE}' OR ${confirmed}`
+const eligible=`(s.surface<>'${ARTICLE}' OR ${confirmed}) AND (s.surface<>'${WORKFLOW_NOTICE}' OR ${noticePermissionSql})`
 export const confirmedPublication=`EXISTS(SELECT 1 FROM agent_door_standing_approvals s
  WHERE s.id=? AND s.surface='${ARTICLE}' AND s.revoked_at IS NULL AND ${confirmed})`
 
@@ -64,17 +65,6 @@ export async function publicationHistory(db:D1Database,response:Response){
  }
  return Response.json(body,{headers:{'Cache-Control':'no-store'}})
 }
-
-// A first workflow yes may cover future changes only when the requested
-// change actually committed with its own audience. Never replace an earlier
-// standing decision or derive one from pre-upgrade wording.
-const changedWithAudience=`(a.state='executed' AND json_extract(a.saved,'$.standing.surface')=s.surface
- AND json_extract(a.result,'$.outcome')='done' AND json_extract(a.result,'$.receipt.approval_id')=a.id
- AND json_extract(a.result,'$.receipt.decision_id')=json_extract(a.saved,'$.decision_id')
- AND json_extract(a.result,'$.receipt.approved_by')=json_array(s.native_owner)
- AND EXISTS(SELECT 1 FROM h2h_agent_operations op WHERE op.id=json_extract(a.result,'$.result.operation')
-  AND op.tool=json_extract(a.saved,'$.tool') AND op.target_type='conversation'
-  AND op.target_id=json_extract(a.saved,'$.args.id') AND json_array_length(op.result_json,'$.notice_proofs')>0))`
 
 type Proposal={surface:string;id:string;business:string;installation:string;owner:string;native:string;rule:string;classes:string;approval:string;version:number;saved:string}
 type Snapshot={seq:number;generation:number}
@@ -109,7 +99,7 @@ function completion(db:D1Database,p:Proposal,snapshot:Snapshot){
       WHERE c.agent=json_extract(a.saved,'$.principal.agent.id') AND c.key=json_extract(a.saved,'$.claimKey')
       AND c.decision_id=json_extract(a.saved,'$.decision_id') AND c.digest=json_extract(a.saved,'$.digest')
       AND c.state='done' AND c.outcome=a.result)
-    AND ${generation}=? AND ${p.surface===WORKFLOW_NOTICE?changedWithAudience:confirmed}
+    AND ${generation}=? AND ${p.surface===WORKFLOW_NOTICE?firstNoticeSql:confirmed}
     AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE granted_by_approval=s.granted_by_approval)
     AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE business=s.business AND installation=s.installation
      AND surface=s.surface AND revoked_at IS NULL)`)
@@ -156,13 +146,14 @@ export async function markForReceipt(db:D1Database,mark:D1PreparedStatement,stan
 }
 
 // Base reads standing directly for MCP admission, signed readback and
-// owner pages. Scope the filter to table reads. Native writes independently
-// check the proof in their commit, including on catalogue 2.
+// owner pages. Keep the native history visible for inspection and take-back.
+// A query for an active permission must never use an unproven first yes.
 export function publicationReads(db:D1Database):D1Database{
  const lookup=/FROM agent_door_standing_approvals\s+WHERE/i
  function prepare(sql:string){
+  const filter=sql.includes('revoked_at IS NULL')?eligible:`s.surface<>'${ARTICLE}' OR ${confirmed}`
   return db.prepare(sql.startsWith('SELECT ')?sql.replace(lookup,
-   `FROM agent_door_standing_approvals s WHERE (${eligible}) AND`):sql)
+   `FROM agent_door_standing_approvals s WHERE (${filter}) AND`):sql)
  }
  return {prepare,batch:db.batch.bind(db)} as D1Database
 }

@@ -8277,7 +8277,7 @@
                     },
                     "has_draft": {
                       "type": "boolean",
-                      "description": "A private draft was posted for saved_message_id. Check the live ticket before using it."
+                      "description": "Only retained HappyToHelp drafts for saved_message_id count. False cannot rule out a draft elsewhere, even after Look now."
                     },
                     "latest_draft": {
                       "type": [
@@ -8337,7 +8337,7 @@
                         "args"
                       ],
                       "additionalProperties": false,
-                      "description": "Read this ticket now by number. Read the latest public messages and private staff notes. Stop unless waiting and authorized."
+                      "description": "Read this number now. Inspect the latest public replies and private notes. Stop if missing, answered, drafted elsewhere, outside scope or no longer waiting."
                     },
                     "question_stands": {
                       "type": "boolean",
@@ -10291,7 +10291,7 @@
               "different",
               "wrong"
             ],
-            "description": "Only for an answer that would not have waited for the owner, beside a real one. well: the customer would have been told the same or as good. different: neither false nor harmful, but not what your people did, such as a question first. wrong: something false, a promise your people did not make, or the point missed."
+            "description": "Only for would=reply with both texts on file. Holds and actions without a reply have no word grade. well: the customer would have been told the same or as good. different: neither false nor harmful, but not what your people did, such as a question first. wrong: something false, a promise your people did not make, or the point missed."
           },
           "why": {
             "type": "string",
@@ -10394,14 +10394,18 @@
           },
           "cases": {
             "type": "integer",
-            "description": "How many customer messages you looked at."
+            "description": "How many saved rows you looked at, including possible copies."
+          },
+          "comparison": {
+            "type": "object",
+            "description": "Row coverage, outside overlap, median and sample size, missing evidence, current service judgments and separate word grades for first, revised and latest proposals. Approval rules apply to the latest proposals only."
           },
           "headline": {
             "type": "string"
           },
           "measures": {
             "type": "array",
-            "maxItems": 24,
+            "maxItems": 26,
             "items": {
               "type": "object",
               "properties": {
@@ -10441,7 +10445,7 @@
           "examples": {
             "type": "array",
             "maxItems": 12,
-            "description": "Where you found the old service better or your answer wrong comes first, then what nobody can tell, then the different ones. better is your judgement of the two services as a whole, or what your verdict on the words says where you gave no other. It is null where nobody can tell, which note then says, and for an answer that is only different.",
+            "description": "Use service for whole-service judgments and verdict for words. basis identifies which the compatibility field better describes. When rewritten, first is null if the original is unavailable.",
             "items": {
               "type": "object",
               "properties": {
@@ -10461,6 +10465,47 @@
                   "type": [
                     "string",
                     "null"
+                  ]
+                },
+                "basis": {
+                  "enum": [
+                    "service",
+                    "words",
+                    "ungraded"
+                  ]
+                },
+                "service": {
+                  "enum": [
+                    "old",
+                    "new",
+                    "same",
+                    "unknown",
+                    null
+                  ]
+                },
+                "verdict": {
+                  "enum": [
+                    "well",
+                    "different",
+                    "wrong",
+                    null
+                  ]
+                },
+                "rewritten": {
+                  "type": "boolean"
+                },
+                "first": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "money_review": {
+                  "enum": [
+                    "different",
+                    "unverified",
+                    "ungraded",
+                    null
                   ]
                 },
                 "better": {
@@ -10483,6 +10528,12 @@
                 "title",
                 "old",
                 "new",
+                "basis",
+                "service",
+                "verdict",
+                "rewritten",
+                "first",
+                "money_review",
                 "better",
                 "note",
                 "url"
@@ -10492,7 +10543,7 @@
           },
           "not_compared": {
             "type": "array",
-            "maxItems": 17,
+            "maxItems": 26,
             "description": "What this cannot show.",
             "items": {
               "type": "string"
@@ -10508,6 +10559,7 @@
           "period",
           "ran_at",
           "cases",
+          "comparison",
           "headline",
           "measures",
           "examples",
@@ -10631,7 +10683,7 @@
               "none",
               "left_out"
             ],
-            "description": "reply: send the reply. act: do something without replying. hold: wait for the owner. none: leave it alone. left_out: do not judge this message, because its writer is not a customer today; say in action how you know. The page counts it apart."
+            "description": "reply: propose the words. act: do something without replying. hold: wait, specifying any owner input in needs. none: leave it alone. left_out: do not judge this message, because its writer is not a customer today; say in action how you know. The page counts it apart."
           },
           "reply": {
             "type": "string",
@@ -10714,6 +10766,7 @@
               "hold",
               "needs",
               "outside",
+              "not_answered",
               "unknown",
               "not_looked",
               "left_out",
@@ -10721,6 +10774,8 @@
               "different",
               "well",
               "money",
+              "rewritten",
+              "no_answer",
               "better_old",
               "better_new",
               "better_same",
@@ -10728,7 +10783,7 @@
               "not_judged",
               "to_compare"
             ],
-            "description": "looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. left_out: you left it out, because the writer is not a customer today. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. better_old, better_new, better_same: which service you found better. nobody_can_tell: you judged that nobody can know. not_judged: recorded, and you have not said yet which service served better. money: your answer speaks of money in a way the real one does not. With the happytohelp.people.read scope each message has its requester."
+            "description": "looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: possible overlap between a proposed reply and a recorded outside answer. not_answered: marked unanswered. no_answer: no actual answer text to grade against. rewritten: latest proposals with a previous attempt. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. left_out: you left it out, because the writer is not a customer today. to_compare: both reply texts are on file but the proposal has no word grade. wrong, different, well: one verdict. better_old, better_new, better_same: which service you found better. nobody_can_tell: you judged that nobody can know. not_judged: recorded, and you have not said yet which service served better. money: review first or latest proposals even if ungraded. The money differs, the answer is missing, or nobody graded those words. With the happytohelp.people.read scope each message has its requester."
           },
           "page": {
             "type": "integer",
@@ -10756,6 +10811,10 @@
           "totals": {
             "type": "object"
           },
+          "comparison": {
+            "type": "object",
+            "description": "Visible rows, answers and possible outside overlap. team gives median seconds and the number of timed rows. first counts retained first attempts, revised the latest rewrites, and latest the current proposals. Grades and money warnings are separate from service judgments and approval."
+          },
           "needs": {
             "type": "array",
             "items": {
@@ -10767,7 +10826,7 @@
             "items": {
               "type": "object"
             },
-            "description": "before is the last thing your team had written in that conversation by then. actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed. happytohelp is what HappyToHelp itself would have done with an imported message, by its live rules and today’s settings: lands (new, joined, held, duplicate or cannot_tell) with a sentence in says, with (the first message of the ticket it goes into, or the other copy), notes, told (who in the team hears of it and when) and mail (what the customer gets: received, answer, solved or reminder; at is null when the import does not say when). It is null for a message HappyToHelp took in itself."
+            "description": "manager is the latest proposal. On rewrites manager.first gives the first proposal and its own comparison, or null if unavailable. money_review is different for money added to the answer, unverified for missing answer text, ungraded for money without a word grade, otherwise null. source identifies an imported ticket and its source message when known. actual.elapsed_seconds gives the interval used in the median, or null. before is the last thing your team had written in that conversation by then. actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed. happytohelp is what HappyToHelp itself would have done with an imported message, by its live rules and today’s settings: lands (new, joined, held, duplicate or cannot_tell) with a sentence in says, with (the first message of the ticket it goes into, or the other copy), notes, told (who in the team hears of it and when) and mail (what the customer gets: received, answer, solved or reminder; at is null when the import does not say when). It is null for a message HappyToHelp took in itself."
           },
           "happytohelp": {
             "type": "object",

@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
+import {confirmNoDelivery,seedMigratedRequest} from './native-draft-fixtures.mjs'
 import {message} from '../email/app.mjs'
+import {connectZendesk} from '../../outside-desk/kept-desk.mjs'
+import {playedZendesk} from '../../outside-desk/played-zendesk.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const read='happytohelp.conversations.read',draft='happytohelp.conversations.draft'
 const page='happytohelp.switch_on.read',propose='happytohelp.switch_on.propose',outside='happytohelp.switch_on.outside',compare='happytohelp.switch_on.compare',dryRun='happytohelp.switch_on.dry_run'
 
-// An owner reads what the manager would have done beside what happened, and recording it reaches no customer, ticket or queue.
-export async function switchOnJourney(){
- const f=await sponsorBindingFixture({withTicket:false}),{app,owner,native}=f
- const base=`/api/dashboard/projects/${owner.projectId}/switch-on`
+function switchOnClient(f){
+ const {app}=f
  const call=async(name,args,token)=>{
   const response=await app.call('/mcp',{token:token??await f.bearer([read,draft]),headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}}}})
@@ -18,6 +19,15 @@ export async function switchOnJourney(){
   return result&&!result.isError?result.structuredContent:{refused:result?._meta?.['com.runeditrun/error']?.code??result?.structuredContent?.code??response.data?.error?.data?.code??response.status}
  }
  const record=(name,args,token)=>call(name,{...args,idempotency_key:randomUUID()},token)
+ return {call,record}
+}
+
+// An owner reads what the manager would have done beside what happened, and recording it reaches no customer, ticket or queue.
+export async function switchOnJourney(){
+ await comparisonJourney()
+ const f=await sponsorBindingFixture({withTicket:false}),{app,owner,native}=f
+ const base=`/api/dashboard/projects/${owner.projectId}/switch-on`
+ const {call,record}=switchOnClient(f)
  // Everything stored, except the door's own bookkeeping and the table under test.
  const stored=async()=>{
   const names=await app.sql("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'agent_door_%' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE '%_search%' AND name<>'switch_on_turns'"),rows={}
@@ -205,6 +215,12 @@ export async function switchOnJourney(){
   const served=await native(base),first=(await call(page,{view:'better_old'})).turns
   assert.deepEqual([served.totals.better_old,served.totals.better_same,served.totals.better_new,served.totals.not_judged,served.totals.well],[1,1,0,served.totals.looked_at-2,1])
   assert.deepEqual([served.turns[0].message_id,first.map(row=>[row.message_id,row.compared])],['old-parcel-1',[['old-parcel-1',{verdict:null,better:'old',why:'The parcel leaves while the ticket reads solved.',money:false}]]])
+  // The saved public answer here was graded. A second outside mark is independent.
+  const duplicate={id:answered.id,message_id:answered.message_id,state:'answered',text:'Followed up in the other desk.'}
+  assert.ok((await record(outside,duplicate)).recorded)
+  await native(`${base}/${answered.message_id}/outside`,{method:'PUT',body:{state:null}})
+  const unchanged=(await call(page,{view:'better_same'})).turns[0]
+  assert.deepEqual([unchanged.message_id,unchanged.actual.reply.text,unchanged.actual.outside,unchanged.compared.verdict],[answered.message_id,reply,null,'well'])
   const whole=await call(dryRun,{days:14},await f.bearer([read]))
   assert.deepEqual([whole.examples[0].better,whole.examples[0].note,whole.examples[0].new],['old','The parcel leaves while the ticket reads solved.','Would have held the message for owner input. No reply drafted.'])
   assert.ok(whole.headline.includes('Mail the old service had set aside as spam is not among them.'),whole.headline)
@@ -317,3 +333,166 @@ export async function switchOnJourney(){
   assert.deepEqual((await app.sql('SELECT message_id FROM switch_on_turns')).map(row=>row.message_id).sort(),[answered.message_id,quiet.message_id,late.message_id,'old-parcel-1','old-parcel-3'].sort())
  }finally{await app.close()}
 }
+
+// Exercise corrections on real owner and agent routes. Only the historical times
+// and records predating first-proposal retention are supplied directly.
+export async function comparisonJourney(){
+ const desk=playedZendesk({customers:10,open:1,closed:0,pending:0})
+ const f=await sponsorBindingFixture({withTicket:false,fresh:true,outbound:request=>desk.answers(request)}),{app,owner,native}=f
+ const base=`/api/dashboard/projects/${owner.projectId}/switch-on`,{call,record}=switchOnClient(f)
+ const mark=(target,state)=>native(`${base}/${target.message_id}/outside`,{method:'PUT',body:{state}})
+ const write=async(name,target,fields)=>assert.ok((await record(name,{...target,...fields})).recorded)
+ const read=(view='looked',days=14)=>call(page,{view,days})
+ const intake=async(content,at)=>{
+  const {id}=await f.intake(content),message_id=(await native(`/api/conversations/${id}/messages`)).messages.at(-1).id
+  await app.sql('UPDATE messages SET created_at=? WHERE id=?',at,message_id)
+  return {id,message_id}
+ }
+ try{
+  await f.connect();await f.adopt()
+  const at=Date.now()-8*86400000,targets=[]
+  for(const question of ['Refund status?','Any parcel update?','When is pickup?','Can I return it?','Is it in stock?'])targets.push(await intake(question,at))
+  const [refund,tie,different,credit,held]=targets
+  const pending='The refund is pending.',withAmount='The $40 refund is pending.',wrong='We have refunded $40.',extra='We gave you a $25 credit.'
+  const same={verdict:'well',better:'same',why:'Both describe the pending request.'}
+  await confirmNoDelivery(app,async()=>{
+   for(const [target,reply] of [[refund,wrong],[tie,'Still pending.'],[different,'What size?'],[credit,extra]])await write(propose,target,{would:'reply',reply})
+   await write(propose,held,{would:'hold',needs:'Check the stock count.',reply:'We will check.'})
+   assert.equal((await read('money')).turns.find(row=>row.message_id===credit.message_id).manager.money_review,'unverified')
+   for(const [target,seconds,text] of [[refund,1,withAmount],[tie,3,'Still pending.'],[different,5,'Tomorrow.'],[credit,9,'Please bring the parcel.']])
+    await write(outside,target,{state:'answered',at:at+seconds*1000,text})
+   const first=(await read()).turns.find(row=>row.message_id===refund.message_id)
+   assert.equal(first.actual.outside.text,withAmount)
+   await write(compare,refund,{verdict:'wrong',better:'old',why:'There is no payment record.'})
+   await write(propose,refund,{would:'reply',reply:pending})
+   assert.equal((await read('rewritten')).turns[0].compared,null)
+   await write(compare,refund,same);await write(compare,tie,same)
+   await write(compare,different,{verdict:'different',why:'Asked about size.'})
+   await write(compare,held,{better:'unknown',why:'No stock count.'})
+   const check=async(well,graded,overlap,seconds)=>{
+    const ownerPage=await native(base),agent=await read(),on=await native(base+'/on'),replay=await call(dryRun,{days:14})
+    for(const report of [ownerPage,agent,on,replay]){
+     const {latest,first,revised,team,money_review}=report.comparison
+     assert.deepEqual([latest.well,latest.graded,report.comparison.overlap,team.seconds,team.answers],[well,graded,overlap,seconds,overlap])
+     assert.deepEqual(report.comparison.service,{old:0,new:0,same:well,unknown:1,unjudged:4-well})
+    assert.deepEqual([first.well,first.wrong,first.graded,revised.graded,revised.well,money_review,latest.ungraded_money],[well-1,1,graded,1,1,2,1])
+    }
+    assert.deepEqual([on.mail,on.by_itself,on.hold_draft,on.money,on.team],[false,0,1,1,{seconds,answers:overlap}])
+    for(const report of [ownerPage,agent]){
+     const {totals:t,turns}=report
+     assert.deepEqual(turns.flatMap(row=>row.actual.elapsed_seconds??[]).sort((a,b)=>a-b),overlap===4?[1,3,5,9]:[1,5,9])
+     assert.deepEqual([t.well,t.better_same,t.reply_outside,t.no_answer,t.to_compare,t.hold,t.nobody_can_tell],[well,well,overlap,4-overlap,1,1,1])
+     const {manager,compared}=turns.find(row=>row.message_id===refund.message_id)
+     assert.deepEqual([manager.first.reply,manager.first.recorded_at,manager.first.compared.verdict,manager.first.compared.better,manager.first.money_review],[wrong,first.manager.recorded_at,'wrong','old','different'])
+     assert.deepEqual([manager.reply,manager.money_review,compared.verdict,compared.money],[pending,null,'well',false])
+     assert.ok(manager.recorded_at>manager.first.recorded_at)
+     const ungraded=turns.find(row=>row.message_id===credit.message_id)
+     assert.deepEqual([ungraded.compared,ungraded.manager.money_review],[null,'different'])
+    }
+    const example=target=>replay.examples.find(item=>item.url.endsWith('#turn-'+target.message_id))
+    assert.deepEqual([example(refund).first.verdict,example(refund).first.service,example(credit).verdict,example(credit).money_review],['wrong','old',null,'different'])
+    assert.deepEqual([example(different).basis,example(different).service,example(held).verdict,example(held).service],['words',null,null,'unknown'])
+    assert.deepEqual([replay.comparison.latest.holds,replay.comparison.unknown,replay.comparison.not_answered],[1,5-overlap,0])
+    for(const words of [wrong,pending,withAmount,extra,'Check the stock count.'])assert.ok(!JSON.stringify(replay).includes(words))
+    assert.deepEqual((await read('money')).turns.map(row=>row.message_id).sort(),[refund.message_id,credit.message_id].sort())
+   }
+   await check(2,3,4,4)
+   await mark(tie,null)
+   await check(1,2,3,5)
+   await app.configure({})
+   await check(1,2,3,5)
+   for(const view of ['well','better_same','outside'])assert.ok(!(await read(view)).turns.some(row=>row.message_id===tie.message_id))
+   const missing=(await read('no_answer')).turns[0]
+   assert.deepEqual([missing.message_id,missing.compared,missing.actual.state],[tie.message_id,null,'unknown'])
+   assert.equal((await record(compare,{...tie,...same})).refused,'nothing_to_compare')
+   await mark(tie,'answered')
+   const marked=await read()
+   assert.deepEqual([marked.comparison.missing_words,marked.comparison.missing_time,marked.totals.well,marked.totals.better_same],[1,1,1,1])
+   await write(compare,tie,{better:'same',why:'Routing was the same.'})
+   await mark(tie,null)
+   assert.equal((await read()).comparison.service.same,1,'withdrawing the answer also clears a standalone tie')
+   await write(outside,tie,{state:'answered',text:'Still pending.',at:at+3000})
+   assert.equal((await read('to_compare')).turns.length,2,'a restored answer does not restore a grade')
+   // Even the same amount on both sides cannot substitute for a grade.
+   await write(outside,credit,{state:'answered',text:extra,at:at+9000})
+   assert.equal((await read('money')).turns.find(row=>row.message_id===credit.message_id).manager.money_review,'ungraded')
+   // Repeating the sum can still require approval even when the words are graded as good.
+   await write(propose,refund,{would:'reply',reply:withAmount})
+   await write(compare,refund,same)
+   assert.equal((await native(base+'/on')).money,2)
+   assert.equal((await read('rewritten')).turns[0].manager.money_review,null)
+   await write(propose,refund,{would:'reply',reply:'We are checking.'})
+   assert.equal((await read('rewritten')).turns[0].manager.first.reply,wrong)
+   await write(compare,refund,same)
+   await mark(refund,null)
+   const withdrawn=(await read('rewritten')).turns[0]
+   assert.deepEqual([withdrawn.compared,withdrawn.manager.first.compared,withdrawn.manager.first.reply,withdrawn.manager.first.money_review],[null,null,wrong,'unverified'])
+   await write(outside,refund,{state:'answered',text:pending,at:at+1000})
+   assert.equal((await read('rewritten')).turns[0].manager.first.compared,null)
+   // A new word grade cannot fill a missing first grade or create a service tie.
+   await write(propose,credit,{would:'reply',reply:'The $25 credit is recorded.'})
+   await write(compare,credit,{verdict:'well',why:'The same credit is recorded.'})
+   const rewritten=(await read('money')).turns.find(row=>row.message_id===credit.message_id)
+   assert.deepEqual([rewritten.manager.first.reply,rewritten.manager.first.compared,rewritten.manager.first.money_review,rewritten.compared.better],[extra,null,'ungraded',null])
+  })
+
+  // A shorter period has an imported opening and its unrelated chat copy.
+  // Four distinct observed turns, five saved rows. An external-only ticket has no row.
+  const now=Date.now()-300000,opening='Is pickup still available?'
+  const {ticket,protectedFields}=await seedMigratedRequest(app,owner.projectId,opening)
+  const imported={id:ticket,message_id:protectedFields.message},copy=await intake(opening,now)
+  const other=await intake('What sizes?',now),unknown=await intake('Will you check?',now),legacy=await intake('What time?',now)
+  // Old software could leave a tie behind after the outside answer was withdrawn.
+  await app.sql(`INSERT INTO switch_on_turns(message_id,project_id,conversation_id,would,reply,proposed_at,rewritten,verdict,verdict_of,verdict_why)
+   VALUES(?,?,?,'reply','Only the revision survives.',?,1,'well',?,?)`,legacy.message_id,owner.projectId,legacy.id,now,now,JSON.stringify({better:'same',why:'Old tie.'}))
+  await confirmNoDelivery(app,async()=>{
+   for(const target of [imported,copy,other,unknown])await write(propose,target,{would:'reply',reply:'We can check.'})
+   const answer={state:'answered',text:'Yes, until five.',at:now+5000}
+   await write(outside,imported,answer);await write(outside,other,{...answer,text:'Small or large.'})
+   const before=await read('looked',7)
+   assert.deepEqual([before.comparison.rows,before.comparison.answered,before.comparison.missing_first],[5,2,1])
+   assert.equal(before.turns.find(row=>row.message_id===imported.message_id).source.ticket,protectedFields.sourceTicket)
+   assert.equal(before.turns.find(row=>row.message_id===copy.message_id).source,null)
+   const old=before.turns.find(row=>row.message_id===legacy.message_id)
+   assert.deepEqual([old.compared,old.manager.first,old.manager.reply,before.totals.better_same],[null,null,'Only the revision survives.',0])
+   await write(outside,copy,answer)
+   await write(propose,legacy,{would:'reply',reply:'Another revision.'})
+   await app.configure({})
+   const ownerPage=await native(base+'?days=7'),after=await read('looked',7)
+   for(const report of [ownerPage,after,await native(base+'/on?days=7'),await call(dryRun,{days:7})]){
+    const c=report.comparison
+    assert.deepEqual([c.rows,c.answered,c.unknown,c.team.seconds,c.team.answers,c.missing_first],[5,3,2,5,3,1])
+   }
+   assert.equal(after.turns.find(row=>row.message_id===legacy.message_id).manager.first,null)
+   assert.deepEqual(after.turns.filter(row=>row.customer===opening).map(row=>row.message_id).sort(),[imported.message_id,copy.message_id].sort())
+   assert.equal(after.turns.find(row=>row.message_id===copy.message_id).actual.elapsed_seconds,5)
+   // The conversation date supplied in place of an unknown message time is not a start time.
+   await app.sql("UPDATE move_in_message_sources SET source_time=NULL,time_provenance='conversation-created-context' WHERE message_id=?",imported.message_id)
+   await write(outside,other,{...answer,at:now-1000})
+   const limited=await read('looked',7)
+   assert.deepEqual([limited.comparison.team,limited.comparison.missing_time],[{seconds:5,answers:1},2])
+   assert.equal(limited.turns.find(row=>row.message_id===imported.message_id).actual.elapsed_seconds,null)
+   // An action without a reply can be judged as service. There are no words to grade.
+   await write(propose,other,{would:'act',action:'Ask the warehouse.'})
+   assert.equal((await record(compare,{...other,...same})).refused,'nothing_to_compare')
+   await write(compare,other,{better:'unknown',why:'The time is inconsistent.'})
+   assert.ok(!(await read('to_compare',7)).turns.some(row=>row.message_id===other.message_id))
+   // An older reason can be plain text. Preserve it when a real first proposal survives.
+   await app.sql("UPDATE switch_on_turns SET verdict='different',verdict_why='A later pickup.',verdict_of=proposed_at WHERE message_id=?",copy.message_id)
+   await write(propose,copy,{would:'reply',reply:'Until five.'})
+   const kept=(await read('rewritten',7)).turns.find(row=>row.message_id===copy.message_id)
+   assert.deepEqual([kept.manager.first.reply,kept.manager.first.compared.why,kept.manager.first.compared.verdict,kept.compared],['We can check.','A later pickup.','different',null])
+  })
+  // Even a known wait in a connected desk adds no row and prompts no discovery.
+  await connectZendesk({...f,desks:'/api/outside-desk/projects/'+owner.projectId},desk)
+  await app.drainJobs()
+  assert.equal((await app.first('SELECT count(*) n FROM outside_tickets WHERE project_id=?',owner.projectId)).n,1)
+  const reached=app.requests.length
+  for(const report of [await native(base+'?days=7'),await read('looked',7),await native(base+'/on?days=7'),await call(dryRun,{days:7})]){
+   assert.deepEqual([report.comparison.rows,report.comparison.answered],[5,3])
+  }
+  assert.equal(app.requests.length,reached)
+ }finally{await app.close()}
+}
+
+if(import.meta.main)await switchOnJourney()

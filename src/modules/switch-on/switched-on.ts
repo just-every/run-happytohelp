@@ -7,14 +7,16 @@ import {publishedPrices} from '../conversations/money/ticket'
 import {workspaceMailMode} from '../integrations/email-provider'
 import {businessReplyChannel} from '../integrations/notification-recipients'
 import type {HoldCounts,HoldFlags} from './holds'
-import {customerSql} from './read'
+import {comparisonColumns,comparisonOf,type ComparisonRow} from './comparison'
+import {policyColumns} from './read'
 import {turnsSql} from './turns-sql'
 
 const day=86400000
 /** Permissions under which an ordinary reply leaves without a yes, at the latest after the owner's first. */
 const open=new Set(['allowed','allowed_with_review','first_reply_asks'])
-interface Row extends HoldFlags {would:string;channel:string;reply:string;customer:string|null;created_at:number;answered_at:number|null}
+interface Row extends HoldFlags,ComparisonRow {channel:string;customer:string|null}
 export interface SwitchedOn extends HoldCounts {
+ comparison:ReturnType<typeof comparisonOf>['comparison']
  /** Replies that would leave without anybody's yes. */by_itself:number
  /** Written answers that would wait, including held drafts. */waits:number
  hold_without_draft:number
@@ -33,9 +35,14 @@ export interface SwitchedOn extends HoldCounts {
  * manager would say about money is not recorded, so nothing is held for that. `mentionsHeld`: the policy holds every mention of money.
  * It reads and counts, and asks nobody. */
 export async function readSwitchedOn(env:Env,projectId:string,userId:string,permission:string,mentionsHeld:boolean,days:number,now=Date.now()):Promise<SwitchedOn>{
- const {results}=await env.DB.prepare(`WITH ${turnsSql} SELECT would,channel,CASE WHEN would='reply' THEN reply ELSE '' END reply,hold_owner,hold_action,hold_draft,CASE WHEN would='reply' THEN ${customerSql} END customer,created_at,
-  coalesce((SELECT r.created_at FROM messages r WHERE r.id=turns.reply_id),CASE WHEN outside='answered' THEN outside_at END) answered_at FROM turns WHERE would IS NOT NULL`)
+ const {results:rows}=await env.DB.prepare(`WITH ${turnsSql} SELECT ${comparisonColumns},${policyColumns} FROM turns`)
   .bind(projectId,userId,now-days*day).all<Row>()
+ return applyPolicy(env,projectId,permission,mentionsHeld,rows,comparisonOf(rows).comparison)
+}
+
+// The agent's replay applies the policy to the same proposals it just counted.
+export async function applyPolicy(env:Env,projectId:string,permission:string,mentionsHeld:boolean,rows:Row[],comparison:SwitchedOn['comparison']):Promise<SwitchedOn>{
+ const results=rows.filter(row=>row.would)
  const replies=results.filter(row=>row.would==='reply'),sent=replies.filter(row=>businessReplyChannel(row.channel))
  const [published,settings]=await Promise.all([publishedPrices(env,projectId,sent.flatMap(row=>amounts(plain(row.reply)))),
   env.DB.prepare('SELECT is_enabled FROM email_settings WHERE project_id=?').bind(projectId).first<{is_enabled:number}>()])
@@ -49,9 +56,8 @@ export async function readSwitchedOn(env:Env,projectId:string,userId:string,perm
  const hold_draft=holds.filter(row=>row.hold_draft).length,hold_owner=holds.filter(row=>row.hold_owner).length
  const hold_action_only=holds.filter(row=>row.hold_action&&!row.hold_owner).length,hold_both=holds.filter(row=>row.hold_owner&&row.hold_action).length
  const hold_without_draft=holds.length-hold_draft
- const times=results.flatMap(row=>row.answered_at!==null&&row.answered_at>=row.created_at?[(row.answered_at-row.created_at)/1000]:[]).sort((a,b)=>a-b),half=times.length>>1
  return {by_itself,waits:replies.length-by_itself+hold_draft,hold_without_draft,handed:hold_without_draft,
   hold_draft,hold_owner,hold_both,hold_action_only,hold_unspecified:holds.length-hold_owner-hold_action_only,
   money,money_asked:open.has(permission)?read.filter(row=>row.asked).length:0,mentions_held:mentionsHeld,no_reply:results.length-replies.length-holds.length,permission,mail:workspaceMailMode(env,settings?.is_enabled??null)!=='unavailable',
-  team:times.length?{seconds:times.length%2?times[half]!:(times[half-1]!+times[half]!)/2,answers:times.length}:null}
+  comparison,team:comparison.team}
 }

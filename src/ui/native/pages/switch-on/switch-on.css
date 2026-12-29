@@ -20,13 +20,18 @@
 .switch-on-verdicts dd { font-size:28px; line-height:1.15; }
 .switch-on-panel .switch-on-verdicts>.is-wrong,.switch-on-turn .switch-on-verdict.is-wrong { border-left-color:var(--danger,#c0362c); }
 .switch-on-verdict { margin:0; padding:12px 20px 12px 16px; border-left:4px solid var(--rule-strong); border-bottom:1px solid var(--rule); }
-.switch-on-money-mark { display:block; font-weight:600; }
+.switch-on-money-mark { font-weight:600; border-left:3px solid var(--danger,#c0362c); padding-left:10px; }
+.switch-on-first h4 { margin:12px 0 6px; font-size:16px; font-weight:600; }
+.switch-on-first h4:first-child { margin-top:0; }
+.switch-on-first h4:last-of-type { padding-top:14px; border-top:1px solid var(--rule); }
+.switch-on-coverage p { margin:0 0 8px; max-width:820px; }
+.switch-on-needs { margin-bottom:14px; overflow-wrap:anywhere; }
 .switch-on-needs,.switch-on-on { margin-top:14px; }
 .switch-on-on>h3 { margin:16px 0 6px; }
 .switch-on-on>h3+ul { margin-top:0; }
 .switch-on-on>ul {margin:14px 0 0; padding:0; max-width:760px; list-style:none; }
 .switch-on-on>ul>li+li { margin-top:6px; }
-.switch-on-needs p { margin:0; }
+.switch-on-needs p { margin:10px 0 0; }
 .switch-on-needs ul { margin:0; padding-left:20px; }
 .switch-on-needs li+li { margin-top:10px; }
 .switch-on-count,.switch-on-note,.switch-on-turn time { color:var(--ink-soft); font-size:14.5px; }

@@ -3,23 +3,30 @@ import SwitchedOn from './SwitchedOn';
 
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-export default function SwitchOnSummary({endpoint, totals, needs, handling, days, onShow}) {
-    if (!totals.turns) return <p role="status" className="switch-on-none">No customer messages in the last {days} days.</p>;
+export default function SwitchOnSummary({report, onShow}) {
+    const {totals, needs, happytohelp, days, on, comparison} = report;
     const out = totals.left_out, left = totals.turns - totals.looked_at - out;
-    if (!totals.looked_at) return <section className="switch-on-panel"><h2>Your manager hasn’t recorded anything yet</h2>
-        <p>There {totals.turns === 1 ? 'is 1 customer message' : `are ${totals.turns} customer messages`} from the last {days} days. Ask your manager:</p>
-        <blockquote>Go through our support messages from the last {days} days in HappyToHelp and record what you would have done with each one, for the Before you switch on page. Don’t send anything.</blockquote></section>;
     return <>
-        <p className="switch-on-coverage">Your manager looked at {totals.looked_at} of {plural(totals.turns, 'customer message')}.{left > 0 && <> <button type="button" className="switch-on-link" onClick={() => onShow('not_looked')}>See the {left} it hasn’t</button></>}{out > 0 && <> It left out {plural(out, 'message')} from people it doesn’t find among your customers today. <button type="button" className="switch-on-link" onClick={() => onShow('left_out')}>See {out === 1 ? 'it' : 'them'}</button></>}</p>
-        <Served {...{totals, onShow}}/>
-        <Compared {...{totals, onShow}}/>
-        <div className="switch-on-totals">
-            <Totals title="Your manager would have" rows={[['Replied', totals.reply], ['Done something without replying', totals.act], ['Held the message', totals.hold], ['Left it alone', totals.none]]}/>
-            <Totals title="What happened" rows={[['Answered', totals.here], ['Answered somewhere else', totals.outside], ['Nobody answered', totals.not_answered], ['We don’t know', totals.unknown]]}/>
+        <div className="switch-on-coverage">
+            <p><strong>Your manager reviewed {totals.looked_at} of {plural(totals.turns, 'saved row')} in the last {days} days.</strong>
+                {left > 0 && <> <button type="button" className="switch-on-link" onClick={() => onShow('not_looked')}>See {left} still to review</button></>}
+                {out > 0 && <> <button type="button" className="switch-on-link" onClick={() => onShow('left_out')}>See {out} left out</button></>}</p>
+            <p className="switch-on-note">{comparison.scope}</p>
         </div>
-        <SwitchedOn {...{endpoint, days}}/>
-        <Itself {...handling}/>
-        <Needs {...{totals, needs, onShow}}/>
+        {totals.looked_at ? <>
+            <Needs {...{totals, needs, comparison, onShow}}/>
+            <Compared {...{totals, comparison, onShow}}/>
+            <Served {...{totals, onShow}}/>
+            <div className="switch-on-totals">
+                <Totals title="Latest proposal by row" rows={[['Propose a reply', totals.reply], ['Act without replying', totals.act], ['Hold for review', totals.hold], ['Leave it alone', totals.none]]}/>
+                <Totals title={`Replies on file for ${comparison.answered} of ${totals.looked_at} rows`} rows={[['Reply saved here, including imports', totals.here], ['Outside answer only', totals.outside], ['Marked unanswered', totals.not_answered], ['Unknown', totals.unknown]]}/>
+            </div>
+            <SwitchedOn on={on}/>
+            <Itself {...happytohelp}/>
+        </> : <section className="switch-on-panel">
+            <h2>{totals.turns ? 'No proposals recorded yet' : 'No customer rows in this period'}</h2>
+            {left > 0 && <blockquote>Go through our support messages from the last {days} days in HappyToHelp and record what you would have done with each one, for the Before you switch on page. Don’t send anything.</blockquote>}
+        </section>}
     </>;
 }
 
@@ -42,22 +49,31 @@ const Counts = ({rows, onShow}) => <dl className="switch-on-verdicts">
 /** The two services as a whole: where a message goes, which mail leaves by itself, and the answer. */
 function Served({totals, onShow}) {
     const {better_old: older, better_new: newer, better_same: same, nobody_can_tell: unsure, not_judged: open} = totals;
-    if (!(older + newer + same + unsure)) return null;
-    return <section className="switch-on-panel switch-on-compared"><h2>Who served the customer better</h2>
-        <Counts onShow={onShow} rows={[['better_old', 'What you had', older, 'wrong'], ['nobody_can_tell', 'Nobody can tell', unsure],['better_new', 'HappyToHelp', newer], ['better_same', 'Both as well', same]]}/>
-        <p className="switch-on-note">Your manager judged this over the whole service, not the words alone: where each message goes, which mail leaves by itself, and the answer.{open > 0 && <> It hasn’t judged {plural(open, 'message')} yet. <button type="button" className="switch-on-link" onClick={() => onShow('not_judged')}>See {open === 1 ? 'it' : 'them'}</button></>}</p>
+    return <section className="switch-on-panel switch-on-compared"><h2>Who served the customer better · {older + newer + same + unsure} judged</h2>
+        <Counts onShow={onShow} rows={[['better_old', 'What you had', older, 'wrong'], ['nobody_can_tell', 'Nobody can tell', unsure], ['better_new', 'HappyToHelp', newer], ['better_same', 'Both as well', same]]}/>
+        <p className="switch-on-note">Your manager judges the whole service here, including routing, automatic mail and the reply. A word grade alone leaves this open.{open > 0 && <> It hasn’t judged {plural(open, 'row')} yet. <button type="button" className="switch-on-link" onClick={() => onShow('not_judged')}>See {open === 1 ? 'it' : 'them'}</button></>}</p>
     </section>;
 }
 
-/** Its answers beside the team's. Money stands on its own line, so that no good total hides it. */
-function Compared({totals, onShow}) {
-    const {well, different, wrong, hold, no_answer: none, to_compare: left, money, money_wrong: moneyWrong} = totals;
-    if (!(well + different + wrong)) return null;
-    return <section className="switch-on-panel switch-on-compared"><h2>Its words beside what your team answered</h2>
-        <Counts onShow={onShow} rows={[['wrong', 'Wrong', wrong], ['different', 'Different', different], ['well', 'As good', well], ['hold', 'Held', hold]]}/>
-        {money > 0 ? <p className="switch-on-money"><strong>Money: {money === 1 ? 'one answer says' : `${money} answers say`} something about money that your team didn’t.</strong> {moneyWrong < money ? `${moneyWrong ? `${moneyWrong} of them ${moneyWrong === 1 ? 'is' : 'are'} counted as wrong. ` : ''}Your manager found the ${moneyWrong ? 'others' : money === 1 ? 'answer' : 'answers'} acceptable: read ${money - moneyWrong === 1 ? 'it' : 'them'} yourself.` : `Your manager counts ${money === 1 ? 'it' : 'them'} as wrong.`} <button type="button" className="switch-on-link" onClick={() => onShow('money')}>See {money === 1 ? 'it' : 'them'}</button></p>
-            : <p className="switch-on-money">No answer says anything about money that your team didn’t.</p>}
-        <p className="switch-on-note">Your manager judged its own answers, after writing them. HappyToHelp looked for the money by itself.{none > 0 && ` For ${plural(none, 'message')} there is no answer from your team to compare with.`}{left > 0 && ` ${plural(left, 'answer is', 'answers are')} not compared yet.`}{totals.rewritten > 0 && ` ${plural(totals.rewritten, 'answer was', 'answers were')} written again after the first try, and ${totals.rewritten === 1 ? 'is' : 'are'} marked.`}</p>
+function Grades({set}) {
+    return <>{set.graded ? <>{set.well} of {set.graded} as good, {set.different} different and {set.wrong} wrong</> : 'no word grades'}
+        {set.ungraded > 0 && <> · {plural(set.ungraded, 'ungraded reply', 'ungraded replies')}</>}
+        {set.holds > 0 && <> · {plural(set.holds, 'hold')}</>}</>;
+}
+
+function Compared({totals, comparison, onShow}) {
+    const {well, different, wrong, no_answer: none, to_compare: left} = totals;
+    const {latest, first, revised, missing_first: missing} = comparison;
+    return <section className="switch-on-panel switch-on-compared">
+        <h2>Words in the latest proposals · {latest.graded ? `${well} of ${latest.graded} as good as the reply on file` : 'no grades yet'}</h2>
+        <Counts onShow={onShow} rows={[['wrong', 'Wrong', wrong], ['different', 'Different', different], ['well', 'As good', well], ['to_compare', 'Awaiting a grade', left]]}/>
+        {none > 0 && <p><button type="button" className="switch-on-link" onClick={() => onShow('no_answer')}>Missing answer text on {plural(none, 'row')}</button></p>}
+        {revised.recorded > 0 && <>
+            <p><strong>First proposals on file</strong> · <Grades set={first}/>.
+                {missing > 0 && <> The first attempt is unavailable on {plural(missing, 'row')}.</>}</p>
+            <p><button type="button" className="switch-on-link" onClick={() => onShow('rewritten')}>Latest revisions on {plural(revised.recorded, 'row')}</button> · <Grades set={revised}/>.</p>
+        </>}
+        <p className="switch-on-note">Your manager grades its own work. It may have seen the answer before rewriting. Grades cannot show how it would do without seeing the answer. Only proposed replies with both texts can be graded. First and latest counts can include the same row.</p>
     </section>;
 }
 
@@ -65,15 +81,20 @@ function Totals({title, rows}) {
     return <section className="switch-on-panel"><h2>{title}</h2><dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>;
 }
 
-function Needs({totals, needs, onShow}) {
-    const {reply_outside: twice, unknown} = totals;
-    return <section className="switch-on-panel switch-on-needs"><h2>What it needs from you</h2>
-        {!needs.length && !twice && !unknown && <p>Nothing.</p>}
+function Needs({totals, needs, comparison, onShow}) {
+    const {reply_outside: twice, unknown, not_answered: unanswered, hold, money} = totals;
+    const see = (view, label) => <button type="button" className="switch-on-link" onClick={() => onShow(view)}>{label}</button>;
+    return <section className="switch-on-panel switch-on-needs"><h2>What to check before switching on</h2>
         <ul>
-            {needs.map(need => <li key={need.text}>{need.text}{need.count > 1 && <span className="switch-on-count"> {need.count} messages</span>}</li>)}
-            {totals.needs > needs.length && <li>And {plural(totals.needs - needs.length, 'more thing')}. <button type="button" className="switch-on-link" onClick={() => onShow('needs')}>See every message that needs something</button></li>}
-            {twice > 0 && <li>{plural(twice, 'customer message')} you answered somewhere else would also have had a reply from your manager. Before you switch on, stop whatever sends those answers, or customers get two. <button type="button" className="switch-on-link" onClick={() => onShow('outside')}>See {twice === 1 ? 'it' : 'them'}</button></li>}
-            {unknown > 0 && <li>{plural(unknown, 'message has', 'messages have')} no reply in HappyToHelp, and it can’t see replies sent from your scripts or another mailbox. Mark below what happened. <button type="button" className="switch-on-link" onClick={() => onShow('unknown')}>See {unknown === 1 ? 'it' : 'them'}</button></li>}
+            {money > 0 && <li><strong>{see('money', `Check money on ${plural(money, 'row')}`)}.</strong> Check new amounts and promises, including first attempts. Money also needs review where words or grades are missing. {comparison.latest.ungraded_money > 0 && <>{plural(comparison.latest.ungraded_money, 'latest proposal has', 'latest proposals have')} no word grade.</>}</li>}
+            {totals.wrong > 0 && <li>{see('wrong', `Revisit ${plural(totals.wrong, 'latest proposal')} graded wrong`)}.</li>}
+            {hold > 0 && <li>{see('hold', `Review ${plural(hold, 'hold')}`)}. {plural(totals.hold_owner, 'needs your input', 'need your input')}. A draft alone records no handoff.</li>}
+            {needs.map(need => <li key={need.text}>{need.text}{need.count > 1 && <span className="switch-on-count"> {need.count} rows</span>}</li>)}
+            {totals.needs > needs.length && <li>{see('needs', 'See every request for your input')}</li>}
+            {twice > 0 && <li>{see('outside', `Check ${plural(twice, 'possible overlap')}`)}. A proposed reply and an outside answer share a row. Keep the original desk in charge until you agree who replies.</li>}
+            {unanswered > 0 && <li>{see('not_answered', `Follow up on ${plural(unanswered, 'row')} marked unanswered`)}.</li>}
+            {unknown > 0 && <li>{see('unknown', `Verify ${plural(unknown, 'unknown outcome')}`)}. A reply from another mailbox may be missing.</li>}
         </ul>
+        <p className="switch-on-note">These checks can overlap. Read the latest public replies and private notes by ticket number. A saved reply can still leave a promise for someone to keep.</p>
     </section>;
 }

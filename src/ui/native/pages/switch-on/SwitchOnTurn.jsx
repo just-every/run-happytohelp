@@ -2,36 +2,74 @@ import React, {useState} from 'react';
 import {Link} from '@tanstack/react-router';
 import MessageMailStatus from '../../../dashboard/components/MessageMailStatus';
 import MessageChannelStatus from '../../../../modules/support-channels/MessageChannelStatus';
+import {duration} from '../../../../modules/switch-on/duration';
 import DraftSources from './DraftSources';
 
-const would = {reply: 'Replied', act: 'Done this without replying', hold: 'Held the message', none: 'Left it alone'};
+const would = {reply: 'Proposed reply', act: 'Would act without replying', hold: 'Would hold the message', none: 'Would leave it alone'};
 const verdicts = {wrong: 'Wrong', different: 'Different', well: 'As good'};
+const moneyChecks = {
+    different: 'Check the money this adds to the recorded answer.',
+    unverified: 'Check the money here. No answer text is available to compare.',
+    ungraded: 'Check this money proposal. The words have no grade.',
+};
 const served = {old: 'What you had served this customer better.', new: 'HappyToHelp would have served this customer better.', same: 'Both serve this customer as well as each other.', unknown: 'Nobody can tell who served this customer better.'};
 const authors = {assistant: 'The AI assistant', sponsored: 'Your manager', staff: 'Your team', imported_staff: 'Your team, in your old service'};
-const when = at => at ? new Date(at).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'}) : '';
+const when = at => at ? new Date(at).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'medium'}) : '';
 
 export default function SwitchOnTurn({projectId, turn, onMark}) {
-    const {manager, actual, compared} = turn;
+    const {manager, actual, compared, source} = turn;
     return <article className="switch-on-turn">
-        <header><Link to={`/projects/${projectId}/conversations/${turn.conversation_id}`}>{turn.subject || 'Open conversation'}</Link><time dateTime={new Date(turn.created_at).toISOString()}>{when(turn.created_at)}</time></header>
-        {compared && <p className={`switch-on-verdict is-${compared.better === 'old' ? 'wrong' : compared.verdict}`}><strong>{[served[compared.better], verdicts[compared.verdict] && (compared.better ? `Its words: ${verdicts[compared.verdict].toLowerCase()}.` : verdicts[compared.verdict])].filter(Boolean).join(' ')}</strong> {compared.why}{compared.money && <span className="switch-on-money-mark">Says something about money that your team didn’t</span>}</p>}
+        <header>
+            <Link to={`/projects/${projectId}/conversations/${turn.conversation_id}`}>{turn.subject || 'Open conversation'}</Link>
+            <span className="switch-on-note">{source ? `Ticket from ${source.desk} #${source.ticket}${source.message ? ` · message ${source.message}` : ''}` : turn.channel}</span>
+            <time dateTime={new Date(turn.created_at).toISOString()}>{source?.time_provenance === 'conversation-created-context' && 'Ticket created · '}{when(turn.created_at)}</time>
+        </header>
+        {manager && <p className={`switch-on-verdict is-${compared?.better === 'old' ? 'wrong' : compared?.verdict}`}>
+            <strong>{manager.rewritten && 'Latest revision · '}<Judgment compared={compared} choice={manager.would}/></strong> {compared?.why}
+        </p>}
         <div className="switch-on-sides">
             <section><h3>The customer wrote</h3><Words text={turn.customer}/>
                 {turn.before && <details><summary className="switch-on-link">What your team had told them before</summary><Words text={turn.before} quoted/></details>}</section>
-            <section><h3>Your manager would have</h3>
-                {manager ? <><p className={`switch-on-state is-${manager.would}`}>{manager.hold?.owner ? 'Held for your input' : would[manager.would]}</p>
-                    {manager.action && <p>{manager.hold && <strong>Action or reason: </strong>}{manager.action}</p>}
-                    {manager.needs && <p className="switch-on-need"><strong>Needs from you:</strong> {manager.needs}</p>}
-                    {manager.hold && !manager.hold.owner && !manager.hold.action && <p className="switch-on-note">No reason recorded.</p>}
-                    {manager.hold && !manager.hold.draft && <p className="switch-on-note">No reply drafted.</p>}
-                    {manager.reply && <>{manager.would !== 'reply' && <p className="switch-on-note">Proposed reply:</p>}<Words text={manager.reply} quoted/><DraftSources projectId={projectId} turn={turn}/></>}
-                    {manager.rewritten && <p className="switch-on-note">Written again after its first try.</p>}</>
+            <section><h3>Your manager’s proposal</h3>
+                {manager ? <>
+                    {manager.rewritten && <div className="switch-on-first">
+                        <h4>First proposal</h4>
+                        {manager.first ? <>
+                            <Proposal proposal={manager.first}/>
+                            <p><strong><Judgment compared={manager.first.compared} choice={manager.first.would}/></strong> {manager.first.compared?.why}</p>
+                        </> : <p className="switch-on-note">The first proposal wasn’t kept. Its words and grade are unknown.</p>}
+                        <h4>Latest revision</h4>
+                        <p className="switch-on-note">The manager may already have seen the answer.</p>
+                    </div>}
+                    <Proposal proposal={manager}/>
+                    {manager.reply && <DraftSources projectId={projectId} turn={turn}/>}
+                </>
                     : <p className="switch-on-note">{turn.left_out ? `Left out. ${turn.left_out}` : 'Not looked at yet.'}</p>}
             </section>
             <section><h3>What happened</h3><Actual actual={actual}/><Mark turn={turn} onMark={onMark}/></section>
         </div>
         {turn.happytohelp && <Itself projectId={projectId} handling={turn.happytohelp}/>}
     </article>;
+}
+
+function Judgment({compared, choice}) {
+    const words = choice === 'hold' ? 'Held without a word grade' : choice !== 'reply' ? 'No reply proposed' : compared?.verdict ? `Words · ${verdicts[compared.verdict]}` : 'No word grade recorded';
+    return <>{words}. {served[compared?.better] || 'No service judgment recorded.'}</>;
+}
+
+function Proposal({proposal}) {
+    const {would: choice, needs, action, reply, money_review: money, recorded_at: at} = proposal;
+    const held = choice === 'hold';
+    return <>
+        <p className={`switch-on-state is-${choice}`}>{held && needs ? 'Held for your input' : would[choice]}</p>
+        <p className="switch-on-note">{at ? `Recorded ${when(at)}` : 'Recording time unknown'}</p>
+        {action && <p>{held && <strong>Action or reason · </strong>}{action}</p>}
+        {needs && <p className="switch-on-need"><strong>Needs from you · </strong>{needs}</p>}
+        {held && !needs && !action && <p className="switch-on-note">No reason recorded.</p>}
+        {held && !reply && <p className="switch-on-note">No reply drafted.</p>}
+        {reply && <>{choice !== 'reply' && <p className="switch-on-note">Proposed reply</p>}<Words text={reply} quoted/></>}
+        {money && <p className="switch-on-money-mark">{moneyChecks[money]}</p>}
+    </>;
 }
 
 /** What the service does without anybody writing a word: where the message goes, who hears of it and what the customer gets. */
@@ -55,10 +93,11 @@ function Actual({actual}) {
             {reply.text === null ? <p className="switch-on-note">That reply was deleted.</p> : <Words text={reply.text} quoted/>}
             {!reply.imported && <><MessageMailStatus status={reply.email} chatCustomer={reply.in_chat ? 'the customer' : null}/><MessageChannelStatus status={reply.channel}/></>}</>}
         {outside?.state === 'answered' && <><p className="switch-on-state">{reply ? 'Also answered somewhere else' : 'Answered somewhere else'}</p>
-            <p className="switch-on-note">{[when(outside.at), outside.recorded_by === 'person' ? 'Marked by your team' : 'Recorded by your manager'].filter(Boolean).join(' · ')}</p>
-            {outside.text && <Words text={outside.text} quoted/>}</>}
+            <p className="switch-on-note">{[when(outside.at) || 'Time unknown', outside.recorded_by === 'person' ? 'Marked by your team' : 'Recorded by your manager'].filter(Boolean).join(' · ')}</p>
+            {outside.text ? <Words text={outside.text} quoted/> : <p className="switch-on-note">No outside answer text on file.</p>}</>}
+        {(reply || state === 'answered_outside') && <p className="switch-on-note">{actual.elapsed_seconds === null ? 'No usable interval for the median.' : `Time to recorded reply · ${duration(actual.elapsed_seconds)}`}</p>}
         {state === 'not_answered' && <><p className="switch-on-state">Nobody answered</p><p className="switch-on-note">{outside.recorded_by === 'person' ? 'Marked by your team' : 'Recorded by your manager'}</p></>}
-        {state === 'unknown' && <><p className="switch-on-state is-unknown">We don’t know</p><p className="switch-on-note">There is no reply in HappyToHelp.</p></>}
+        {state === 'unknown' && <><p className="switch-on-state is-unknown">We don’t know</p><p className="switch-on-note">No answer is recorded. Check the original ticket.</p></>}
     </>;
 }
 

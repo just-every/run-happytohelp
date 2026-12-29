@@ -4,14 +4,15 @@ import {agentMessageMailSql,recordedMessageMail} from '../integrations/message-m
 import {messagesData} from '../management/dashboard-messages'
 import type {HoldCounts,HoldFlags} from './holds'
 import {knownThen} from './known'
-import {moneyOnlyIn} from './money'
+import {comparisonColumns,comparisonOf,elapsed,firstProposal,moneyReview,type ComparisonRow} from './comparison'
 import {oneTurnSql,orderOf,person,readableTurnSql,turnsSql,views,type View} from './turns-sql'
 
 export const pageSize=20
 const day=86400000
 type Totals=HoldCounts&Record<'turns'|'looked_at'|'reply'|'act'|'hold'|'none'|'here'|'outside'|'not_answered'|'unknown'|'reply_here'|'reply_outside'|'reply_unknown'|'needs'|'well'|'different'|'wrong'|'to_compare'|'no_answer'|'money'|'money_wrong'|'rewritten'|'left_out'|'better_old'|'better_new'|'better_same'|'nobody_can_tell'|'not_judged',number>
-interface Row extends HoldFlags {message_id:string;conversation_id:string;created_at:number;subject:string;channel:string;reply_id:string|null
- would:string|null;left_out:number|null;reply:string;action:string;needs:string;proposed_at:number|null;rewritten:number|null;verdict:string|null;verdict_why:string|null;better:string|null;money:number
+interface Review extends HoldFlags,ComparisonRow {channel:string;customer:string|null;verdict_why:string|null}
+interface Row extends Review {conversation_id:string;subject:string;source:string|null
+ left_out:number|null;needs:string;proposed_at:number|null
  outside:'answered'|'not_answered'|null;outside_text:string;outside_at:number|null;outside_by:string|null;customer:string;before:string|null}
 interface Reply {id:string;conversation_id:string;content:string;created_at:number;erased_at:number|null;actor_role:string;channel:string;imported:number;author_json:string|null;mail:string|null;email_status:unknown;channel_status:unknown}
 
@@ -25,8 +26,8 @@ const totalsSql=`count(*) turns,${[
  count('not_answered',known+"reply_id IS NULL AND outside='not_answered'"),count('unknown',views.unknown),
  count('reply_here',"would='reply' AND reply_id IS NOT NULL"),count('reply_outside',views.outside),
  count('reply_unknown',"would='reply' AND reply_id IS NULL AND outside IS NULL"),"count(DISTINCT nullif(needs,'')) needs",
- ...(['well','different','wrong','to_compare','money','better_old','better_new','better_same','nobody_can_tell','not_judged'] as const).map(view=>count(view,views[view])),count('money_wrong',"money=1 AND verdict='wrong'"),
- count('no_answer',"would IN ('reply','act','none') AND verdict IS NULL AND reply_id IS NULL AND outside_text=''"),count('rewritten','would IS NOT NULL AND rewritten=1'),count('left_out',views.left_out),
+ count('to_compare',views.to_compare),
+ count('no_answer',views.no_answer),count('rewritten',views.rewritten),count('left_out',views.left_out),
 ].join(',')}`
 
 // The customer's whole turn: every message since the last one that was not theirs or was answered somewhere else,
@@ -42,18 +43,38 @@ export const customerSql=`(SELECT group_concat(part.content,char(10)||char(10) O
 const beforeSql=`(SELECT earlier.content FROM messages earlier WHERE earlier.conversation_id=turns.conversation_id AND earlier.revision<turns.revision
  AND earlier.actor_role NOT IN ('contact','system') AND earlier.erased_at IS NULL ORDER BY earlier.revision DESC LIMIT 1)`
 
+export const policyColumns=`channel,hold_owner,hold_action,hold_draft,CASE WHEN would='reply' THEN ${customerSql} END customer`
+
+/** One set of judgments and review flags for the whole window, independent of paging. */
+export async function readComparison<Mode extends 'page'|'replay'>(env:Env,projectId:string,userId:string,days:number,now:number,mode:Mode){
+ const bound=[projectId,userId,now-days*day]
+ const [totals,needs,evidence]=await env.DB.batch([
+  env.DB.prepare(`WITH ${turnsSql} SELECT ${totalsSql} FROM turns`).bind(...bound),
+  env.DB.prepare(`WITH ${turnsSql} SELECT needs text,count(*) count FROM turns WHERE needs<>'' GROUP BY needs ORDER BY count(*) DESC,max(created_at) DESC LIMIT 20`).bind(...bound),
+  env.DB.prepare(`WITH ${turnsSql} SELECT ${comparisonColumns}${mode==='replay'?`,${policyColumns},
+   CASE WHEN verdict IS NOT NULL OR better IS NOT NULL THEN verdict_why END verdict_why`:''} FROM turns ORDER BY created_at DESC,message_id`).bind(...bound),
+ ])
+ const rows=evidence.results as (Mode extends 'replay'?Review:ComparisonRow)[],{comparison,flagged,money_wrong}=comparisonOf(rows)
+ const {latest,service}=comparison
+ return {rows,flagged,comparison,totals:{...totals.results[0] as Totals,money:flagged.length,money_wrong,
+  well:latest.well,different:latest.different,wrong:latest.wrong,better_old:service.old,better_new:service.new,
+  better_same:service.same,nobody_can_tell:service.unknown,not_judged:service.unjudged},needs:needs.results as {text:string;count:number}[]}
+}
+
 /** What the manager would have done with recent customer messages, beside this tool's own record of what happened. */
 export async function readSwitchOn(env:Env,projectId:string,userId:string,{days=14,view='looked',page=1}:{days?:number;view?:View;page?:number},now=Date.now(),size=pageSize){
  const bound=[projectId,userId,now-days*day]
- const [totals,needs,rows]=await env.DB.batch([
-  env.DB.prepare(`WITH ${turnsSql} SELECT ${totalsSql} FROM turns`).bind(...bound),
-  env.DB.prepare(`WITH ${turnsSql} SELECT needs text,count(*) count FROM turns WHERE needs<>'' GROUP BY needs ORDER BY count(*) DESC,max(created_at) DESC LIMIT 20`).bind(...bound),
-  env.DB.prepare(`WITH ${turnsSql} SELECT turns.*,${customerSql} customer,${beforeSql} before FROM turns WHERE ${views[view]} ${orderOf(view)} LIMIT ?4 OFFSET ?5`).bind(...bound,size+1,(page-1)*size),
- ])
+ const {comparison,totals,needs,flagged}=await readComparison(env,projectId,userId,days,now,'page')
+ const rows=await env.DB.prepare(`WITH ${turnsSql} SELECT turns.*,${customerSql} customer,${beforeSql} before,
+  (SELECT json_object('desk',i.vendor,'ticket',i.source_id,'message',src.source_id,'time_provenance',src.time_provenance) FROM move_in_conversations i
+   LEFT JOIN move_in_message_sources src ON src.message_id=turns.message_id AND src.project_id=i.project_id
+   WHERE i.conversation_id=turns.conversation_id AND i.project_id=?1) source FROM turns WHERE ${views[view]} ${orderOf(view)} LIMIT ?4 OFFSET ?5`)
+  .bind(...bound,size+1,(page-1)*size,...(view==='money'||view==='looked'?[JSON.stringify(flagged)]:[])).all<Row>()
  const shown=(rows.results as Row[]).slice(0,size),replies=await readReplies(env,projectId,shown.flatMap(row=>row.reply_id??[]))
- return {days,view,totals:totals.results[0] as Totals,needs:needs.results as {text:string;count:number}[],
-  turns:shown.map(row=>({message_id:row.message_id,conversation_id:row.conversation_id,subject:row.subject,channel:row.channel,created_at:row.created_at,customer:row.customer,before:row.before,
+ return {days,view,comparison,totals,needs,
+  turns:shown.map(row=>({message_id:row.message_id,conversation_id:row.conversation_id,subject:row.subject,channel:row.channel,source:row.source?JSON.parse(row.source):null,created_at:row.created_at,customer:row.customer,before:row.before,
    manager:row.would?{would:row.would,reply:row.reply,action:row.action,needs:row.needs,recorded_at:row.proposed_at,rewritten:!!row.rewritten,
+    money_review:moneyReview(row,row.real,row.verdict),...row.rewritten&&{first:firstProposal(row)},
     ...row.would==='hold'&&{hold:{owner:!!row.hold_owner,action:!!row.hold_action,draft:!!row.hold_draft}}}:null,
    left_out:row.left_out?row.action:null,
    compared:row.verdict||row.better?{verdict:row.verdict,better:row.better,why:row.verdict_why,money:!!row.money}:null,
@@ -63,7 +84,7 @@ export async function readSwitchOn(env:Env,projectId:string,userId:string,{days=
 
 function actual(row:Row,reply:Reply|undefined){
  const outside=row.outside?{state:row.outside,text:row.outside_text,at:row.outside_at,recorded_by:row.outside_by}:null
- return {state:reply?'answered_here':row.outside==='answered'?'answered_outside':row.outside??'unknown',outside,
+ return {state:reply?'answered_here':row.outside==='answered'?'answered_outside':row.outside??'unknown',outside,elapsed_seconds:elapsed(row),
   reply:reply?{by:reply.actor_role==='ai'?'assistant':authorEvidence(reply.author_json).kind,text:reply.erased_at?null:reply.content,at:reply.created_at,imported:!!reply.imported,
    email:recordedMessageMail(reply.mail)??reply.email_status,channel:reply.channel_status,in_chat:reply.channel==='widget'&&!reply.erased_at}:null}
 }
@@ -82,10 +103,9 @@ async function readReplies(env:Env,projectId:string,ids:string[]){
 export async function readPair(env:Env,projectId:string,userId:string,messageId:string){
  const row=await env.DB.prepare(`WITH ${oneTurnSql} SELECT * FROM turns`).bind(projectId,userId,messageId).first<Row>()
  if(!row)return null
- const reply=row.reply_id?(await readReplies(env,projectId,[row.reply_id])).get(row.reply_id):undefined
- const real=reply&&!reply.erased_at?reply.content:row.outside_text
+ const real=row.real
  // A held draft promises nothing by itself.
- return {would:row.would,of:row.proposed_at,real,money:!!real&&(row.would==='reply'||row.would==='act')&&moneyOnlyIn(row.reply+'\n'+(row.would==='act'?row.action:''),real)}
+ return {would:row.would,hasWords:row.would==='reply'&&!!row.reply,of:row.proposed_at,real,replyId:row.reply_id,outside:row.outside,outsideText:row.outside_text,outsideAt:row.outside_at,money:moneyReview(row,real,row.verdict)==='different'}
 }
 
 /** The conversation as it stood when the customer wrote, with what the company knew by

@@ -2092,7 +2092,11 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    Different words alone do not prove that anyone saw the draft or corrected it. `connected` is false when there is no desk.
 
    **For a draft handoff**, `waiting[].saved_message_id` identifies the public message behind
-   `last_words`. `has_draft` means a draft was posted for that saved message. `latest_draft` gives the
+   `last_words`. Even after **Look now**, `has_draft=false` covers only HappyToHelp drafts saved for
+   that public message. A teammate or another tool may already have drafted a reply.
+   Before drafting, reopen the same number and inspect the latest public replies and private notes.
+   Stop if gone, answered, already drafted elsewhere or no longer waiting. When given one ticket,
+   never substitute another. `latest_draft` gives the
    newest retained draft on the ticket (`note_id`, `drafted_at`, `for_message_id`), or null. It can be
    for a different message, even a newer one. A look can skip a ticket whose update time stayed the
    same. `ticket_seen_at` can advance on a check of ticket details alone.
@@ -2316,8 +2320,11 @@ conversation read and draft scopes, and work with sending off.
 3. `happytohelp.switch_on.propose` takes the message's `conversation_id` as `id` and its `message_id`, and records `would` as `reply`, `act`, `hold`,
    `none` or `left_out`, with the exact `reply`, the `action` or reason, and what it `needs`
    from the owner. Use the same words for the same need, because the page
-   groups them. Recording a message again replaces your earlier answer, and the
-   page says that it was written again.
+   groups them. A rewrite starts ungraded. On `manager.rewritten` rows, `manager.first` holds
+   the first proposal and its own `compared` judgment when saved. It is null when an older
+   rewrite lost that proposal. The other manager fields and the row's `compared` apply to
+   the latest proposal. Only the first and latest attempts are kept. A rewrite may follow a
+   look at the answer. Never claim that the manager worked blind.
 4. `happytohelp.switch_on.outside` records an answer you know was sent another
    way, or that nobody answered. If the customer wrote again after that answer,
    use the `id` of the message it answered. If you do not know, record nothing:
@@ -2328,10 +2335,15 @@ conversation read and draft scopes, and work with sending off.
    with `happytohelp.switch_on.compare`: `better` says which service served the customer
    better, and `why` is one sentence for the owner. Give `verdict` in the same call for
    the messages that `{"view":"to_compare"}` also lists: `well`, `different` or
-   `wrong`, for the words of your answer beside the real one. An answer you would have held
-   has no verdict. Each call replaces your earlier judgement of that message.
-   HappyToHelp marks by itself an answer that speaks of money in a
-   way the real one does not, whatever your verdict is.
+   `wrong`, for the words of your answer beside the recorded reply. Only `would=reply` with
+   both texts can have a word grade. Holds and actions without a reply can still have service
+   judgments. Each call replaces your judgment on the current proposal. Changing or
+   withdrawing an outside answer invalidates judgments that depended on it. `no_answer`
+   lists rows missing the text needed for a grade. A service judgment can stand alone.
+6. Check `{"view":"money"}` even if no grades are saved. `money_review` is `different` when
+   the proposal adds money to the answer on file, `unverified` when no answer text is
+   available and `ungraded` when money still needs a word grade. Check the first attempt
+   and the latest revision. A grade never approves a reply.
 
 ### Judge which service served better
 
@@ -2408,8 +2420,24 @@ HappyToHelp switched on. It takes `days` (7, 14, 30 or 90, the periods of the pa
 only the conversation read scope. It reads the answers and verdicts you recorded
 above. It sends nothing and saves nothing, so call it as often as you like.
 
-It returns `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`, `examples`,
-`not_compared` and `url`. `measures` says how many of your replies would go out without
+It returns `basis`, `period`, `ran_at`, `cases`, `headline`, `comparison`, `measures`, `examples`,
+`not_compared` and `url`. As in `switch_on.read`, `comparison` counts visible rows. `cases` is
+the number reviewed. `first` includes the first proposals on file, `revised` just the latest
+rewrites, and `latest` the current proposals including rewrites. Never add the three counts.
+`missing_first` counts rewrites without a saved original. `service` counts the latest whole-service
+judgments separately from word grades. `overlap` counts proposed replies
+with an outside answer on the same row. `team` gives the median seconds from that row's last
+customer message to the recorded reply and the sample size, or null if no times qualify.
+`missing_time` and `missing_words` count answered rows without usable times or answer text.
+`unknown` and `not_answered` separate missing outcomes from rows specifically marked unanswered.
+The clock excludes an import’s ticket creation time used in place of a missing message time.
+
+An imported opening and a pasted chat can count twice, including the same outside answer.
+An outside-only ticket is missing. The copy can start a different clock. Keep the original
+desk and reconcile the sender, ticket and customer turn there. Do not infer distinct people,
+delivery or resolution. The report never searches another desk.
+
+`measures` says how many of your replies would go out without
 a yes under the policy in force, and how many would wait. A hold counts as a waiting answer
 only when you proposed a `reply`. On held messages, `switch_on.read` returns `manager.hold`
 with three independent flags. Only `needs` sets `owner`, an action or reason sets `action`,
@@ -2422,8 +2450,9 @@ company's policy holds those. A rule of the owner's that lets small sums go is n
 you would say in `money` is not recorded, so `not_compared` says how many of the replies that go
 out speak of money. You would be asked to look at those once more. Before the owner's first yes to replies, the
 count is for the time after that yes, and `not_compared` says so. `headline` and `examples` start with
-the messages the old service served better, then those where nobody can tell. An example's `better` is your judgement of the whole
-service. It is `null` where nobody can tell, and `note` then begins with **Nobody can tell**. Where you recorded only a verdict on the words, `wrong` reads as `old` and `well` as `same`. An example repeats no customer's words. `note` is
+the messages the old service served better, then those where nobody can tell. Use `service` for a service judgment and `verdict` for a word grade. Null means no judgment of that kind.
+The older `better` field follows `basis`. For `words` alone, `wrong` reads as `old` and `well` as `same`.
+Neither is a service judgment. For `service`, `unknown` gives a null `better`. An example repeats no customer's words. `note` is
 the reason you recorded, so keep names out of it if you pass it on, and `url` opens that pair on the page.
 
 Agents that use the public

@@ -1,3 +1,4 @@
+import {localReplyMailboxSql} from '../integrations/mailboxes/follow/local-reply'
 import {transcriptFilesSql} from './public-files'
 import {authorEvidence,originalRequesterSql} from './author-read'
 import {operatorTurnSql,withTurn} from './turn-read'
@@ -45,7 +46,8 @@ async function access(c:any,messageWrite=false){
   if(!conversation)throw new HTTPException(404)
   return {actor,conversation}
  }
- const conversation=await c.env.DB.prepare(`SELECT c.*,${actor.role==='contact'?'1':ticketScopeSql('?')} native_scope_allowed FROM conversations c WHERE c.id=? AND c.project_id=? ${actor.role==='contact'?`AND ${customerMailboxHistorySql()}`:''}`).bind(...(actor.role==='contact'?[]:[actor.id]),id,actor.projectId).first()
+ const replyMailbox=messageWrite?`${localReplyMailboxSql(c.env,'c.project_id','c.id')} reply_mailbox,`:''
+ const conversation=await c.env.DB.prepare(`SELECT c.*,${replyMailbox}${actor.role==='contact'?'1':ticketScopeSql('?')} native_scope_allowed FROM conversations c WHERE c.id=? AND c.project_id=? ${actor.role==='contact'?`AND ${customerMailboxHistorySql()}`:''}`).bind(...(actor.role==='contact'?[]:[actor.id]),id,actor.projectId).first()
  if(!conversation||(actor.role==='contact'&&conversation.contact_id!==actor.contactId))throw new HTTPException(404)
  if(actor.role!=='contact'&&!conversation.native_scope_allowed)throw new HTTPException(404)
  delete conversation.native_scope_allowed
@@ -79,6 +81,9 @@ routes.post('/:id/messages',async c=>{
  // Dashboard sends identify the rendered ticket separately from the route.
  // Existing API and widget clients can still address their ticket by URL alone.
  if(b?.expectedConversationId!==undefined&&b.expectedConversationId!==conversation.id)return c.json({accepted:false,reason:'composer_target_mismatch'},409)
+ // An older dashboard can still submit the draft. Refuse before staging
+ // recipients, admitting a public turn or clearing the owner's private draft.
+ if(actor.role!=='contact'&&conversation.reply_mailbox)return c.json({accepted:false,reason:'reply_in_mailbox',message:'Sending is off here. Copy your draft and reply in the original mailbox.'},409)
  // Caller-chosen ids cannot pre-empt native commands or borrow their attribution.
  if(reservedLocalId(b?.localId))throw new HTTPException(400,{message:'Reserved local id prefix'})
  // A caller other than our own pages learns which field is missing, instead of a server error.

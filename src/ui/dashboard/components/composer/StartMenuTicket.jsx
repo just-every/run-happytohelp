@@ -27,7 +27,7 @@ export default function StartMenuTicket({ conversation, isDemo, onDialog, onOpen
         </StartMenuItem> }
         { canFollow && collaboration.canManageFollowers && <StartMenuItem icon="user-plus" dialog onSelect={ () => onDialog('followers') }>Internal CC…</StartMenuItem> }
         { schedulable && canManage && <StartMenuItem icon="clock" dialog onSelect={ () => onDialog('snooze') }>Snooze…</StartMenuItem> }
-        { schedulable && canReply && <StartMenuItem icon="calendar" dialog onSelect={ () => onDialog('reply') }>Schedule reply…</StartMenuItem> }
+        { schedulable && canReply && !conversation.imported?.reply_mailbox && <StartMenuItem icon="calendar" dialog onSelect={ () => onDialog('reply') }>Schedule reply…</StartMenuItem> }
         { writable && canManage && <StartMenuItem icon="git-merge" dialog onSelect={ () => onDialog('merge') }>Merge ticket…</StartMenuItem> }
         { writable && canReply && <StartMenuItem icon="share" dialog onSelect={ () => onDialog('forward') }>Forward to partner…</StartMenuItem> }
         { canManage && <StartMenuItem icon="git-pull-request" dialog onSelect={ () => onDialog('escalate') }>Escalate to engineering…</StartMenuItem> }

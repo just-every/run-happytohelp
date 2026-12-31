@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import useFileInput from 'use-file-input';
+import { MailboxInstructions, CopyReply } from './composer/MailboxReply';
 import MacrosPicker from './MacrosPicker';
 import ArticlePicker from './ArticlePicker';
 import ReferenceEditor from '../../native/knowledge-references/ReferenceEditor';
@@ -128,7 +129,10 @@ export default function ConversationForm({
         draftPending ? `${loadingLabel}…` : draftLoadState ? 'Draft unavailable' : 'Type your reply…'
     );
     const unresolved = [...new Set([...(content || '').matchAll(/{{\s*([^{}]+?)\s*}}/g)].map(match=>match[1].split('|')[0].trim()))];
-    const canSend = Boolean(isEnabled && !helper && !isComposerLocked && hasContent && !unresolved.length && !recipientError);
+    const imported = ticketMenu.conversation.imported;
+    const inMailbox = Boolean(imported?.reply_mailbox);
+    const ready = isEnabled && !helper && !isComposerLocked && !unresolved.length;
+    const canSend = ready && !inMailbox && hasContent && !recipientError;
     const textareaContent = isLoading && loadingContent !== '-loading-' ? loadingContent : content;
     const referencePreview = useReferencePreview({
         projectId,conversationId,content,audienceRevision,draftVersionRef,
@@ -276,6 +280,7 @@ export default function ConversationForm({
         <div ref={ composerRef } className="chat-footer container-xxl" onClick={ handleComposerSurfaceClick }>
             { presence }
             { noteDraft }
+            { inMailbox && <MailboxInstructions imported={ imported } hasFiles={ files.length > 0 } /> }
             { draftError && <p className="conversation-composer__error" role="alert">
                 { draftError }{ draftLoadState === 'error' && <>
                     <button type="button" className="btn btn-link btn-sm" onClick={onRetryDraftRead}>Retry</button>
@@ -355,9 +360,10 @@ export default function ConversationForm({
                                     onSendAndClose={ () => sendMessage(true) }
                                     ticketMenu={ ticketMenu }
                                 />
+                                { inMailbox ? <CopyReply content={ content } disabled={ !ready } /> :
                                 <button type="submit" className={ `btn btn-primary${ (isComposerUnavailable || hasContent) && !canSend ? ' conversation-composer__send--blocked' : '' }` } disabled={ !canSend }>
                                     <ReplyIcon name="send" /> Send
-                                </button>
+                                </button> }
                             </div>
                         </div>
                     </form>

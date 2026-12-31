@@ -6821,7 +6821,7 @@
       "executable": false
     },
     "src/modules/conversations/routes.ts": {
-      "sha256": "d4b9fd82d11df45074b42f8fd76a4546c0c4a7968765db02f29a135548c72518",
+      "sha256": "3fe65230272399849510b7dde5e0bf3d6bbf1e8ed13a6af21fcfc01916168244",
       "executable": false
     },
     "src/modules/conversations/send-message.ts": {
@@ -8764,6 +8764,10 @@
       "sha256": "50322a5ea2fbe7e2198a33a7071882aa3fd6f7655e60c30390561100559ac879",
       "executable": false
     },
+    "src/modules/integrations/mailboxes/follow/local-reply.ts": {
+      "sha256": "a29773b560cdc76c4e14a612374f81f1a585b29aff378414738ad61a63664dcd",
+      "executable": false
+    },
     "src/modules/integrations/mailboxes/follow/mail.ts": {
       "sha256": "2490feb12d19da6b624dbad49116fcd18c02c176ce7c080e9c46e605de84aff7",
       "executable": false
@@ -10265,7 +10269,7 @@
       "executable": false
     },
     "src/modules/management/dashboard-data.ts": {
-      "sha256": "6f7f9b8ac8d0ed05f9807057860f1c4ac7d09b0db6d0aaafd95887b587bbe57e",
+      "sha256": "9697c910ca89bac49377cda84bd349e8c96a8d1a649839378f1d4e601aac7899",
       "executable": false
     },
     "src/modules/management/dashboard-media.ts": {
@@ -13960,6 +13964,10 @@
       "sha256": "8e7a73975fbbf5caa4259e83f18a8d47f0abe8f0cbdb5df4bbdf28a0f1446252",
       "executable": false
     },
+    "src/ui/dashboard/components/composer/MailboxReply.jsx": {
+      "sha256": "3d5c4c1ef5d96b4c4c95a0af45e92e5df1eae888e1d867f5e3c7ea021c7fd318",
+      "executable": false
+    },
     "src/ui/dashboard/components/composer/RecipientChips.jsx": {
       "sha256": "e89ed81723e1f1c13a6b773d7c06bd5dc766737a61ccd38de2802a268f2e1b28",
       "executable": false
@@ -13977,7 +13985,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/composer/StartMenuTicket.jsx": {
-      "sha256": "a5b96ef463623fd122baf704cdd3eebf55ce90461245fb50bdc5583abf5a46bd",
+      "sha256": "a6ba0273356ec55902c089ba5155ad3a3c53fe6ff79d4fb104d8203401fd68b5",
       "executable": false
     },
     "src/ui/dashboard/components/composer/ticket-action-dialogs.css": {
@@ -14081,7 +14089,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/ConversationComposerTools.jsx": {
-      "sha256": "4a22a8c10591471f61df1d2d244ec9c17f11a1390e7e970216e485c16cb62f5b",
+      "sha256": "aab3d584a86c8b54c19b13110dbe236c8712ae940d376634952179ab1a16dab9",
       "executable": false
     },
     "src/ui/dashboard/components/ConversationDraftStatus.jsx": {
@@ -14089,11 +14097,11 @@
       "executable": false
     },
     "src/ui/dashboard/components/ConversationForm.jsx": {
-      "sha256": "47b9f31970eac756b4ffdf9906e16663e7280ed8c73d0570b2bdd59699127f06",
+      "sha256": "d97ef91feea123ea655c197bcd55caac514af3be97ff16e5d3d70feea4394cf2",
       "executable": false
     },
     "src/ui/dashboard/components/ConversationHeader.jsx": {
-      "sha256": "c64be3d73979df9c5f16d493ec800cb47188df92f0f6ac2fb0a7b4ee3d797940",
+      "sha256": "fbac27d7e32aee5fece446406f84eae8984ae12d72b3fd322930aaf961f9d35b",
       "executable": false
     },
     "src/ui/dashboard/components/ConversationItem.jsx": {
@@ -14857,7 +14865,7 @@
       "executable": false
     },
     "src/ui/dashboard/styles/layouts/_conversation-composer.scss": {
-      "sha256": "351e1d64c84ad7ef7ce8b37199a0cb44ba331490868a17111ca1990783c1b93e",
+      "sha256": "4868cd27280d948b9e3116ff83346290ff7d510daf72faeb71c961bc61f9122a",
       "executable": false
     },
     "src/ui/dashboard/styles/layouts/_conversation-delegation-results.scss": {
@@ -19973,7 +19981,7 @@
       "executable": false
     },
     "tests/helpers/email/history-browser-edge.mjs": {
-      "sha256": "d0e979979c6649cd62c00a38f54d06c9a5bebf7a1a92c88c1963c5907832a167",
+      "sha256": "9c46f391bb638fe6887f3dbbb95fd3f81d59d6c541a3f33af3a03c1904d87ffa",
       "executable": false
     },
     "tests/helpers/email/history-browser.mjs": {
@@ -20010,6 +20018,10 @@
     },
     "tests/helpers/email/mailbox-provider.mjs": {
       "sha256": "484069444011462671cdd1c8a73fac5e82336d221e81222140201cd35cb50133",
+      "executable": false
+    },
+    "tests/helpers/email/mailbox-reply-browser.mjs": {
+      "sha256": "988c99633c0bb03b93ff1b73aed69a31997d860162e5f5008fd76a8bd6b2293f",
       "executable": false
     },
     "tests/helpers/email/mailbox-words-browser.mjs": {
@@ -20081,7 +20093,7 @@
       "executable": false
     },
     "tests/helpers/email/setup-browser.mjs": {
-      "sha256": "6668cb45c7302ee0711259322e8bb8c9d44a4d6446df236280cd89185d05a27f",
+      "sha256": "f0abd50e6a8bb8a48e3d188fe6a0e5639bd10128ade71c77310eb3cac3d916a4",
       "executable": false
     },
     "tests/helpers/email/transports.mjs": {

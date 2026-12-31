@@ -1,3 +1,4 @@
+import {localReplyMailboxSql} from '../integrations/mailboxes/follow/local-reply'
 import {isNoRequester} from '../customers/no-requester'
 import {workflowPresentation} from '../workflows/presentation'
 import {pastResolutionFeedback} from '../outcomes/operator-feedback'
@@ -35,7 +36,9 @@ export async function conversationsData(env:Env,rows:any[],userId:string,withHis
   env.DB.prepare('SELECT m.* FROM json_each(?) held CROSS JOIN messages m ON m.id=held.value').bind(held('last_message_id')),
   env.DB.prepare(`SELECT m.conversation_id,count(*) total FROM messages m LEFT JOIN conversation_reads r ON r.conversation_id=m.conversation_id AND r.user_id=? WHERE m.conversation_id IN (${selected}) AND m.actor_role='contact' AND NOT EXISTS(SELECT 1 FROM move_in_message_sources ims WHERE ims.message_id=m.id) AND m.revision>coalesce(r.revision,0) GROUP BY m.conversation_id`).bind(userId,ids),
   env.DB.prepare(`SELECT ca.conversation_id hydration_conversation_id,a.* FROM ai_profiles a JOIN conversation_ai ca ON ca.ai_id=a.id WHERE ca.conversation_id IN (${selected})`).bind(ids),
-  env.DB.prepare("SELECT s.conversation_id hydration_conversation_id,s.vendor,s.source_id,s.subject,s.source_state,s.source_channel FROM json_each(?) page CROSS JOIN move_in_conversations s ON s.conversation_id=page.value->>0 AND s.project_id=page.value->>1").bind(pairs),
+  env.DB.prepare(`SELECT s.conversation_id hydration_conversation_id,s.vendor,s.source_id,s.subject,s.source_state,s.source_channel,
+   ${localReplyMailboxSql(env,'s.project_id','s.conversation_id')} reply_mailbox
+   FROM json_each(?) page CROSS JOIN move_in_conversations s ON s.conversation_id=page.value->>0 AND s.project_id=page.value->>1`).bind(pairs),
   // Each conversation's own links (the primary key, in its own workspace), never the workspace's.
   env.DB.prepare("SELECT ct.conversation_id,ct.project_id,ct.tag_id FROM json_each(?) page CROSS JOIN conversation_tags ct ON ct.conversation_id=page.value->>0 AND +ct.project_id=page.value->>1").bind(pairs),
   env.DB.prepare(`SELECT r.conversation_id hydration_conversation_id,r.id,r.ordinal,r.resolved_at,r.outcome,v.value,v.comment,v.updated_at rating_updated_at,v.revision rating_revision,cs.scale rating_scale,cs.score rating_score,cs.recovery rating_recovery FROM conversations c JOIN conversation_resolutions r ON r.conversation_id=c.id AND r.project_id=c.project_id LEFT JOIN conversation_ratings v ON v.resolution_id=r.id LEFT JOIN csat_responses cs ON cs.resolution_id=r.id AND cs.project_id=r.project_id WHERE c.id IN (${selected}) AND c.resolved_at IS NOT NULL AND r.reopened_at IS NULL AND r.id=(SELECT latest.id FROM conversation_resolutions latest WHERE latest.conversation_id=c.id AND latest.project_id=c.project_id AND latest.reopened_at IS NULL ORDER BY latest.ordinal DESC LIMIT 1)`).bind(ids),

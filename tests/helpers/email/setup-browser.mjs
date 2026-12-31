@@ -1,3 +1,4 @@
+import {mailboxReplyBrowser} from './mailbox-reply-browser.mjs'
 import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import {mailboxHistoryBrowser} from './history-browser.mjs'
 import assert from 'node:assert/strict'
@@ -6,7 +7,7 @@ import {createRuntime} from '../emitted-runtime.mjs'
 import {launchBrowser} from '../../journeys/kit/browser.mjs'
 
 export async function localEmailSetupBrowser(){
- const runtime=await createRuntime({queueConsumers:true,outboundFixture:new URL('./history-browser-edge.mjs',import.meta.url).href,vars:{INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),H2H_LOCAL:'true',APP_ORIGIN:'http://127.0.0.1',EMAIL_PROVIDER:'development',EMAIL_FROM:'support@localhost.test'}}),browser=await launchBrowser()
+ const runtime=await createRuntime({queueConsumers:true,outboundFixture:new URL('./history-browser-edge.mjs',import.meta.url).href,vars:{MICROSOFT_MAIL_CLIENT_ID:'synthetic',MICROSOFT_MAIL_CLIENT_SECRET:'synthetic',INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),H2H_LOCAL:'true',APP_ORIGIN:'http://127.0.0.1',EMAIL_PROVIDER:'development',EMAIL_FROM:'support@localhost.test'}}),browser=await launchBrowser()
  let passed=false
  try{
   const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage()
@@ -56,6 +57,7 @@ export async function localEmailSetupBrowser(){
   await page.getByRole('link',{name:'AI',exact:true}).click()
   const ai=page.locator('[data-testid="ai-key-status"] .developer-handoff')
   await ai.waitFor();await developerHandoffFlow(page,ai)
+  await mailboxReplyBrowser(runtime.origin,page,owner.projectId)
   await mailboxHistoryBrowser({runtime,page,owner:{...owner,userId:owner.userId||owner.actor?.id}})
   await context.close();passed=true
  }finally{await browser.close();await runtime.close(passed)}

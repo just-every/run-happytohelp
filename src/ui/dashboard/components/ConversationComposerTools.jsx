@@ -18,6 +18,7 @@ const rewriteTools = [
  */
 export default function ConversationComposerTools({ disabled, locked, hasHelper, canSend, canClose, onAttach, onSaved, onArticle, onNote, onRecipients, onSendAndClose, ticketMenu }) {
     const { canRunTools, canUndo, canRedo, runTool, undo, redo, suggestions } = useReplySuggestions();
+    const inMailbox = Boolean(ticketMenu.conversation.imported?.reply_mailbox);
     const historyDisabled = locked || hasHelper || suggestions.loading;
 
     return <StartMenu
@@ -25,11 +26,11 @@ export default function ConversationComposerTools({ disabled, locked, hasHelper,
         disabled={ disabled }
         lead={ <>
             <StartMenuGroup label="Reply">
-                <StartMenuItem icon="paperclip" onSelect={ onAttach } disabled={ locked || hasHelper }>Attach file</StartMenuItem>
+                { !inMailbox && <StartMenuItem icon="paperclip" onSelect={ onAttach } disabled={ locked || hasHelper }>Attach file</StartMenuItem> }
                 <StartMenuItem icon="bookmark" onSelect={ onSaved } disabled={ locked }>{ hasHelper ? 'Back to reply' : 'Saved replies' }</StartMenuItem>
                 <StartMenuItem icon="file-text" onSelect={ onArticle } disabled={ locked }>Help articles</StartMenuItem>
                 <StartMenuItem icon="lock" onSelect={ onNote } disabled={ locked } dialog>Internal note</StartMenuItem>
-                <StartMenuItem icon="users" onSelect={ onRecipients } disabled={ locked } dialog>CC, BCC and sender…</StartMenuItem>
+                { !inMailbox && <StartMenuItem icon="users" onSelect={ onRecipients } disabled={ locked } dialog>CC, BCC and sender…</StartMenuItem> }
             </StartMenuGroup>
             <StartMenuGroup label="Write with AI">
                 { rewriteTools.map(tool => <StartMenuItem key={ tool.name } icon={ tool.icon } onSelect={ () => runTool(tool.name) } disabled={ locked || !canRunTools }>{ tool.label }</StartMenuItem>) }
@@ -40,7 +41,7 @@ export default function ConversationComposerTools({ disabled, locked, hasHelper,
             <StartMenuItem icon="corner-up-left" onSelect={ undo } disabled={ historyDisabled || !canUndo }>Undo</StartMenuItem>
             <StartMenuItem icon="corner-up-right" onSelect={ redo } disabled={ historyDisabled || !canRedo }>Redo</StartMenuItem>
         </StartMenuGroup> }
-        footer={ canClose && <StartMenuItem icon="check-circle" onSelect={ onSendAndClose } disabled={ !canSend }>Send &amp; close</StartMenuItem> } />;
+        footer={ !inMailbox && canClose && <StartMenuItem icon="check-circle" onSelect={ onSendAndClose } disabled={ !canSend }>Send &amp; close</StartMenuItem> } />;
 }
 
 ConversationComposerTools.propTypes = {

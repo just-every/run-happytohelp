@@ -31,6 +31,28 @@ body.conversation-workspace {
         }
     }
 
+    #chat .mailbox-instructions {
+        margin: 0 0 .5rem;
+        padding-bottom: .5rem;
+        border-bottom: 1px solid var(--field-line);
+        font-size: .875rem;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+        max-height: 18dvh;
+        overflow-y: auto;
+    }
+
+    #chat .chat-footer:has(.mailbox-instructions) {
+        .chat-buttons > .col-auto { flex-wrap: wrap; }
+        .conversation-composer__actions { width: 100%; justify-content: flex-end; }
+        .mailbox-copy-status {
+            order: -1;
+            flex: 1;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+    }
+
     #chat .chat-footer .chat-entry {
         flex: 1 1 auto;
         flex-direction: row;
@@ -320,7 +342,7 @@ body.conversation-workspace {
         }
 
         // Leave the field its full width when there's a draft status, attachment, picker or error.
-        #chat .chat-footer:has(.conversation-composer__files, .saved-replies-picker, .conversation-composer__error, .conversation-composer__draft) .chat-entry > .flex-grow-1 { flex-direction: column !important; align-items: stretch; }
+        #chat .chat-footer:has(.mailbox-instructions, .conversation-composer__files, .saved-replies-picker, .conversation-composer__error, .conversation-composer__draft) .chat-entry > .flex-grow-1 { flex-direction: column !important; align-items: stretch; }
         #chat .chat-footer:has(.conversation-composer__files) .chat-buttons { flex-wrap: wrap; width: 100%; }
         #chat .conversation-composer__files { flex-basis: 100%; }
 

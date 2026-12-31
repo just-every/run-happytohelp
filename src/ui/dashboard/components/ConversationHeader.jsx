@@ -68,7 +68,7 @@ export default function ConversationHeader({
     const showAlert = Boolean(hasPanelAlert) && !isPanelVisible;
 
     return (
-        <><LocalMailNotice mode={mailMode}/><div className={ `chat-header conversation-header${asksForRating && !isSolved && !isFinal ? ' has-rating-action' : ''}${atTop ? '' : ' is-scrolled'}` }>
+        <>{ !conversation.imported?.reply_mailbox && <LocalMailNotice mode={mailMode}/> }<div className={ `chat-header conversation-header${asksForRating && !isSolved && !isFinal ? ' has-rating-action' : ''}${atTop ? '' : ' is-scrolled'}` }>
             <title>{ `${ ticketReference(conversation.id) } · ${ conversation.subject || contactName } · HappyToHelp` }</title>
             <div className="conversation-header-panel">
                 <div className="conversation-header-identity">

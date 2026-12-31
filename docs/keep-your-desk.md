@@ -45,10 +45,13 @@ checked and who should do what next, then choose **Add**. Teammates with access 
 The customer can't. Your unsent reply text stays in your tab. For a draft in Freshdesk or Zendesk,
 [check the private note on that ticket](#check-for-follow-up).
 
-### Reply in the original mailbox on your Mac
+### Reply in the original mailbox when sending is off
 
 When HappyToHelp [reads a mailbox you still answer from](moving-in.md#work-beside-a-mailbox-that-is-still-in-use)
-and outgoing mail is off on your Mac, the reply box shows the mailbox and subject.
+and outgoing customer email is off, the reply box shows the original mailbox, subject
+and **Copy reply** instead of **Send**. This works on your Mac and on a hosted copy.
+It covers an installation without an email provider, one that sends only the owner’s
+sign-in links, and a workspace with email turned off even if a provider is set up.
 
 1. Open that thread in the original mailbox. Check the customer, the latest message
    and any replies from teammates. If someone already answered, stop. Copying
@@ -60,12 +63,14 @@ and outgoing mail is off on your Mac, the reply box shows the mailbox and subjec
 3. If a reply is still needed, paste it into the original thread. Check the sender,
    recipients and text. Attach files separately in the mailbox and send there.
 
-Copying sends nothing, records no answer and leaves the saved private draft alone.
+Copying sends nothing and records no answer. The customer stays on the waiting list
+and the saved private draft stays intact. An older tab trying to send or send and close
+gets a refusal. Reload it after keeping a private copy of your edits.
 Edits stay in this tab only. A fresh session can show the original draft again.
 Keep a private copy before closing the tab, or before reloading if the text is in memory only.
 
 **Used Send here before 0.4.161?** With outgoing mail off, HappyToHelp could record a
-reply and clear the draft without sending email. The update leaves earlier entries alone
+reply, clear the draft and end the wait without sending email. The update leaves earlier entries alone
 and cannot recover a cleared draft. Check the original thread and sent mail with your
 team. Never infer delivery from the ticket or automatically resend an old reply.
 

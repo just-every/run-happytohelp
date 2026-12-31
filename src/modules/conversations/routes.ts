@@ -1,4 +1,4 @@
-import {localReplyMailboxSql} from '../integrations/mailboxes/follow/local-reply'
+import {manualReplyMailboxSql} from '../integrations/mailboxes/follow/manual-reply'
 import {transcriptFilesSql} from './public-files'
 import {authorEvidence,originalRequesterSql} from './author-read'
 import {operatorTurnSql,withTurn} from './turn-read'
@@ -46,7 +46,7 @@ async function access(c:any,messageWrite=false){
   if(!conversation)throw new HTTPException(404)
   return {actor,conversation}
  }
- const replyMailbox=messageWrite?`${localReplyMailboxSql(c.env,'c.project_id','c.id')} reply_mailbox,`:''
+ const replyMailbox=messageWrite?`${manualReplyMailboxSql(c.env,'c.project_id','c.id')} reply_mailbox,`:''
  const conversation=await c.env.DB.prepare(`SELECT c.*,${replyMailbox}${actor.role==='contact'?'1':ticketScopeSql('?')} native_scope_allowed FROM conversations c WHERE c.id=? AND c.project_id=? ${actor.role==='contact'?`AND ${customerMailboxHistorySql()}`:''}`).bind(...(actor.role==='contact'?[]:[actor.id]),id,actor.projectId).first()
  if(!conversation||(actor.role==='contact'&&conversation.contact_id!==actor.contactId))throw new HTTPException(404)
  if(actor.role!=='contact'&&!conversation.native_scope_allowed)throw new HTTPException(404)

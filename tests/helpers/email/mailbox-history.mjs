@@ -262,7 +262,7 @@ export async function mailboxFollowJourney(provider,{shared=false}={}){
  const phone=box.arrives({from:'Pia <pia@else.example>',subject:'Call me',text:'Please call.',at:ago(2*day)});if(provider==='imap')box.flag(phone,'Answered');else box.answers(phone,'We called.',{at:ago(day)})
  box.arrives({from:'News <news@letters.example>',subject:'Our news',text:'Buy.',at:ago(hour),headers:{'List-Unsubscribe':'<https://letters.example/u>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}})
  box.arrives({from:'Away <away@else.example>',subject:'Out of office',text:'Back on Monday.',at:ago(hour),headers:{'Auto-Submitted':'auto-replied'}})
- const f=await followInstallation({socketModule:mailEdge,bindings:{GOOGLE_MAIL_CLIENT_ID:'synthetic',GOOGLE_MAIL_CLIENT_SECRET:'synthetic',MICROSOFT_MAIL_CLIENT_ID:'synthetic',MICROSOFT_MAIL_CLIENT_SECRET:'synthetic'},outbound:request=>box.answersRequest(request)}),{app,call}=f,token=f.owner.token,boxes=`/api/management/projects/${f.owner.projectId}/mailboxes`
+ const f=await followInstallation({socketModule:mailEdge,bindings:{...(shared?{MAIL_MODE:'off'}:{}),GOOGLE_MAIL_CLIENT_ID:'synthetic',GOOGLE_MAIL_CLIENT_SECRET:'synthetic',MICROSOFT_MAIL_CLIENT_ID:'synthetic',MICROSOFT_MAIL_CLIENT_SECRET:'synthetic'},outbound:request=>box.answersRequest(request)}),{app,call}=f,token=f.owner.token,boxes=`/api/management/projects/${f.owner.projectId}/mailboxes`
  const look=async()=>{const {id}=(await app.ok(boxes,{token})).data[0];await app.ok(`${boxes}/${id}/poll`,{token,body:{}});await f.settle();const last=await app.ok(`${boxes}/${id}/poll`,{token,body:{}});await f.settle();return last}
  const list=async()=>{const page=await call('conversations.list',{needs_reply:true,oldest_first:true});assert.equal(page.refused,undefined,JSON.stringify(page));return {...page,names:page.conversations.map(row=>row.subject)}}
  try{
@@ -295,6 +295,27 @@ export async function mailboxFollowJourney(provider,{shared=false}={}){
   assert.deepEqual((await call('conversations.read',{id:tess.id})).messages.map(message=>message.content),['The export stops at row 500.','Which browser is it?','Firefox.'])
   const draft={id:tess.id,content:'Please try Firefox 140.',draft_id:null,revision:tess.revision,last_message_id:tess.last_message_id};assert.equal((await call('conversations.draft',draft)).refused,undefined)
   const sending=await call('conversations.reply',{id:tess.id,content:'Hello',revision:tess.revision,last_message_id:tess.last_message_id});assert.ok(sending.refused,JSON.stringify(sending))
+  if(shared){
+   // With outgoing mail off, neither an old Send nor Send & close can answer for us.
+   const ticket='/api/conversations/'+tess.id,dashboard=`/api/dashboard/projects/${f.owner.projectId}/conversations/${tess.id}`
+   const saved=async()=>(await app.ok(dashboard+'/macro-draft',{token})).data
+   const original=await saved(),before=await app.ok(ticket+'/messages',{token})
+   assert.equal(original.content,draft.content)
+   assert.equal((await app.ok(dashboard,{token})).data.imported.reply_mailbox,box.address)
+   for(const resolve of [false,true]){
+    const body={localId:randomUUID(),expectedRevision:tess.revision,content:draft.content,resolve}
+    const response=await app.call(ticket+'/messages',{token,body})
+    assert.equal(response.status,409)
+    assert.equal(response.data.reason,'reply_in_mailbox')
+   }
+   await look()
+   assert.deepEqual(await saved(),original)
+   const after=await app.ok(ticket+'/messages',{token})
+   assert.equal(after.revision,before.revision)
+   assert.deepEqual(after.messages,before.messages)
+   assert.equal((await app.ok(ticket,{token})).resolved_at,null)
+   assert.ok((await list()).conversations.some(row=>row.id===tess.id))
+  }
   // A person answers there, and another conversation is put away without an answer.
   box.answers(again,'It is fixed.');box.archives(hugo);const zoe=box.arrives({from:'Zoe <zoe@else.example>',subject:'New here',text:'Do you have an API?',at:ago(60_000)})
   // Between two looks the exchange is read once more before anything is saved beside it.

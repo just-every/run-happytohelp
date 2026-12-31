@@ -14,6 +14,8 @@ export interface OwnKeyOptions {
   look: string[]; work?: string[]; ask?: string[]
   /** The app's policy for answers made with this key, including its usual holds. */
   askPolicy?: AgentDoorOptions['companyPolicy']
+  /** Where to go for work that no owner-made key opens. */
+  unavailable?: Record<string, string>
 }
 
 // Keep these with the door. The CLI also consumes types.ts on its own.
@@ -39,6 +41,7 @@ const MAX_DAYS = 90, DAY = 86400000, MADE = 'agent-door.agent-key.made'
 // `job` holds the choice and `kid` the maker's access version. A door that predates own keys finds no such kid and admits none.
 const OWN = "g.agent GLOB 'own:*'"
 export type KeyAccess = 'look' | 'work' | 'ask'
+export const accessWords: Record<KeyAccess, string> = { look: 'Look only', work: 'Look and work', ask: 'Look, work and ask' }
 export type KeyState = 'active' | 'stopped' | 'expired' | 'access_ended' | 'not_offered'
 interface KeyRow { id: string; request_jti: string; kid: string; agent: string; agent_name: string; job: KeyAccess; scopes: string; sponsor: string; issued_at: number; expires_at: number; revoked_at: number | null; agent_revoked: number }
 
@@ -49,6 +52,14 @@ export const isOwnKeyAgent = (agent: string) => agent.startsWith('own:')
 /** The scopes a choice opens now, or none when the seed no longer offers it. */
 export function offeredScopes({ look, work = [], ask = [] }: OwnKeyOptions, access: KeyAccess): string[] {
   return access === 'look' ? look : access === 'work' ? work.length ? [...look, ...work] : [] : ask.length ? [...look, ...work, ...ask] : []
+}
+
+/** Use the scopes a new key actually opens. No change of policy can add a scope to the existing key. */
+export function keyScopeHelp(options: AgentDoorOptions, tool: string, scope: string): string {
+  const keys = options.ownKeys!, page = options.origin + OWN_KEYS_PAGE
+  const choice = (['look', 'work', 'ask'] as const).find(access => offeredScopes(keys, access).includes(scope))
+  if (choice) return `${tool} is outside this key’s access. The owner can make a “${accessWords[choice]}” key at ${page}. The agent policy still applies.`
+  return `No key made at ${page} opens ${tool}. ${keys.unavailable?.[scope] ?? `This tool needs separate access to ${scope}.`}`
 }
 
 /** Construction-time checks: every scope opens something, and "Look only" opens nothing that writes. */

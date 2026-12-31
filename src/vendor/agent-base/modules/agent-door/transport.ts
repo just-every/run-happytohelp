@@ -5,6 +5,7 @@ import { offers } from './capabilities.mjs'
 import type { Principal, Runtime } from './types.ts'
 import { revoked } from './execution.ts'
 import { authenticate } from './credentials.ts'
+import { isOwnKeyAgent, keyScopeHelp } from './own-keys.ts'
 import { narrowPrincipal } from './principal.ts'
 import { admit, admitLook, countLook, isLook } from './admission.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
@@ -51,6 +52,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' })
   if (approvalRead) return callNativeApprovalRead(rt, request, rpc, principal)
   const params = rpc.params ?? {}, meta = metaOf(rpc)
+  const ownKey = rt.options.ownKeys && principal.source === 'local' && isOwnKeyAgent(principal.agent.id)
   if (rpc.method === 'tools/call') {
     const answer = await callTool(rt, String(params.name ?? ''), params.arguments, principal, 'mcp', meta.traceparent, undefined, params.requestState, meta['com.runeditrun/native-proof'])
     if (look && capacity === null && !answer.unrecorded) await countLook(rt, principal)
@@ -58,7 +60,10 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     if (answer.status === 409) return rpcError(rpc.id, -32000, 'Subject erasure in progress', 409, { code: answer.result.code })
     if (answer.status === 500) return rpcError(rpc.id, -32603, 'Tool execution failed', 500, { code: answer.result.code })
     if (answer.result.code === 'tool_not_found') return rpcError(rpc.id, -32602, 'Unknown tool', 400, { code: 'tool_not_found' })
-    if (answer.status === 403) return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' }, challenge(rt, answer.scope))
+    if (answer.status === 403) {
+      const message = ownKey && answer.scope ? keyScopeHelp(rt.options, String(params.name), answer.scope) : 'Insufficient scope'
+      return rpcError(rpc.id, -32000, message, 403, { code: 'insufficient_scope' }, challenge(rt, answer.scope))
+    }
     return rpcResult(rpc, toolResult({ ...answer.result, ...(offers(rt.options.capabilities, 'resources') ? {} : { resources: undefined }) }, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities']))
   }
   if (rpc.method === 'tools/list') {
@@ -68,7 +73,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     }
     const visible = policyRefusal(rt, state, []) ? [] : rt.tools.filter(tool => tool.exposure !== 'invoke' && (effects
       ? tool.effectPolicy?.surfaces.some(id => state.effectAdoption?.surfaces.includes(id) && (!principal.grant?.receiver || principal.grant.receiver.effects.some(effect => effect.surface === id))) && grantMatchesPolicy(state,principal) && principal.grant?.installation === rt.options.trust?.installationId && principal.scopes.includes(tool.scope)
-      : (!(rt.options.scopedToolDiscovery || principal.ownerSponsor) || principal.scopes.includes(tool.scope)) && tool.classes.every(cls => answered(state.document, cls))))
+      : (!(rt.options.scopedToolDiscovery || principal.ownerSponsor || ownKey) || principal.scopes.includes(tool.scope)) && tool.classes.every(cls => answered(state.document, cls))))
     const tools = [...visible.map(describeTool), ...(advertisesNativeApprovalRead(rt, request, state, principal, visible) ? [nativeApprovalReadTool] : [])]
       // By code point, as the conformance run orders names: a locale sort puts ai_replies before ai.read.
       .sort((a, b) => a.name < b.name ? -1 : 1)

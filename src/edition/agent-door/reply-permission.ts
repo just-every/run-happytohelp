@@ -6,6 +6,9 @@ import {businessRequest,BUSINESS_REQUEST_TOOL} from './today-request'
 import {policyState,setupUrl} from '../../vendor/agent-base/modules/agent-door/policy-store'
 import {activeStanding,effectStanding,standingApplies} from '../../vendor/agent-base/modules/agent-door/standing'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
+import {asksOnly} from '../../platform/business-ask'
+import {readLimits} from '../../vendor/agent-base/modules/business-access/limits'
+import {isOwnKeyAgent} from '../../vendor/agent-base/modules/agent-door/own-keys'
 import {ARTICLE,externalKind,REPLY,START_ONCE,WORKFLOW_NOTICE} from './customer-kinds'
 import {allowArticles} from './article-hold'
 import {isKind} from './answer-kind-names'
@@ -60,7 +63,8 @@ export async function heldWords(env:Env,origin:string,approvalId:string,today=fa
  // It asked for a yes to a kind, and this request cannot give one.
  const notKind=saved.args?.ask_for_kind===true&&!isKind(kind)?{kind_not_asked:'He is not asked for a yes to the kind with this answer: '+(asksOwner(saved.tool,saved.args)?'this answer needs a yes of its own. Ask with the next ordinary answer of the kind.':'the company’s policy limits or reviews these answers, asks somebody besides the owner, or was reviewed as a whole.')}:{}
  const notAddress=saved.args?.ask_for_address===true&&!isAddress(kind)?{address_not_asked:'He is not asked for a yes to the address with this mail: '+(asksOwner(saved.tool,saved.args)?'this mail needs a yes of its own. Ask with the next ordinary mail to it.':'the company’s policy limits or reviews these mails, asks somebody besides the owner, or was reviewed as a whole.')}:{}
- const tell_owner=tellOwner(saved.result.approval!.url,today)
+ const own=saved.principal.source==='local'&&isOwnKeyAgent(saved.principal.agent.id)
+ const tell_owner=own&&!today?`Ask the owner to review this request under Agents at ${saved.result.approval!.url} .`:tellOwner(saved.result.approval!.url,today)
  // A read takes no idempotency_key: the door knows it again by the requestState it answered with.
  const after=saved.key===null?'Nothing more is needed from you after that until the answer is yes. Then make the same call with the requestState of this answer to get its result. Without it the same call asks him a second time.'
   :'Nothing more is needed from you after that: this call runs by itself when the answer is yes. Do not send it again or another way. The same idempotency_key returns its result.'
@@ -76,6 +80,7 @@ export async function heldWords(env:Env,origin:string,approvalId:string,today=fa
  if(first&&kind===ARTICLE)return {...first,tell_owner,after_approval:after+' Other article requests keep waiting for their own answers. Check publication_requests in happytohelp.articles.read. Use happytohelp.articles.withdraw only on an obsolete request of yours.'}
  if(first)return {...first,...notKind,...notAddress,tell_owner,after_approval:after+(kind===START_ONCE?'':' Others of this kind that wait at that moment are not sent by this yes: make each of those calls again with a new idempotency_key.'),
   ...(kind===REPLY&&!saved.evidence.effect?await howTo([]):{})}
+ if(own)return {covers:'This yes covers this one call only.',does_not_cover:'It gives no permission for later calls.',...notKind,...notAddress,tell_owner,after_approval:after}
  const decision=saved.result.decision,rules=[...new Set((decision?.classes??[]).flatMap(item=>item.do==='approval'&&item.rule?[item.rule]:[]))]
  return {covers:'This yes covers this one call only.',does_not_cover:'The next one asks again, because the company\'s own policy asks for a yes each time.',...notKind,...notAddress,tell_owner,after_approval:after,
   ...(saved.tool===REPLY_TOOL?await howTo(rules):{})}
@@ -88,12 +93,20 @@ export function runtime(env:Env,origin:string){
 }
 
 /** Whether an ordinary reply needs a yes now, decided by the same policy code the call itself meets. */
-export async function replyPermission(env:Env,ctx:Pick<ToolContext,'origin'|'agent'|'grant'>){
+export async function replyPermission(env:Env,ctx:Pick<ToolContext,'origin'|'agent'|'grant'>&Partial<Pick<ToolContext,'scopes'|'consent'>>){
  const {rt,tool}=runtime(env,ctx.origin),state=await policyState(rt),trust=rt.options.trust,url=setupUrl(rt,state)
  const effects=!!state.effectAdoption,facts={measure:1,...(effects?{}:{counterparty:'known' as const})}
  const document=effects&&ctx.grant?.catalogue==='rer-agent-classes/1'?state.effectAdoption!.predecessor?.document??null:state.document
- const decision=decidePolicy(rt,{document,revision:state.revision,usageToday:()=>0,
-  call:{specialist:ctx.agent.specialist??null,agent:ctx.agent.id,classes:[{class:document?.catalogue==='rer-agent-classes/2'?'customer-send':'external',facts}]}})
+ const call={specialist:ctx.agent.specialist??null,agent:ctx.agent.id,classes:[{class:document?.catalogue==='rer-agent-classes/2'?'customer-send' as const:'external' as const,facts}]}
+ const decision=decidePolicy(rt,{document,revision:state.revision,usageToday:()=>0,call})
+ if(!ctx.consent&&isOwnKeyAgent(ctx.agent.id)){
+  if(!ctx.scopes?.includes(REPLY_TOOL))return {state:'blocked',explanation:`This key cannot send replies. The owner can make a Look, work and ask key at ${ctx.origin}/agents/keys. The agent policy still applies.`}
+  const limits=asksOnly(env)?await readLimits(env.DB):null
+  const limit=limits?.document&&decidePolicy(rt,{document:limits.document,revision:limits.revision,usageToday:()=>0,call}).result
+  if(decision.result==='blocked'||limit==='blocked')return {state:'blocked',explanation:'The current policy blocks replies to customers.'}
+  const named=document?.rules.some(rule=>rule.class==='external'&&rule.id===decision.classes[0].rule)
+  if(trust||!named||decision.result==='approval'||limit==='approval')return {state:'each_reply_asks',explanation:`Each reply waits for approval under Agents at ${ctx.origin}/agents. Once approved, it is sent automatically.`,does_not_cover:'One approval covers just that reply.'}
+ }
  const rules=decision.classes.flatMap(item=>item.rule?[item.rule]:[])
  const stands=trust&&state.business&&(effects
   ?!!effectStanding(tool,REPLY,document,decision,state.effectAdoption!.owner,state.effectAdoption!.surfaces)

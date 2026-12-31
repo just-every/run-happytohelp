@@ -6832,7 +6832,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/own-keys-page.ts": {
-          "sha256": "eef25418d778b4939ff68883971c259d6342d4debe75d1a48d98f76cf10a28b7",
+          "sha256": "ab9924dab0e7b2716990f6bd20b12ceae6603c4d92ec5e8f2b7d6d00fd2efc92",
           "mode": "100644"
         }
       }
@@ -6859,7 +6859,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/own-keys.ts": {
-          "sha256": "5eed09bf740402a5ca0aec73d4c20aaa21459f19be1b3fb76eb574a66ca87cb2",
+          "sha256": "6e4d0ec6507cbc3fbb2a79eb336ce875680414356eeaf0f13b0e21a707a842af",
           "mode": "100644"
         }
       }
@@ -7447,7 +7447,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/transport.ts": {
-          "sha256": "157dbfb759d1476ee0b94311fec3f05435325917b3d0303706de7f00100c0ff4",
+          "sha256": "da3587e9b32f2afcc2f9a4fc405cc5e6afd4fdea5910c8a257cf6776c790cca2",
           "mode": "100644"
         }
       }

@@ -11,6 +11,7 @@ import {readDraft} from '../../modules/macros/draft'
 import {readProjectSettings} from '../../modules/management/read-settings'
 import {actorFor,conversationRead,redacted} from './read'
 import {mailArrival,mailNotLeaving} from './mail-arrival'
+import {localMailOrigin} from '../local-mail/configuration'
 
 export async function nativeRead<T>(run:()=>Promise<T>):Promise<T>{
  try{return await run()}catch(error){if(error instanceof HTTPException)throw new ToolRefusal(error.status===400?'invalid_arguments':'not_found',undefined,error.status===400&&error.message?{reason:error.message}:undefined);throw error}
@@ -58,8 +59,10 @@ export async function customerChannels(env:Env,ctx:ToolContext){
  const state=await receivingState(env,inbound_address),{address,...receiving}=state
  const why=heldOff(env),{name,line,by,company,plain}=choice
  const origin=safePublicUrl(env.APP_ORIGIN),help=origin&&new URL('/help/'+encodeURIComponent(actor.projectId),origin).href
+ const mail=await mailArrival(env,actor.projectId,state)
+ const chat='Chat works on this local copy. A reply sent to a chat ticket appears in the customer’s chat here, even when email is off. '
  return redacted({
-  mail_arrival:await mailArrival(env,actor.projectId,state),
+  mail_arrival:localMailOrigin(env)?{...mail,explanation:chat+mail.explanation}:mail,
   email:{is_enabled,inbound_address:address,receiving,from_address,from_name,sending:emailMode(env),...(why?{sending_off_because:why}:{}),...await mailNotLeaving(env,actor.projectId),
    above_your_words:{name:name===false?null:name??company,line:line===false?null:plain,...(line?{line_when_approved:line,approved_by:by?.name}:{})}},
   links:{help_center:help||null,contact_form:help?help+'/requests':null},

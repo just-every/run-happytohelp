@@ -1,4 +1,5 @@
 import type {Env} from '../../platform/env'
+import {localMailOrigin} from '../local-mail/configuration'
 import {providerMailHeld} from '../../modules/integrations/provider-mail-hold'
 import {receivingState,resolveMx,type Receiving} from '../../modules/integrations/inbound-capability'
 
@@ -63,6 +64,7 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
  const last=row?.last??null,seen={last_received_at:last},stopped=await stoppedMailbox(env,projectId)
  if(stopped)return {arriving:false,...seen,...stopped}
  if(row?.followed&&!row.connected&&last===null)return {arriving:false,...seen,explanation:`People answer customers in ${row.followed}, and HappyToHelp only reads that mail. Who waits there is in happytohelp.conversations.list with needs_reply. Nothing is received or sent from here.`,next_step:null,who:null}
+ if(!row?.connected&&localMailOrigin(env))return {arriving:false,...seen,explanation:'This local copy does not receive customer email.',...steps.local}
  // Mail that arrived shows the domain takes it, so only an address that never received needs the lookup.
  const state=known??await receivingState(env,row?.address,last===null?resolveMx:async()=>['received'])
  if(row?.address&&!row.enabled&&!row.connected)return {arriving:false,...seen,explanation:'Email is switched off for this workspace, so customer mail is not taken in.',next_step:'Switch email on in Settings, Email.',who:admin+'.'}

@@ -22,6 +22,10 @@ export const ownKeyScopes:OwnKeyOptions={
   'conversations.no_reply_needed','conversations.spam','articles.draft','articles.revise','facts.record','facts.update',
   'saved_replies.create','saved_replies.update','held_mail.release','people.do_not_write','opt_outs.bring'),DRAFT,LEARN],
  ask:[REPLY_TOOL,ANSWER_TOOL],
+ unavailable:{
+  'happytohelp.import':'Ask the owner to check Move in under Settings. An agent needs separate happytohelp.import access.',
+  'happytohelp.drafts.context':'This needs the support-specialist grant. For an ordinary draft, read the ticket with happytohelp.conversations.read and use happytohelp.conversations.draft with a Look and work key.',
+ },
 }
 
 /** A key outlives the session that makes it, so making one asks for the same recent step-up as an API token or an export.

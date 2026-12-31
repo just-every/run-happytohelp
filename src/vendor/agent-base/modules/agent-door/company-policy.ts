@@ -22,11 +22,15 @@ export function restrictDecision(policy: Decision, native?: CompanyPolicyDecisio
 }
 
 export async function companyDecision(rt: Runtime, tool: string, args: Record<string, unknown>, classes: ClassAndFacts[], target: NativeTarget | null, policy: Decision, ctx: ToolContext): Promise<CompanyPolicyDecision | undefined> {
-  if (!rt.options.companyPolicy || rt.options.companyPolicy.applies?.(tool, args) === false) return undefined
+  const keys = rt.options.ownKeys
+  const ownAnswer = keys?.askPolicy && !ctx.consent && ctx.clientId?.startsWith('own-key:')
+    && rt.tools.some(item => item.name === tool && keys.ask?.includes(item.scope) && item.classes.some(cls => cls !== 'standard'))
+  const hook = ownAnswer ? keys.askPolicy : rt.options.companyPolicy
+  if (!hook || hook.applies?.(tool, args) === false) return undefined
   let answer: unknown
   try {
     const { emit: _emit, approvers: _approvers, ...identity } = ctx
-    answer = await rt.options.companyPolicy.decide(freeze(structuredClone({ tool, args, classes, target, policy })), Object.freeze(identity))
+    answer = await hook.decide(freeze(structuredClone({ tool, args, classes, target, policy })), Object.freeze(identity))
   } catch {
     throw new ToolRefusal('company_policy_unavailable')
   }

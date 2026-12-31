@@ -10,7 +10,11 @@ import type { AgentDoorOptions, Person, Principal, Runtime } from './types.ts'
 /** The scopes an owner's own agent gets: `look` for "Look only", and `work` on top of it for "Look and work". `ask`, on top of both, is
  * what an agent asks for: each such call waits for the owner's own yes, unless a rule the owner saved in the app lets what leaves the
  * company go (modules/business-access). */
-export interface OwnKeyOptions { look: string[]; work?: string[]; ask?: string[] }
+export interface OwnKeyOptions {
+  look: string[]; work?: string[]; ask?: string[]
+  /** The app's policy for answers made with this key, including its usual holds. */
+  askPolicy?: AgentDoorOptions['companyPolicy']
+}
 
 // Keep these with the door. The CLI also consumes types.ts on its own.
 declare module './types.ts' {
@@ -36,7 +40,7 @@ const MAX_DAYS = 90, DAY = 86400000, MADE = 'agent-door.agent-key.made'
 const OWN = "g.agent GLOB 'own:*'"
 export type KeyAccess = 'look' | 'work' | 'ask'
 export type KeyState = 'active' | 'stopped' | 'expired' | 'access_ended' | 'not_offered'
-interface KeyRow { id: string; kid: string; agent: string; agent_name: string; job: KeyAccess; scopes: string; sponsor: string; issued_at: number; expires_at: number; revoked_at: number | null; agent_revoked: number }
+interface KeyRow { id: string; request_jti: string; kid: string; agent: string; agent_name: string; job: KeyAccess; scopes: string; sponsor: string; issued_at: number; expires_at: number; revoked_at: number | null; agent_revoked: number }
 
 const hex = (bytes: ArrayBuffer | Uint8Array) => [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('')
 const digest = async (token: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))
@@ -66,11 +70,18 @@ async function ownerAccess({ people }: AgentDoorOptions, id: string): Promise<{ 
   return { person, version: person?.active && person.id === id && businessRole(people, person) === 'owner' ? version : null }
 }
 
+// The original asking keys were issued only while the Business could ask but not enter. Keep their request IDs
+// valid only there. A new asking key belongs to the installation that issued it and cannot cross that change either.
+function keyRequest(options: AgentDoorOptions, agent: string, access: KeyAccess) {
+  if (access !== 'ask' || options.businessAccess === 'ask' || options.businessAccess === 'ask-with-words') return agent
+  return options.trust ? `${agent}:business:${options.trust.installationId}` : `${agent}:local:${options.origin}`
+}
+
 /** One rule for admission and for the owner's list. */
 function keyState(options: AgentDoorOptions, row: KeyRow, version: string | null): KeyState {
   if (row.agent_revoked || row.revoked_at !== null) return 'stopped'
   if (row.expires_at <= (options.now ?? Date.now)()) return 'expired'
-  if (version === null || version !== row.kid) return 'access_ended'
+  if (version === null || version !== row.kid || row.job === 'ask' && row.request_jti !== keyRequest(options, row.agent, row.job)) return 'access_ended'
   return liveScopes(options, row).length ? 'active' : 'not_offered'
 }
 function liveScopes(options: AgentDoorOptions, row: KeyRow): string[] {
@@ -81,7 +92,17 @@ function liveScopes(options: AgentDoorOptions, row: KeyRow): string[] {
 /** Adds own keys to the seed's local credentials, so that a call with one takes the same path as any other local agent's. */
 export function withOwnKeys(options: AgentDoorOptions): AgentDoorOptions {
   if (options.ownKeys === undefined) return options
-  return { ...options, async localCredentials(request) {
+  return { ...options, async currentScopes(principal) {
+    const scopes = options.currentScopes ? await options.currentScopes(principal) : principal.scopes
+    // A held answer runs later, without a bearer. Recheck that exact key even when its owner has another live one.
+    if (principal.source !== 'local' || !isOwnKeyAgent(principal.agent.id) || !principal.scopes.some(scope => options.ownKeys!.ask?.includes(scope))) return scopes
+    const row = await options.db.prepare(`SELECT g.*,COALESCE(a.revoked,0) AS agent_revoked FROM agent_door_installer_grants g
+      LEFT JOIN agent_door_agents a ON a.id=g.agent WHERE g.id=? AND g.agent=? AND g.sponsor=? AND ${OWN}`)
+      .bind(principal.agent.id.slice('own:'.length), principal.agent.id, principal.person.id).first<KeyRow>()
+    if (!row || keyState(options, row, (await ownerAccess(options, row.sponsor)).version) !== 'active') return []
+    const live = liveScopes(options, row)
+    return scopes.filter(scope => live.includes(scope))
+  }, async localCredentials(request) {
     const token = request.headers.get('authorization')?.match(/^Bearer[ \t]+(rerk_\S*)$/i)?.[1]
     if (token === undefined) return await options.localCredentials?.(request) ?? null
     if (!OWN_KEY_TOKEN.test(token)) return null
@@ -135,7 +156,7 @@ async function makeOwnKey(rt: Runtime, request: Request, maker: Person): Promise
   row.decision = 'owner'; row.outcome = 'done'
   await rt.options.db.batch([
     rt.options.db.prepare(`INSERT INTO agent_door_installer_grants(id,token_hash,request_jti,kid,agent,agent_name,job,scopes,sponsor,issued_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(id, await digest(token), agent, version, agent, name, access, JSON.stringify(scopes), person.id, madeAt, endsAt),
+      .bind(id, await digest(token), keyRequest(rt.options, agent, access), version, agent, name, access, JSON.stringify(scopes), person.id, madeAt, endsAt),
     await auditInsert(rt, row),
   ])
   return json({ key: { id, agent, name, access, scopes, ends_at: new Date(endsAt).toISOString(), token }, connect: ownKeyConnection(rt.options, { id, token }) }, 201)

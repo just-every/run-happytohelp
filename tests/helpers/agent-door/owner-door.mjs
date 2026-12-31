@@ -146,7 +146,7 @@ export async function ownKeyJourney(){
   const drafts=async()=>(await app.first('SELECT count(*) n FROM macro_drafts WHERE conversation_id=?',ticket.id)).n
   const refused=await call(look.token,'conversations.draft',draft('Not from this key.'))
   assert.deepEqual([refused.status,refused.data.error?.data.code,await drafts()],[403,'insufficient_scope',0])
-  assert.equal((await call(work.token,'conversations.reply',{id:ticket.id,content:'Your refund is on its way.',idempotency_key:randomUUID()})).status,403,'no key sends to a customer')
+  assert.equal((await call(work.token,'conversations.reply',{id:ticket.id,content:'Your refund is on its way.',idempotency_key:randomUUID()})).status,403,'a work key cannot send to a customer')
   const written=await call(work.token,'conversations.draft',draft('We are looking into it.'))
   assert.deepEqual([written.data.result?.structuredContent?.draft?.conversation_id,await drafts()],[ticket.id,1],JSON.stringify(written.data))
 

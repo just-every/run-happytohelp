@@ -29,8 +29,8 @@ async function opens(rt: Runtime, state: PolicyState, access: KeyAccess): Promis
   // A key is a new agent, so a rule for one agent says nothing about it.
   const document = state.document && { ...state.document, rules: state.document.rules.filter(rule => rule.agent === undefined) }
   // What only `ask` opens is there to ask for, until a rule of the owner's names what leaves the company and lets it go.
-  const lets = !!document?.rules.some(rule => rule.class === 'external') && policyAnswer(document, 'external').startsWith('Allow')
-  const asked = (tool: ToolDefinition) => !lets && rt.options.ownKeys!.ask?.includes(tool.scope)
+  const lets = !rt.options.trust && !!document?.rules.some(rule => rule.class === 'external') && policyAnswer(document, 'external').startsWith('Allow')
+  const asked = (tool: ToolDefinition) => !lets && tool.classes.includes('external') && rt.options.ownKeys!.ask?.includes(tool.scope)
   const said = (tool: ToolDefinition) => [...new Set(tool.classes.map(cls => document ? policyAnswer(document, cls) : 'Not answered'))]
   // With a Business, a kind of customer send that the policy lets run still waits for the owner's first yes to that kind.
   const firstWaits = async (tool: ToolDefinition) => (await Promise.all(Object.keys(tool.standing?.words ?? {}).map(async surface => !!state.business
@@ -38,8 +38,8 @@ async function opens(rt: Runtime, state: PolicyState, access: KeyAccess): Promis
     && !await activeStanding(rt, surface, state.business, rt.options.trust!.installationId)))).some(Boolean)
   const lines = await Promise.all(tools.map(async tool => {
     if (tool.readOnly) return { title: tool.title }
-    if (asked(tool)) return { title: `${tool.title}: waits for your yes each time` }
     const texts = said(tool)
+    if (asked(tool) && texts.every(text => text.startsWith('Allow') || text === 'Ask first')) return { title: `${tool.title}: waits for your yes each time` }
     return { title: tool.title, texts, asks: texts.every(text => text.startsWith('Allow')) && await firstWaits(tool) }
   }))
   const unasked = lines.flatMap(({ title, texts, asks }) => !texts || !texts.every(text => text.startsWith('Allow')) ? []
@@ -52,7 +52,7 @@ async function makeForm(rt: Runtime, state: PolicyState): Promise<string> {
   const choice = (access: KeyAccess, help: string) => `<label class="choice"><input type="radio" name="access" value="${access}"${access === 'look' ? ' checked' : ''} aria-describedby="access-${access}"> ${accessWords[access]}</label><div id="access-${access}"><p class="meta">${help}</p></div>${opened[access]}`
   return `<section aria-labelledby="make-title" data-own-key-make><h2 id="make-title">Make a key</h2><form action="${OWN_KEYS_API}" method="post" data-own-key-form>
 <div class="field"><label for="key-name">Name of the agent</label><p id="key-name-help" class="meta">You see this name beside everything it does.</p><input id="key-name" name="name" required maxlength="${KEY_NAME_LENGTH}" autocomplete="off" aria-describedby="key-name-help"></div>
-<fieldset class="field"><legend>What may it do?</legend>${choice('look', 'It reads. It cannot change anything.')}${offeredScopes(rt.options.ownKeys!, 'work').length ? choice('work', 'It also makes changes. Your <a href="/agents#policy-title">agent policy</a> decides which of them wait for your yes. A key never gives that yes.') : ''}${offeredScopes(rt.options.ownKeys!, 'ask').length ? choice('ask', 'It also writes answers to customers. Each one waits for your own yes, unless your <a href="/agents#policy-title">agent policy</a> has a rule that lets answers go.') : ''}</fieldset>
+<fieldset class="field"><legend>What may it do?</legend>${choice('look', 'It reads. It cannot change anything.')}${offeredScopes(rt.options.ownKeys!, 'work').length ? choice('work', 'It can save drafts and do internal work. You send replies yourself. Your <a href="/agents#policy-title">agent policy</a> decides which changes wait for your yes. A key never gives that yes.') : ''}${offeredScopes(rt.options.ownKeys!, 'ask').length ? choice('ask', 'It can also send replies to customers here and in a connected help desk. ' + (rt.options.trust ? 'Each reply needs your approval and must follow your Business policy.' : 'With <strong>Ask first</strong>, you review each reply on <a href="/agents">Agents</a>. A rule you save for sending outside can let replies go without asking.')) : ''}</fieldset>
 <div class="field"><label for="key-days">How long does it work?</label><select id="key-days" name="days">${KEY_DAYS.map(days => `<option value="${days}"${days === 30 ? ' selected' : ''}>${days} days</option>`).join('')}</select></div>
 <p class="field"><button type="submit">Make key</button></p></form></section>`
 }

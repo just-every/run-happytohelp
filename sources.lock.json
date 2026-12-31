@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "c6fe9091383cb7068ad9cfd50af8b44f49a14476c06c49e8d3cca234a39e2252",
+      "sha256": "cef1e196389aca16cf9a47c10c53cdff972e51dd5630a6fa160458fe9eda3f8f",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -4929,7 +4929,7 @@
       "executable": false
     },
     "src/edition/agent-door/business-access.ts": {
-      "sha256": "bd7db09f6f0f08991480354cdfb6b80ae0f328d63806e837de51555900f927cd",
+      "sha256": "3c0c661bfdeebabc71b905cec72df8323254d8b42e537bce09539ea6ac11a707",
       "executable": false
     },
     "src/edition/agent-door/business-owner-page.ts": {
@@ -5301,7 +5301,7 @@
       "executable": false
     },
     "src/edition/agent-door/own-keys.ts": {
-      "sha256": "795cb49dfe06e629226d49c5e2438b499f4dc46402678f4caaeb1c8f7fc1075b",
+      "sha256": "d2b976607fc8b9204e3e20f245f37c16d81b62a1fe83ed0d0e80dea8751a9f68",
       "executable": false
     },
     "src/edition/agent-door/owner-answer-mail.ts": {
@@ -17037,7 +17037,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/company-policy.ts": {
-      "sha256": "e9bafbbd6128cace40f827ba70d4136614a7238f7726de41a80f4860e857330d",
+      "sha256": "cb0f9712adf8b549d00af27823d05f301d270a3a9ccac0165be23e8027b92537",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/conformance/audit-pages.mjs": {
@@ -17305,11 +17305,11 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/own-keys-page.ts": {
-      "sha256": "3d69a0d83ae3b1560df7e97ab6849292f1bacd768005c9f28bc5d3af3bf8296a",
+      "sha256": "eef25418d778b4939ff68883971c259d6342d4debe75d1a48d98f76cf10a28b7",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/own-keys.ts": {
-      "sha256": "4d967feb0bf59c6d646cf352a9c4db428539ec7a58784cc4d564eec95d9a7f0a",
+      "sha256": "5eed09bf740402a5ca0aec73d4c20aaa21459f19be1b3fb76eb574a66ca87cb2",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/owner-response.ts": {
@@ -19517,7 +19517,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/owner-door.mjs": {
-      "sha256": "54cb3bfe3248e721e16cf3a8dc57b5e09847a0a1f54684a556b223275e654f06",
+      "sha256": "1e7b00e572e615372fdf4d1616a429fa260dfe60d5f57d65a5aed81e0fec3689",
       "executable": false
     },
     "tests/helpers/agent-door/phase-fixtures.mjs": {

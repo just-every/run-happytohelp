@@ -8,10 +8,8 @@ import {accessSql,readAccess,type AccessRow} from '../../modules/access/gate'
 import {emailMode} from '../../modules/integrations/email-provider'
 import {rerSelected} from '../../modules/integrations/rer-mail-contract'
 import {ownerSigninAddress} from '../../modules/identity/owner-signin-mail'
-import {REPLY_TOOL} from '../../platform/agent-message-tools'
-import {ANSWER_TOOL} from './outside-desk-names'
+import {policyState} from '../../vendor/agent-base/modules/agent-door/policy-store'
 import {businessOwnerSection} from './business-owner-page'
-import {ownKeyScopes} from './own-keys'
 import {ownerClaimStatus} from './owner-claim-status'
 import {wordsOf} from './owner-today'
 import {linkedProject} from './people'
@@ -19,16 +17,21 @@ import {isManagedInstallation} from './trust'
 import {happySettings,nativeTeam} from './settings'
 import {askOf} from './today-request'
 
-/** What the owner's own agent opens while the Business may only ask: all a key opens, and the answers to a customer, here and in the
- * desk they keep. An answer waits for the owner, unless a rule they saved here lets it go. */
-const askingKeys={...ownKeyScopes,ask:[REPLY_TOOL,ANSWER_TOOL]}
+/** Only an explicit local rule for sending outside can let an own key answer without a yes. A Business policy still
+ * limits an own key, but cannot give that yes. Leave the policy and approval evidence for other callers alone. */
+function ownAnswerPolicy(options:AgentDoorOptions):NonNullable<AgentDoorOptions['companyPolicy']>{
+ return {async decide(input,ctx){
+  const rules=options.trust?null:(await policyState({options,tools:options.tools,now:ctx.now})).document
+  return limitedPolicy(options,{business:null,revision:null,document:null,rules}).decide(input,ctx)
+ }}
+}
 
 /** The door's options under this setting: the owner's rules, their own agents, and the last limits their Business signed. */
 export async function underAccess(env:Env,options:AgentDoorOptions):Promise<AgentDoorOptions>{
  if(env.RER_DEMO==='1')return options
  const ask=asksOnly(env),limits=ask?await readLimits(env.DB):null
- const asking=limits?{...options,ownKeys:options.ownKeys&&askingKeys}:options
- return {...asking,...(limits?{companyPolicy:limitedPolicy(asking,limits)}:{}),businessAccess:ask?.mode??'enter',businessAccessEnds:alsoEnds,ownerSection:async()=>await section(env,options,ask)+await businessOwnerSection(env)}
+ const ownKeys=options.ownKeys&&!limits?{...options.ownKeys,askPolicy:ownAnswerPolicy(options)}:options.ownKeys
+ return {...options,ownKeys,...(limits?{companyPolicy:limitedPolicy(options,limits)}:{}),businessAccess:ask?.mode??'enter',businessAccessEnds:alsoEnds,ownerSection:async()=>await section(env,options,ask)+await businessOwnerSection(env)}
 }
 
 /** For the owner, on the Agents page and in what rer prints before it turns the choice on. */
@@ -53,7 +56,7 @@ export async function fromBusiness(env:Env,origin:string,door:()=>AgentDoorOptio
  const ask=env.RER_DEMO==='1'?null:asksOnly(env)
  if(!ask)return null
  const options=door()
- return businessGate({ask,door:{...options,ownKeys:options.ownKeys&&askingKeys},native:['/api/rer/business-project'],asOwner,
+ return businessGate({ask,door:{...options,businessAccess:ask.mode},native:['/api/rer/business-project'],asOwner,
   words:saved=>askOf(actionName({options,tools:options.tools,now:Date.now} as Runtime,saved.tool,'uri' in saved.summary?saved.summary.uri:undefined),wordsOf(saved)),
   settings:async(link,request)=>{await startedAgain(env.DB);return happySettings({...env,...link},onlyLess(nativeTeam(env),async id=>roleOf(env,id))).handle(request)},
   ownerClaimStatus:async(link,request)=>ownerClaimStatus(request,{...env,...link})},request)

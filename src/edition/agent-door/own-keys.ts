@@ -5,14 +5,15 @@ import {recentStepUp,STEP_UP_MS} from '../../modules/identity/two-factor/state'
 import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up'
 import {openedFromBusiness} from '../../modules/identity/business-open.mjs'
 import {escape,mailLink,linkScript} from './hosted-management-page'
-import {DRAFT,EARLIER,LEARN,LIST,READ,REPORT} from './outside-desk-names'
+import {REPLY_TOOL} from '../../platform/agent-message-tools'
+import {ANSWER_TOOL,DRAFT,EARLIER,LEARN,LIST,READ,REPORT} from './outside-desk-names'
 import {nativeSession} from './people'
 
 const own=(...names:string[])=>names.map(name=>'happytohelp.'+name)
 
 /** What a key the owner makes opens, in the desk he keeps too. "Look only" opens nothing that writes: the door refuses to start
- * otherwise. "Look and work" adds internal work. A message to a customer, here or there, a published article, settings, imports and the
- * switch to automatic replies need the signed access of a Business and stay out. */
+ * otherwise. "Look and work" adds internal work. Only "Look, work and ask" adds answers to customers, here and in a kept desk.
+ * Publishing articles, changing settings, imports and switching to automatic replies stay out. */
 export const ownKeyScopes:OwnKeyOptions={
  look:[...own('conversations.list','conversations.read','context.read','notes.read','drafts.read','people.read','teammates.list',
   'articles.list','articles.read','saved_replies.list','saved_replies.read','facts.list','held_mail.list','held_mail.read',
@@ -20,6 +21,7 @@ export const ownKeyScopes:OwnKeyOptions={
  work:[...own('conversations.draft','conversations.note','conversations.assign','conversations.status','conversations.update','conversations.link',
   'conversations.no_reply_needed','conversations.spam','articles.draft','articles.revise','facts.record','facts.update',
   'saved_replies.create','saved_replies.update','held_mail.release','people.do_not_write','opt_outs.bring'),DRAFT,LEARN],
+ ask:[REPLY_TOOL,ANSWER_TOOL],
 }
 
 /** A key outlives the session that makes it, so making one asks for the same recent step-up as an API token or an export.

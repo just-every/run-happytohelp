@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e4912c0049ee44d1b169597641289c4b452d6b1d391fcd90eed1e52960832a9b",
+      "sha256": "a9efb7bd9a765502a4923267375065fd0a0f64db3751605b39ba2fe7a7a0e99f",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1757,7 +1757,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "73bf2749f7a84c481a9226936973e1eb21e0167bb5582c8bec7ca65602fe09bf",
+      "sha256": "b604aa9342516133304d466aff339d179378051f697ac196145d80fab4ebb1fb",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -1809,7 +1809,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "80be85638805b01b30f8d4e7b7048a6665199089294f7bf7dae2426f041135a7",
+      "sha256": "cd06f396705228ba358d4b958a28346c3cc297a6aa21054928f723a8d3d0b577",
       "executable": false
     },
     "docs/NAVIGATION.md": {
@@ -3145,7 +3145,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "c7b4204e21fab447e89a0d18e75feb4822fe91c185e5253db02d147605d46915",
+      "sha256": "e4362634b2fc99c976577ca127a65df9768cb33ef8fc0da7d3f1d5c4837908d8",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3233,11 +3233,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "a6774706afd6788cf6e6ebfd114ecdee9ccf52bfd1762f27d5a169d45a52c7ba",
+      "sha256": "c8d6be922f66ad11893105c13862f8691a7fd0ee3f07cae806652f6ba47545e6",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "15b00697e950929b22f0ebe97ad4f68c492835d11119b6950e545d236c7c4b62",
+      "sha256": "5cd118b1c7c901e83e159287c3f2345a4ca35f757fd371f2186b92c0fa8b9bf7",
       "executable": false
     },
     "rer-project.json": {
@@ -4689,7 +4689,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "a304755f42b2ec393200937abc47728d7d9c003d6ddb21787ee682b7a2a32119",
+      "sha256": "8196a4f79a1bc562906fbf468f6cb30c8e26fc567c1f9199bf24c75ad07177cf",
       "executable": false
     },
     "size-check.json": {

@@ -2,10 +2,14 @@
 
 There are two ways to begin with a help desk you already have:
 
-1. **Keep it.** If you want to stay with Zendesk or Freshdesk, start with
-   [Keep your help desk](keep-your-desk.md). Your agent answers the open tickets there, and
-   nothing is moved.
-2. **Move in.** If you want to leave it, bring your history here as this page describes.
+1. **Keep it.** To stay with Zendesk or Freshdesk, start with
+   [Keep your help desk](keep-your-desk.md). You can ask your agent for a draft
+   without connecting. Share only what it may see, check the reply and send it
+   yourself in your desk.
+2. **Move in.** To bring history here from Zendesk, you can
+   [upload an export without connecting](#upload-zendesk-files). For a live
+   connection, [ask Zendesk first](#connect-zendesk-and-pull-everything).
+   For other desks, choose your format below.
 
 Open **Settings → Move in existing support history**, or use the optional **Move in** link on the Setup page. A workspace owner or admin can use this page. The company’s Business agent can also move Zendesk, Help Scout, Intercom or Freshdesk history through its own installation credential. Original files, plans and reports are private to the installation.
 
@@ -141,9 +145,19 @@ Unsupported records and fields are reported rather than turned into guessed data
 
 ## Zendesk
 
-There are two ways in. **Connect Zendesk** reads the whole account for you: every ticket, archived ones included, with every comment, the people and organizations in them, ticket fields and Help Center articles. **Upload files** takes an account JSON export or packed offline files. Both go through the same review, approval, undo and erasure.
+**Moving history?** [Upload Zendesk files](#upload-zendesk-files) without giving
+HappyToHelp access to your account. You can skip **Connect** even when the page
+says **Waiting for your Zendesk details**. Check the review for missing tickets
+and private notes before you switch desks.
+
+**Want to read directly from Zendesk?** [Ask Zendesk first](#connect-zendesk-and-pull-everything)
+whether your copy may use a client you create. This applies on your computer and
+online, including when an agent follows changes. **Pull everything** reads the
+history it can access. Check refusals before relying on it.
 
 ### What comes across from Zendesk and what does not
+
+For the steps to get and review an export, see [Upload Zendesk files](#upload-zendesk-files).
 
 Written by Run Edit Run fleet, 2026-11-17. This field ledger describes a wholly invented 200-customer, 300-ticket workspace. **Dropped** means it has no working field here, even when the private original keeps it. Erasure still removes private source custody. Never treat retained JSON as a usable replacement for the old feature.
 
@@ -446,8 +460,10 @@ nothing go out twice or get lost". It uses the `happytohelp.import` scope, the
 `happytohelp.conversations.*` tools and three scripts from this repository. An
 import sends nothing to customers and starts no automation.
 
-**1. Ask the owner once, for all of it.** Only an account owner can ask Zendesk
-support to turn data exports on, and it can take days, so ask first.
+**1. Ask the owner for the files.** Start with the
+[account export](#upload-zendesk-files). For anything extra, ask for files obtained
+through API access Zendesk permits for that use. Keep Zendesk credentials with
+the owner. Business import permission alone gives no access to Zendesk.
 
 - the ticket, user and organization exports from Admin Center (JSON), unmodified;
 - the API list pages for groups, group memberships, staff identities, ticket fields,
@@ -456,15 +472,16 @@ support to turn data exports on, and it can take days, so ask first.
 - the suspended tickets list, which Zendesk deletes after 14 days, and the blocklist;
 - the habits nobody wrote down: refund days, promises, who may see what.
 
-**2. Split it.** One import file holds at most 2 MiB. The splitter reads the exports as
-the vendor writes them and makes files of up to 256 KiB, because a smaller file is
-reviewed and applied much faster. Each holds complete tickets with their people,
-companies, groups and fields.
+**2. Split it.** Extract the JSON files into `EXPORT_FOLDER`. From the repository
+root, run the local splitter with a fresh output folder. It aims for 256 KiB
+per batch and keeps each ticket with its people and supporting records.
+Check the [upload limits](#files-and-limits) for each batch.
 
 ```sh
-node scripts/split-zendesk-export.mjs --files SAVED_FILES EXPORT_FOLDER BATCHES
+node scripts/split-zendesk-export.mjs EXPORT_FOLDER BATCHES
 ```
 
+If you have separate attachments, add `--files SAVED_FILES` before `EXPORT_FOLDER`.
 `BATCHES/report.json` counts what the export held and lists what no file could carry
 (`left_out`), open tickets that have a due date (`due`), which the import does not
 keep, and later the `changed_since_previous` list.
@@ -552,7 +569,7 @@ read them.
 
 **7. What stays with the owner.** Tell them as one short list:
 
-- the sign-in to Zendesk, the export request and the API token;
+- the sign-in to Zendesk, the export request and any permitted API access;
 - the sending address, its DNS records and the forwarding of the old address;
 - inviting the staff, and approving the first reply an agent sends to a customer;
 - tickets in private groups, which are refused until the owner has set who sees them;
@@ -628,15 +645,34 @@ Collection names, IDs and relationship fields follow the [Zendesk Support API](h
 
 ### Connect Zendesk and pull everything
 
-This uses Zendesk OAuth with a **Public** client, so no client secret exists anywhere and the sign-in is held only in this HappyToHelp, encrypted with its integration key. Zendesk API tokens are not used.
+**Ask Zendesk before creating a client or choosing Connect.** “May we use our
+own Public OAuth client with the copy of HappyToHelp we run for our own Zendesk
+account?” Include the exact redirect URL from **Details for your developer** above the
+connection fields in **Move in → Zendesk**. If the answer is no or unclear, stop here and
+[upload an export instead](#upload-zendesk-files).
+
+[Zendesk’s 12 August 2025 notice](https://support.zendesk.com/hc/en-us/articles/9590471542170)
+bars third-party integrations from using a customer’s API token or OAuth client,
+even outside the Marketplace. It exempts private apps customers build for their
+own internal use. Running a copy of HappyToHelp on your Mac or online does
+not establish that it qualifies. Choosing **Public** sets a technical requirement
+(PKCE) and grants no exemption.
+An integration distributed to multiple customers needs Marketplace review and
+[a global OAuth client](https://developer.zendesk.com/documentation/marketplace/building-a-marketplace-app/set-up-a-global-oauth-client/).
+
+**Only if Zendesk confirms this use**, have a Zendesk admin follow the
+[single-account instructions](https://support.zendesk.com/hc/en-us/articles/4408845965210).
+Move in asks for no client secret or API token. If you want HappyToHelp to
+write notes or replies in Zendesk, [Your help desk](keep-your-desk.md#connect-zendesk)
+needs its own check and a different redirect URL.
 
 1. In Zendesk **Admin Center**, open **Apps and integrations → APIs → OAuth clients** and choose **Add OAuth client**.
    - **Name:** anything, for example *HappyToHelp move in*.
    - **Identifier:** keep the suggested one, or choose your own. You enter it in HappyToHelp.
-   - **Client kind:** **Public**. Public clients use PKCE.
-   - **Redirect URLs:** `<your HappyToHelp origin>/api/move-in/zendesk/callback`, for example `https://support.example.com/api/move-in/zendesk/callback`. The Move in page shows yours, ready to copy.
-   - **Allowed scopes:** **read** and **hc:read** only.
-2. In HappyToHelp, open **Settings → Move in existing support history**, keep **Zendesk** selected, and enter your Zendesk subdomain (`acme` for `acme.zendesk.com`) and the client's **Identifier**. Choose **Connect**. Zendesk asks a Zendesk admin to allow read access, then returns you to Move in. The full export needs an admin's connection.
+   - **Client kind:** **Public**.
+   - **Redirect URLs:** copy the full address from **Details for your developer**, including any port. It ends in `/api/move-in/zendesk/callback`. Zendesk requires HTTPS except for `localhost` or `127.0.0.1`.
+   - **Scopes:** **read** and **hc:read** only. Save the client.
+2. In HappyToHelp, open **Settings → Move in existing support history** and choose **Zendesk** under **Export format**. Enter your subdomain (`acme` for `acme.zendesk.com`) under **Your Zendesk account** and the **Identifier** under **Connection identifier from your account manager**. Choose **Connect**. A Zendesk admin allows read access in Zendesk and returns to Move in.
 3. Choose **Pull everything**, or let the company's agent bring the tickets in with `happytohelp.import.zendesk.pull` after your one yes. The pull runs in the background; you can leave the page. It shows what it is reading, then per kind: tickets seen, deleted in Zendesk, already imported, imported and refused; replies and status changes on imported tickets; records changed in Zendesk and kept as imported; people; organizations; and articles to publish, drafts and held back. Refused records are listed by Zendesk id with the reason.
 4. When every batch is reviewed, choose **Approve and import**. That one approval covers the whole pull and binds each batch's reviewed plan. Every batch with something to import then imports by itself, one after another. A refused record never holds back the others: it stays out, listed by Zendesk id with its reason, and the rest of its batch imports. A batch whose every record was refused or is already imported has nothing to import.
 5. The pull says **Pull imported** only when every record it saw is imported, already imported, kept as imported or refused with a reason. If a batch stops on the way, for example on a brief database failure or after your session ended, the pull stops too and names it. **Resume pull** continues it from its last checkpoint; a pull you stop instead is read again by the next one, which brings the stopped batch's records in as a new batch. Resume also picks up a batch that has made no progress for longer than one pull step takes, and, before approval, reviews again any batch reviewed by an earlier version of the importer, from the records it already holds, without reading Zendesk again. The pull is then ready for approval again with what this version imports.
@@ -699,9 +735,17 @@ copying. This is what each step needs with Zendesk.
   help articles, saved replies and settings do not.
 - For some weeks, late answers from customers still arrive here, and somebody looks for them.
 
-The owner also gives an administrator's API token for Zendesk in a private file, and checks that
-the Zendesk plan still has a seat for everybody who will answer there. The manager needs the scopes
-named under [Take conversations out](AGENT-DOOR.md#take-conversations-out).
+**Check access before planning the return.** Even a preview with
+`return-to-zendesk.mjs` calls Zendesk. Ask Zendesk whether your company may run
+that script with its own administrator credentials under the
+[third-party rules](https://support.zendesk.com/hc/en-us/articles/9590471542170).
+Do not give a third-party integration your API token or your own OAuth client.
+If permission is unclear or refused, stop before running the script. Move in’s
+read-only connection cannot write tickets.
+
+The owner checks that the Zendesk plan still has a seat for everybody who will
+answer there. The manager needs the scopes named under
+[Take conversations out](AGENT-DOOR.md#take-conversations-out).
 
 **Step 1, Zendesk's mails to customers.** You need not guess which rules to switch off: the second
 command below names them under `switch_off_first`. Switch them off, and note which.
@@ -719,8 +763,11 @@ node scripts/return-to-zendesk.mjs --send FOLDER
 ```
 
 Set `H2H_AGENT_ORIGIN` and `H2H_AGENT_TOKEN_FILE` as for the move, `ZENDESK_ORIGIN` to
-`https://YOUR-ACCOUNT.zendesk.com` and `ZENDESK_TOKEN_FILE` to a private file that contains
-`email/token:API_TOKEN`. The script uses Zendesk's ticket import, which mails nobody. While a rule
+`https://YOUR-ACCOUNT.zendesk.com` and, only for the use Zendesk confirmed,
+`ZENDESK_TOKEN_FILE` to a private file containing the authorized administrator’s
+OAuth access token. [Zendesk is retiring API tokens](https://support.zendesk.com/hc/en-us/articles/10851263566234).
+It stopped new token creation on 27 October 2026 and ends remaining API tokens on
+30 April 2027. The script uses Zendesk's ticket import, which mails nobody. While a rule
 is on that could mail a customer about a copy, the third command makes no new ticket and solves none.
 
 Read `failed`, `not_sent_yet` and `held_mail` in the answer.
@@ -831,16 +878,13 @@ from here, and nothing there changes: no reply, status, tag or read mark. Custom
 hear nothing. If the agent should leave its answers in Zendesk itself, or send them there,
 [keep your help desk](keep-your-desk.md) instead.
 
-**What the owner does, once.** It takes a Zendesk admin about five minutes.
+**Ask Zendesk first**, even for read-only access. Follow the guidance under
+[Connect Zendesk](#connect-zendesk-and-pull-everything) through step 2 only.
+If Zendesk hasn’t confirmed this use, skip the connection.
+You can [upload files](#upload-zendesk-files) without live access.
 
-1. In Zendesk Admin Center, open **Apps and integrations → APIs → OAuth clients** and
-   add a client. Give it any name, choose Client kind **Public**, paste the redirect
-   URL shown on the Move in page (`https://<your HappyToHelp>/api/move-in/zendesk/callback`)
-   and allow the scopes `read` and `hc:read`. Save, and copy the **Identifier**.
-2. In HappyToHelp, open **Move in** and choose Zendesk. Enter the account name (what
-   stands before `.zendesk.com`) and the Identifier, choose **Connect**, and choose
-   **Allow** in Zendesk.
-3. When the agent asks, say yes to following this Zendesk on the approval page.
+Once connected, when the agent asks, say yes to following this Zendesk on the
+approval page. You can leave **Pull everything** for a separate move.
 
 **What it reads.** Tickets, their messages and private notes, statuses, and the
 people who wrote. Files are named and not copied. A ticket in a private group is not
@@ -853,8 +897,8 @@ stays, and [undo](#tags-repeat-imports-and-undo) takes it out.
 **The agent's working day.** It needs the `happytohelp.import` scope and the
 `happytohelp.conversations.*` tools.
 
-1. **Once.** Call `happytohelp.import.zendesk.pull`. If Zendesk is not connected, the
-   refusal says exactly what the owner does. The agent never handles a key. Connected,
+1. **Once.** Call `happytohelp.import.zendesk.pull`. If Zendesk is not connected,
+   [check eligibility](#connect-zendesk-and-pull-everything) before acting on the setup instructions. The agent never handles a key. Connected,
    the first call waits for the owner's yes to following this Zendesk. That one yes
    covers every later pull. The first pull brings the tickets that changed in the last
    90 days, so that a large account is ready within the hour. Its status names the day
@@ -904,8 +948,9 @@ and does not show in Zendesk. `happytohelp.conversations.read` says so in
 here as a draft and let the person who answers use it there. A reply or draft that was
 written before the owner's answer arrived is refused with `revision_conflict`.
 
-**With your own read access to Zendesk.** An agent that can read the Zendesk API can
-do all this without the owner connecting Zendesk here:
+**With separate read access.** Only use an agent that Zendesk permits to read the
+API for this purpose. The [same rules](https://support.zendesk.com/hc/en-us/articles/9590471542170)
+apply outside HappyToHelp. With that access, the agent can work from files:
 
 1. Every hour, read the tickets that changed since your last look, with all their
    comments, and the people who wrote them. Zendesk's incremental ticket export names
@@ -928,7 +973,7 @@ holds no other back, and comes in with a later file once what it needs is there.
 Send a file only when something changed. Each applied file keeps its own list of every
 record that files brought in before, about half to one megabyte in the database for a
 thousand tickets, more with more people, so that it can be undone. With many tickets, or
-for months, prefer the connected pull, and choose it before the first file. A file can
+for months, consider a connected pull before the first file if Zendesk permits it. A file can
 follow a pull, but a pull refuses the tickets and people that a file brought in.
 
 Applying a file follows the company's policy. Under a policy that lets the agent do
@@ -1140,7 +1185,49 @@ Set-Mailbox help@example.com -MessageCopyForSentAsEnabled $True -MessageCopyForS
 
 ### Upload Zendesk files
 
-Use the documented [account JSON export](https://support.zendesk.com/hc/en-us/articles/4408886165402-Exporting-data-to-a-JSON-CSV-or-XML-file), with one singular wrapped object per nonblank line, for example `{"user":{...}}` or `{"ticket":{...}}`. Ticket records must contain the complete comments array; a ticket description is not a substitute. Include the users needed to identify requesters and comment authors. Each comment needs its source ID, original creation timestamp and explicit `public` boolean. Public comments become messages; private comments become private notes.
+**No connection required.** A workspace owner or admin with import access can
+review files without a Zendesk API token or OAuth client. Uploading a file gives
+no live access to Zendesk.
+
+1. **Get the JSON files.** Follow [Zendesk’s account export instructions](https://support.zendesk.com/hc/en-us/articles/4408886165402).
+   If exports are off, the account owner must ask Zendesk Support to enable them.
+   Team plans lack this tool and sandboxes lack JSON export. An authorized admin
+   opens **Admin Center → Account → Tools → Reports** (the **Export** tab on
+   older versions). Choose **JSON**, set the date range and export tickets.
+   Repeat for users and any organizations they reference. Download the ZIPs.
+   Move in cannot read Zendesk CSV or XML.
+2. **Keep each conversation together.** Start with a small batch. Put the extracted
+   JSON files for tickets and their people together in one ZIP, or use one
+   NDJSON file with one record per line, such as `{"user":{...}}` or `{"ticket":{...}}`.
+   Include requesters, comment authors and all comments. Each comment needs its
+   ID, creation time and `public` flag. Public comments become messages and
+   private ones become notes. A description alone cannot replace the conversation.
+3. **Check grouped tickets.** For each ticket with a `group_id`, include the matching
+   [group record](https://developer.zendesk.com/api-reference/ticketing/groups/groups/)
+   with its original `"is_public": true` in the same upload. The standard
+   export lacks those records. Use group data you already have through permitted
+   access. Without evidence that the group is public, the ticket stays out.
+4. **Review before importing.** In **Settings → Move in existing support history**,
+   choose **Zendesk** under **Export format**. Skip the connection fields.
+   Under **Upload an export file**, choose **Export file**, then **Upload and review**.
+   Compare ticket numbers, private notes and staff access with the originals.
+   Read **Needs fixing** and the omissions before choosing **Approve and import**.
+   [Check the result](#recover-a-corrected-zendesk-upload) even if it says **Complete**.
+
+**What can be missing?** Zendesk excludes AI agent tickets and records with a
+system timestamp in the six minutes before the request. The date range follows
+system updates, so an older requester may need a wider users export. For tickets
+over 1 MB, Zendesk omits comments and supplies an error report. File uploads
+neither fetch attachments from links nor follow later changes. See
+[what stays behind](#what-comes-across-from-zendesk-and-what-does-not).
+
+**File too large?** The [limits](#files-and-limits) are 2 MiB per upload
+both before and after expansion, 64 ZIP entries, 5,000 records including derived
+tags, and 960 KiB per record. For larger exports, unpack the ZIPs into one
+folder and [split the files locally](#move-a-whole-zendesk-account-with-the-companys-agent)
+at whole tickets. Check `report.json` for omissions. Upload the numbered
+`.ndjson` files one at a time. A ticket over the record limit cannot be divided
+across imports. For separately saved files see [offline packing](#offline-zendesk-account-files).
 
 Saved replies and Help Center articles are separate API supplements, not part of a claim that the account export contains every supported kind:
 
@@ -1226,7 +1313,7 @@ node scripts/pack-zendesk-offline.mjs local-manifest.json > synthetic-hh-move.nd
 
 Upload the resulting file through **Move in → Zendesk → Upload and review**.
 The packer reads local files only, makes no network requests and never writes
-native state. The packer accepts tickets, users, organizations, ticket fields, groups, group memberships, macros, satisfaction ratings, Help Center categories, sections, articles, translations and subscriptions. It reads API collection objects, arrays and singular wrapped JSONL/NDJSON records. For a paginated API collection, list every file with its one-based `page` and total `pages`. Use a distinct `collection` name for separate paginated lists of the same kind. Include every audit and metric page as well. Each intermediate page must declare more results and the last must be terminal. Keep an empty terminal cursor page for comments. Supplied comment pages must account for the IDs and fields already present on the ticket. Comment pages also need the ticket ID and completeness declaration shown below. A ZIP can go straight to Move in when its files already contain complete ticket histories.
+native state. The packer accepts tickets, users, organizations, ticket fields, groups, group memberships, macros, satisfaction ratings, Help Center categories, sections, articles, translations and subscriptions. It reads API collection objects, arrays and singular wrapped JSONL/NDJSON records. For a paginated API collection, list every file with its one-based `page` and total `pages`. Use a distinct `collection` name for separate paginated lists of the same kind. Include every audit and metric page as well. Each intermediate page must declare more results and the last must be terminal. Keep an empty terminal cursor page for comments. Supplied comment pages must account for the IDs and fields already present on the ticket. Comment pages also need the ticket ID and completeness declaration shown below. A ZIP can go straight to Move in when it meets the [upload requirements](#upload-zendesk-files), including the related people and group records.
 
 The manifest is local packing metadata, not a Zendesk export schema. Paths are
 relative to its directory; absolute paths, parent traversal, symlinks and files

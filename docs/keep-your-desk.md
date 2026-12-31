@@ -45,6 +45,30 @@ checked and who should do what next, then choose **Add**. Teammates with access 
 The customer can't. Your unsent reply text stays in your tab. For a draft in Freshdesk or Zendesk,
 [check the private note on that ticket](#check-for-follow-up).
 
+### Reply in the original mailbox on your Mac
+
+When HappyToHelp [reads a mailbox you still answer from](moving-in.md#work-beside-a-mailbox-that-is-still-in-use)
+and outgoing mail is off on your Mac, the reply box shows the mailbox and subject.
+
+1. Open that thread in the original mailbox. Check the customer, the latest message
+   and any replies from teammates. If someone already answered, stop. Copying
+   doesn't check the mailbox again.
+2. Edit the private draft in this tab. Remove any article cards, then choose
+   **Copy reply**. It puts the exact edited text on the system clipboard.
+   If the browser refuses, select the text and copy it yourself. Copy again after
+   any further edits.
+3. If a reply is still needed, paste it into the original thread. Check the sender,
+   recipients and text. Attach files separately in the mailbox and send there.
+
+Copying sends nothing, records no answer and leaves the saved private draft alone.
+Edits stay in this tab only. A fresh session can show the original draft again.
+Keep a private copy before closing the tab, or before reloading if the text is in memory only.
+
+**Used Send here before 0.4.161?** With outgoing mail off, HappyToHelp could record a
+reply and clear the draft without sending email. The update leaves earlier entries alone
+and cannot recover a cleared draft. Check the original thread and sent mail with your
+team. Never infer delivery from the ticket or automatically resend an old reply.
+
 ## What you get
 
 - Your agent sees up to 100 known waits, longest first, and how much of the desk was checked.

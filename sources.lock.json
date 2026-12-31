@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "6c30ef6996cc284be4dc4ab8443edfc7512d91ee94f8a52d9bc15d1aab680de4",
+      "sha256": "710d7cda145ae6d4c32e77c4077eeef9dff1c6e1f89111b68d3d0d98fe999133",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -17333,7 +17333,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/pages.ts": {
-      "sha256": "a94e27f7856e0ab5d575a65589239a168f51f294d60db9ccd7d312c1507522f3",
+      "sha256": "b1a0bbc17cabc5bd4a0d839043f7c176fc93ed99f3caa2f7a6b30ad2a7a85a6a",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/people.ts": {

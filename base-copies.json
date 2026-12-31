@@ -6979,7 +6979,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/pages.ts": {
-          "sha256": "a94e27f7856e0ab5d575a65589239a168f51f294d60db9ccd7d312c1507522f3",
+          "sha256": "b1a0bbc17cabc5bd4a0d839043f7c176fc93ed99f3caa2f7a6b30ad2a7a85a6a",
           "mode": "100644"
         }
       }

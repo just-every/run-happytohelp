@@ -71,7 +71,7 @@ const choice = (cls: ClassId, current: string, more = '') => `<div class="field"
 const paidAI = '<fieldset class="field" data-paid-ai aria-describedby="error-paid-ai"><legend>Can agents use paid AI?</legend><label class="choice"><input type="radio" name="paidAI" value="no" checked> No</label><label class="choice"><input type="radio" name="paidAI" value="yes"> Yes</label><p id="error-paid-ai" class="field-error" hidden></p></fieldset>'
 
 /** Said where such a rule is saved, if the owner's own keys can write to customers. */
-const sendsUnasked = (rule: string) => `<p class="meta" data-sends-unasked>${rule}, your own agent answers your customers by itself, and nobody reads the answer first. Only a rule that you save here can let answers go. Your Business cannot.</p>`
+const sendsUnasked = (rule: string) => `<p class="meta" data-sends-unasked>${rule}, an agent with a <strong>Look, work and ask</strong> key can send ordinary replies without asking you first. Look and work still only drafts replies. Business limits still apply.</p>`
 /** Preselected for an owner who has saved nothing yet, in an app where agents wait for that: reading and work that stays inside run. */
 const firstAnswer = (cls: ClassId) => cls === 'standard' || cls === 'sensitive' ? 'autonomous' : 'approval'
 

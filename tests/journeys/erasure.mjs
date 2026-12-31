@@ -26,7 +26,9 @@ async function searched(token,term){
  return found
 }
 
-const secret='Order 4471 for Alice Example, 12 Private Lane'
+// Use distinctive order and payment references. Short digit strings also occur in the millisecond erasure times we keep.
+const orderRef='HT4471',paymentRef='70000000004242'
+const secret=`Order ${orderRef} for Alice Example, 12 Private Lane`
 // Legacy delegation and internal-note files, at the keys the legacy exporter writes; Alice's and Bob's.
 const legacyFiles={alice:['file-deleg','file-deleg-preview','file-note'],bob:['file-bob-deleg','file-bob-deleg-preview','file-bob-note']}
 const legacyKey=id=>`legacy/projects/p/media/${id}`
@@ -55,17 +57,17 @@ async function seed(){
   "INSERT INTO memberships VALUES('p','owner','owner'),('p','admin','admin'),('p','operator','operator'),('q','q-owner','owner')",
   `INSERT INTO contacts(id,project_id,name,email,external_id,created_at,is_verified,metadata_json) VALUES('ct','p','Alice Example','alice@example.com','crm-alice',5,1,'{"provided_email":"Alice.Personal@example.com","phone":"+61 400 000 000","ip_address":"203.0.113.9","user_agent":"Private Browser"}'),('other','p','Bob Other','bob@example.com','crm-bob',6,1,'{"phone":"+61 411 111 111"}'),('qct','q','Quinn','quinn@example.com',NULL,7,0,'{}')`,
   "INSERT INTO conversations(id,project_id,contact_id,revision,last_message_id,created_at,updated_at) VALUES('conv1','p','ct',3,'m1c',10,13),('conv2','p','ct',1,'m2a',20,21),('convOther','p','other',1,'mo1',30,31),('convQ','q','qct',1,'mq1',40,41)",
-  `INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at,intent_hash) VALUES('m1a','p','conv1','c-1','ct','contact','${secret}',1,11,'hash-c1'),('m1b','p','conv1','op-1','operator','operator','Thanks Alice, checking order 4471',2,12,'hash-op1'),('m1c','p','conv1','c-2','ct','contact','My card ends 4242',3,13,'hash-c2'),('m2a','p','conv2','c-3','ct','contact','Second conversation secret',1,21,'hash-c3'),('mo1','p','convOther','o-1','other','contact','Bob private question',1,31,'hash-o1'),('mq1','q','convQ','q-1','qct','contact','Quinn private question',1,41,'hash-q1')`,
+  `INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at,intent_hash) VALUES('m1a','p','conv1','c-1','ct','contact','${secret}',1,11,'hash-c1'),('m1b','p','conv1','op-1','operator','operator','Thanks Alice, checking order ${orderRef}',2,12,'hash-op1'),('m1c','p','conv1','c-2','ct','contact','My payment reference is ${paymentRef}',3,13,'hash-c2'),('m2a','p','conv2','c-3','ct','contact','Second conversation secret',1,21,'hash-c3'),('mo1','p','convOther','o-1','other','contact','Bob private question',1,31,'hash-o1'),('mq1','q','convQ','q-1','qct','contact','Quinn private question',1,41,'hash-q1')`,
   `UPDATE messages SET content_raw='Alice original email with quoted order history' WHERE id='m1a'`,
   "INSERT INTO email_reply_grants VALUES('reply-alice','p','conv1','alice@example.com',1),('reply-alias','p','convOther','alice.personal@example.com',1),('reply-bob','p','convOther','bob@example.com',1),('reply-q','q','convQ','alice@example.com',1)",
   "INSERT INTO conversation_outbox(project_id,conversation_id,message_id,created_at) VALUES('p','conv1','m1a',11),('p','conv1','m1b',12),('p','conv1','m1c',13),('p','conv2','m2a',21),('p','convOther','mo1',31),('q','convQ','mq1',41)",
   "INSERT INTO media(id,project_id,conversation_id,uploaded_by,object_key,filename,content_type,size,message_id,created_at) VALUES('md1','p','conv1','ct','p/conv1/contact-upload','passport.png','image/png',13,'m1a',11),('md2','p','conv2','operator','p/conv2/operator-upload','invoice.pdf','application/pdf',30,NULL,21),('mdo','p','convOther','other','p/convOther/other-upload','bob.txt','text/plain',19,'mo1',31),('mdq','q','convQ','qct','q/convQ/q-upload','q.txt','text/plain',18,'mq1',41),('mdq2','q','convQ','ct','q/convQ/q-by-ct','q2.txt','text/plain',40,NULL,42)",
-  `INSERT INTO conversation_buckets(id,conversation_id,created_at,metadata_json) VALUES('bucket1','conv1',9,'{"id":"bucket1","summary":"Alice asked about a refund for order 4471"}'),('bucketOther','convOther',29,'{"id":"bucketOther","summary":"Bob asked about shipping"}')`,
+  `INSERT INTO conversation_buckets(id,conversation_id,created_at,metadata_json) VALUES('bucket1','conv1',9,'{"id":"bucket1","summary":"Alice asked about a refund for order ${orderRef}"}'),('bucketOther','convOther',29,'{"id":"bucketOther","summary":"Bob asked about shipping"}')`,
   "INSERT INTO conversation_notes VALUES('note1','conv1','operator','Alice is a VIP, lives in Sydney',14),('noteOther','convOther','operator','Bob note',32)",
   "INSERT INTO conversation_participants(id,conversation_id,contact_id,created_at) VALUES('part-ct','convOther','ct',33),('part-other','conv1','other',15)",
   "INSERT INTO conversation_reads VALUES('conv1','ct',3),('convOther','other',1),('conv1','operator',3)",
   `INSERT INTO context_subjects(project_id,subject_id,consent,help_types,bot_enabled) VALUES('p','ct',1,'["billing"]',1),('p','other',1,'[]',1),('q','ct',1,'[]',1),('q','qct',0,'[]',1) ON CONFLICT(project_id,subject_id) DO UPDATE SET consent=excluded.consent,help_types=excluded.help_types,bot_enabled=excluded.bot_enabled`,
-  "INSERT INTO context_evidence VALUES('ev1','p','ct','customer_message','Alice mentioned order 4471','private',11),('evo','p','other','customer_message','Bob evidence','private',31),('evq','q','ct','customer_message','Same id in another project','private',41)",
+  `INSERT INTO context_evidence VALUES('ev1','p','ct','customer_message','Alice mentioned order ${orderRef}','private',11),('evo','p','other','customer_message','Bob evidence','private',31),('evq','q','ct','customer_message','Same id in another project','private',41)`,
   `INSERT INTO context_profiles(project_id,subject_id,type,profile) VALUES('p','ct','contact','{"name":"Alice","city":"Sydney"}'),('p','other','contact','{"name":"Bob"}')`,
   `INSERT INTO context_insights VALUES('in1','p','ct','billing','Alice may want a refund','[]','["ev1"]',12,NULL),('ino','p','other','billing','Bob insight','[]','["evo"]',32,NULL)`,
   `INSERT INTO context_summaries VALUES('sum1','p','ct','Alice browsed pricing twice','["ev1"]',12),('sumo','p','other','Bob summary','["evo"]',32)`,
@@ -74,30 +76,30 @@ async function seed(){
   `INSERT INTO context_tracked_events VALUES('pv1','p','ct','pv-1','PAGE_VIEW','{"url":"https://p.example/account/alice","conversation_id":"conv1"}',11),('pvo','p','other','pv-1','PAGE_VIEW','{"url":"https://p.example/bob"}',31),('pvq','q','ct','pv-1','PAGE_VIEW','{"url":"https://q.example/"}',41)`,
   `INSERT INTO context_jobs(id,project_id,subject_id,kind,state,source_revision,packet_json,model,created_at) VALUES('cj1','p','ct','contact','running',1,'{"transcript":"${secret}"}','model',12),('cjo','p','other','contact','completed',1,'{"transcript":"Bob"}','model',32)`,
   `INSERT INTO context_job_events(job_id,kind,payload,created_at) VALUES('cj1','provider','{"output":"Alice profile"}',12),('cjo','provider','{"output":"Bob profile"}',32)`,
-  `INSERT INTO ai_generations(id,project_id,conversation_id,state,source_revision,actor_json,model,ai_id,ai_profile_json,kind,instruction,created_at,updated_at,output_json,options_json) VALUES('gen-run','p','conv1','running',3,'{"id":"operator"}','m','ai','{}','reply','Tell Alice about 4471','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z',NULL,'{"message":"Hi Alice, your parcel to 12 Private Lane shipped","client_request_id":"req-run","display_request_version":4}'),('gen-done','p','conv1','completed',2,'{"id":"operator"}','m','ai','{}','suggestions','','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z','{"result":{"responses":["Hi Alice"]},"usage":{"input_tokens":7}}','{"tool":"improve","instructions":"Mention Alice order 4471","message":"Dear Alice Example, card 4242 was refunded","loading_message":"Improving your draft","client_request_id":"req-done","display_request_version":3}'),('gen-other','p','convOther','completed',1,'{"id":"operator"}','m','ai','{}','suggestions','Bob','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z','{"result":{"responses":["Hi Bob"]},"usage":{"input_tokens":3}}','{"tool":"improve","instructions":"Mention Bob order","message":"Hi Bob","client_request_id":"req-other","display_request_version":1}')`,
+  `INSERT INTO ai_generations(id,project_id,conversation_id,state,source_revision,actor_json,model,ai_id,ai_profile_json,kind,instruction,created_at,updated_at,output_json,options_json) VALUES('gen-run','p','conv1','running',3,'{"id":"operator"}','m','ai','{}','reply','Tell Alice about ${orderRef}','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z',NULL,'{"message":"Hi Alice, your parcel to 12 Private Lane shipped","client_request_id":"req-run","display_request_version":4}'),('gen-done','p','conv1','completed',2,'{"id":"operator"}','m','ai','{}','suggestions','','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z','{"result":{"responses":["Hi Alice"]},"usage":{"input_tokens":7}}','{"tool":"improve","instructions":"Mention Alice order ${orderRef}","message":"Dear Alice Example, payment ${paymentRef} was refunded","loading_message":"Improving your draft","client_request_id":"req-done","display_request_version":3}'),('gen-other','p','convOther','completed',1,'{"id":"operator"}','m','ai','{}','suggestions','Bob','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z','{"result":{"responses":["Hi Bob"]},"usage":{"input_tokens":3}}','{"tool":"improve","instructions":"Mention Bob order","message":"Hi Bob","client_request_id":"req-other","display_request_version":1}')`,
   "INSERT INTO ai_attempts(id,generation_id,state,started_at) VALUES('att-run','gen-run','running','2026-01-01T00:00:00.000Z'),('att-other','gen-other','completed','2026-01-01T00:00:00.000Z')",
   `INSERT INTO ai_attempt_events(attempt_id,type,event_json,created_at) VALUES('att-run','agent_done','{"type":"agent_done","output":"Alice reply"}','2026-01-01T00:00:00.000Z'),('att-run','cost_update','{"type":"cost_update","usage":{"input_tokens":5}}','2026-01-01T00:00:00.000Z'),('att-other','agent_done','{"type":"agent_done","output":"Bob reply"}','2026-01-01T00:00:00.000Z')`,
   `INSERT INTO ai_round_usage VALUES('att-run','r1','m','{"input_tokens":5}',1),('att-other','r1','m','{"input_tokens":3}',1)`,
   "INSERT INTO local_devices(id,user_id,project_id,token_hash,name,provider,capabilities) VALUES('dev','operator','p','device-hash','Laptop','codex','[]')",
-  `INSERT INTO local_jobs(id,project_id,conversation_id,operator_id,device_id,request_id,mode,instructions,status,context,result,created_at) VALUES('job1','p','conv1','operator','dev','req-1','investigate','Look up Alice order 4471','running','{"contact":{"name":"Alice Example"}}',NULL,'2026-01-01T00:00:00.000Z'),('jobo','p','convOther','operator','dev','req-2','investigate','Look up Bob','completed','{"contact":{"name":"Bob"}}','{"summary":"Bob done"}','2026-01-01T00:00:00.000Z')`,
+  `INSERT INTO local_jobs(id,project_id,conversation_id,operator_id,device_id,request_id,mode,instructions,status,context,result,created_at) VALUES('job1','p','conv1','operator','dev','req-1','investigate','Look up Alice order ${orderRef}','running','{"contact":{"name":"Alice Example"}}',NULL,'2026-01-01T00:00:00.000Z'),('jobo','p','convOther','operator','dev','req-2','investigate','Look up Bob','completed','{"contact":{"name":"Bob"}}','{"summary":"Bob done"}','2026-01-01T00:00:00.000Z')`,
   `INSERT INTO local_events VALUES('job1','e1','progress','{"text":"Found Alice order"}','2026-01-01T00:00:00.000Z'),('jobo','e1','progress','{"text":"Bob progress"}','2026-01-01T00:00:00.000Z')`,
   "INSERT INTO local_attachments VALUES('la1','job1','dev','delegation/p/job1/shot','image/png','shot.png',27)",
   "INSERT INTO local_attachment_grants VALUES('la1','job1','dev')",
   `INSERT INTO local_result_effects VALUES('job1','e2','{"summary":"Alice result"}','pending')`,
-  "INSERT INTO local_receipts(job_id,proposal_id,kind,status,review_message) VALUES('job1','prop','reply','review','Draft to Alice about 4471')",
+  `INSERT INTO local_receipts(job_id,proposal_id,kind,status,review_message) VALUES('job1','prop','reply','review','Draft to Alice about ${orderRef}')`,
   "INSERT INTO email_deliveries VALUES('message:m1b:notification','p','alice@example.com','Reply to your support conversation','ih1','sent',NULL,NULL,1,1),('transcript-key','p','alice.personal@example.com','Conversation transcript','ih2','sent',NULL,NULL,1,1),('message:mo1:x','p','bob@example.com','Reply to your support conversation','ih3','sent',NULL,NULL,1,1)",
   `INSERT INTO legacy_import_runs VALUES('run','{}','digest-run','completed',1,2)`,
   // Inbound email claims (0104): evidence on the contact's conversation, from its address before admission, and for others.
   `INSERT INTO inbound_emails(id,project_id,conversation_id,intent_hash,state,created_at,automatic,evidence_json,local_id,message_id) VALUES
-   ('seed-in-conv','p','conv1','hash-seed-conv','completed',11,1,'{"envelope_from":"alice@example.com","header_from":"Alice Example <alice@example.com>","subject":"Order 4471 refund","headers":{"x-mailer":"Private Client"},"reasons":["auto-submitted","list-header"]}','email:seed-1','m1a'),
+   ('seed-in-conv','p','conv1','hash-seed-conv','completed',11,1,'{"envelope_from":"alice@example.com","header_from":"Alice Example <alice@example.com>","subject":"Order ${orderRef} refund","headers":{"x-mailer":"Private Client"},"reasons":["auto-submitted","list-header"]}','email:seed-1','m1a'),
    ('seed-in-sender','p',NULL,'hash-seed-sender','pending',12,0,'{"envelope_from":"bounce@mail.example","header_from":"\\"Alice Example\\" <Alice.Personal@example.com>","subject":"Sydney visit","headers":{},"reasons":[]}','email:seed-2',NULL),
    ('seed-in-other','p','convOther','hash-seed-other','completed',31,0,'{"envelope_from":"bob@example.com","header_from":"Bob <bob@example.com>","subject":"Bob question","headers":{},"reasons":["precedence-bulk"]}','email:seed-3','mo1'),
    ('seed-in-q','q',NULL,'hash-seed-q','completed',41,0,'{"envelope_from":"alice@example.com","header_from":"Alice <alice@example.com>","subject":"Other project mail","headers":{},"reasons":[]}','email:seed-4',NULL)`,
-  `INSERT INTO legacy_import_rows VALUES('run','contacts','ct','d-ct','{"name":"Alice Example","email":"alice@example.com"}','contacts','ct','mapped'),('run','messages','m1a','d-m1a','{"content":"${secret}"}','messages','m1a','mapped'),('run','contacts','other','d-other','{"name":"Bob Other"}','contacts','other','mapped'),('run','profiles','old-p','d-prof','{"profile":"Alice lives in Sydney"}','context_profiles','p:ct:contact','mapped'),('run','buckets','bucket1','d-bucket1','{"id":"bucket1","summary":"Alice asked about a refund for order 4471"}','conversation_buckets','bucket1','mapped'),('run','buckets','bucketOther','d-bucketOther','{"id":"bucketOther","summary":"Bob asked about shipping"}','conversation_buckets','bucketOther','mapped')`,
+  `INSERT INTO legacy_import_rows VALUES('run','contacts','ct','d-ct','{"name":"Alice Example","email":"alice@example.com"}','contacts','ct','mapped'),('run','messages','m1a','d-m1a','{"content":"${secret}"}','messages','m1a','mapped'),('run','contacts','other','d-other','{"name":"Bob Other"}','contacts','other','mapped'),('run','profiles','old-p','d-prof','{"profile":"Alice lives in Sydney"}','context_profiles','p:ct:contact','mapped'),('run','buckets','bucket1','d-bucket1','{"id":"bucket1","summary":"Alice asked about a refund for order ${orderRef}"}','conversation_buckets','bucket1','mapped'),('run','buckets','bucketOther','d-bucketOther','{"id":"bucketOther","summary":"Bob asked about shipping"}','conversation_buckets','bucketOther','mapped')`,
   // Rows with no target or a target the seed never held: legacy's copy of mail the seed's reader took (skipped), a message
   // legacy deleted (archive-only), a held message, and a legacy conversation the seed never held with its message, file
   // link and file; then a row of another customer and one of another workspace naming the same id.
-  `INSERT INTO legacy_import_rows VALUES('run','messages','m-skipped','d-m-skipped','{"conversation_id":"conv1","contact_id":"ct","content":"Alice copy of order 4471"}',NULL,NULL,'skipped'),
+  `INSERT INTO legacy_import_rows VALUES('run','messages','m-skipped','d-m-skipped','{"conversation_id":"conv1","contact_id":"ct","content":"Alice copy of order ${orderRef}"}',NULL,NULL,'skipped'),
    ('run','messages','m-deleted','d-m-deleted','{"project_id":"p","conversation_id":"conv2","content":"Alice deleted this"}',NULL,NULL,'archived_only'),
    ('run','messages','m-held','d-m-held','{"project_id":"p","conversation_id":"conv1","content":"Alice held reply"}','messages','m-held','conflict'),
    ('run','conversations','conv-legacy','d-conv-legacy','{"id":"conv-legacy","project_id":"p","contact_id":"ct","subject":"Alice old chat"}',NULL,NULL,'skipped'),
@@ -205,7 +207,7 @@ let tokens,before
 }
 
 // Words of Alice's messages, each stored in full in the message index's pages (no shorter indexed word shares its start).
-const erasedWords=['lane','4242']
+const erasedWords=['lane',paymentRef]
 const indexedPages=word=>one("SELECT count(*) n FROM inbox_message_search_data WHERE instr(block,CAST(? AS BLOB))>0",word).then(row=>row.n)
 for(const word of erasedWords)assert.ok(await indexedPages(word)>0,word+' is in the message index before erasure')
 let first,opAfter
@@ -255,7 +257,7 @@ let first,opAfter
  ])
  assert.deepEqual(erased.staged,[])
  const dump=JSON.stringify(await Promise.all(['contacts','conversation_buckets','messages','conversation_outbox','media','conversation_notes','context_evidence','context_profiles','context_insights','context_summaries','context_tracked_events','context_jobs','context_job_events','ai_generations','ai_attempt_events','local_jobs','local_events','local_result_effects','local_receipts','email_deliveries','legacy_import_rows'].map(table=>all(`SELECT * FROM ${table}`))))
- for(const fragment of ['Alice','alice','4471','4242','Sydney','crm-alice','203.0.113.9','Private Lane','Second conversation secret'])assert.equal(dump.includes(fragment),false,`${fragment} remains in D1`)
+ for(const fragment of ['Alice','alice',orderRef,paymentRef,'Sydney','crm-alice','203.0.113.9','Private Lane','Second conversation secret'])assert.equal(dump.includes(fragment),false,`${fragment} remains in D1`)
  // The contact search index follows the erasure: nothing finds the identity, the index still agrees
  // with contacts, and no term of the erased contact's row remains in it.
  for(const term of identityTerms)assert.deepEqual(await searched(tokens.operator,term),[[],[]],term+' finds nothing after erasure')
@@ -275,7 +277,7 @@ let first,opAfter
  await DB.prepare("INSERT INTO inbox_message_search(inbox_message_search,rank) VALUES('integrity-check',1)").run()
  // Another project's claim from the same address is not the erased contact's data.
  const inbound=JSON.stringify(await all("SELECT * FROM inbound_emails WHERE project_id='p'"))
- for(const fragment of ['Alice','alice','4471','Sydney','Private Client'])assert.equal(inbound.includes(fragment),false,`${fragment} remains in inbound email evidence`)
+ for(const fragment of ['Alice','alice',orderRef,'Sydney','Private Client'])assert.equal(inbound.includes(fragment),false,`${fragment} remains in inbound email evidence`)
 }
 
 {
@@ -290,7 +292,7 @@ let first,opAfter
  assert.equal(buckets.data[0].messages.length,3);assert.ok(buckets.data[0].messages.every(m=>m.erased_at&&m.content===''))
  const detail=await(await call(dashboardRoutes,'/projects/p/conversations/conv1',tokens.operator)).json()
  assert.equal(detail.data.contact.display_name,'Erased contact')
- const replay=await (await call(conversationRoutes,'/conv1/messages',tokens.operator,'POST',{localId:'op-1',content:'Thanks Alice, checking order 4471',expectedRevision:1,expectedLastMessageId:'m1a'})).json()
+ const replay=await (await call(conversationRoutes,'/conv1/messages',tokens.operator,'POST',{localId:'op-1',content:`Thanks Alice, checking order ${orderRef}`,expectedRevision:1,expectedLastMessageId:'m1a'})).json()
  assert.equal(replay.accepted,false,'an erased command cannot be replayed into the transcript')
  const next=await (await call(conversationRoutes,'/conv1/messages',tokens.operator,'POST',{localId:'op-after',content:'Closing this conversation',expectedRevision:3,expectedLastMessageId:'m1c'})).json()
  assert.equal(next.accepted,true);assert.equal(next.message.revision,4);opAfter=next.message.id

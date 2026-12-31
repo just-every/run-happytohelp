@@ -79,21 +79,21 @@ function newer(rt: Runtime, key: OwnKey): string {
   return key.state === 'active' && titles.length ? `<p class="notice" data-own-key-older>This key was made before a newer version of this app. It goes on as before and does not open: ${escape(titles.join(', '))}. For that, make a new key, give it to your agent and stop this one.</p>` : ''
 }
 
-function keyItem(rt: Runtime, key: OwnKey, person: Person): string {
+function keyItem(rt: Runtime, key: OwnKey, person: Person, needsAnswers: boolean): string {
   const row: AuditRow | null = key.last && JSON.parse(key.last.row)
   const link = row?.approval ? `<a href="/agents/approvals/${escape(encodeURIComponent(row.approval.id))}">${escape(actionName(rt, row.tool, row.resource))}</a>` : row && escape(actionName(rt, row.tool, row.resource))
   const maker = key.made_by.id === person.id ? '' : ` by ${escape(key.made_by.name ?? 'someone no longer here')}`
   const live = key.state === 'active' || key.state === 'access_ended' || key.state === 'not_offered'
   return `<li data-own-key="${escape(key.id)}" data-own-key-state="${key.state}"><p class="row-title">${escape(key.name)} <span class="tag">${accessWords[key.access]}</span></p>
 <p class="meta">Connection name <code>${escape(connectionName(rt.options.seed, key.id))}</code></p>
-<p class="meta">${stateWords[key.state]}${key.stopped_at ? ` ${time(key.stopped_at)}` : ''} · made ${time(key.made_at)}${maker}${key.state === 'stopped' ? '' : ` · end date ${time(key.ends_at)}`}</p>${newer(rt, key)}
+<p class="meta">${needsAnswers && key.state === 'active' ? 'Waiting for your answers' : stateWords[key.state]}${key.stopped_at ? ` ${time(key.stopped_at)}` : ''} · made ${time(key.made_at)}${maker}${key.state === 'stopped' ? '' : ` · end date ${time(key.ends_at)}`}</p>${newer(rt, key)}
 <p class="meta" data-own-key-used>${key.last_used_at ? `Last used ${time(key.last_used_at)}` : 'Not used yet'}</p>
 ${row && link ? `<p data-own-key-last>Last action: ${link} <span class="meta">${escape(workStatus(rt, key.last!, row))} · ${time(row.at)}</span></p>` : ''}
 ${live ? action(`/agents/api/agents/${encodeURIComponent(key.agent)}/revoke`, 'Stop', `data-own-key-stop aria-label="Stop ${escape(key.name)}"`) : ''}</li>`
 }
 
-function keyList(rt: Runtime, keys: OwnKey[], person: Person): string {
-  const items = (list: OwnKey[]) => `<ul class="stack">${list.map(key => keyItem(rt, key, person)).join('')}</ul>`
+function keyList(rt: Runtime, keys: OwnKey[], person: Person, needsAnswers: boolean): string {
+  const items = (list: OwnKey[]) => `<ul class="stack">${list.map(key => keyItem(rt, key, person, needsAnswers)).join('')}</ul>`
   const active = keys.filter(key => key.state === 'active'), ended = keys.filter(key => key.state !== 'active')
   return `<section aria-labelledby="keys-title"><h2 id="keys-title">Keys</h2>${keys.length ? `<p class="meta">Connections set up before 0.4.156 used <code>${escape(rt.options.seed)}</code> instead of the names below. Check your client before removing one.</p>` : ''}${active.length ? `<p class="meta">Stop ends a key at once. Its next call is refused, and what it asked for can no longer run.</p>${items(active)}` : '<p class="muted">No key works now.</p>'}${ended.length ? `<details data-own-keys-ended><summary>Ended keys: ${ended.length}</summary>${items(ended)}</details>` : ''}</section>`
 }
@@ -106,7 +106,10 @@ export async function ownKeysPage(rt: Runtime, request: Request, person: Person,
   if (businessRole(rt.options.people, person) !== 'owner') return shell(rt, TITLE, `<h1>${TITLE}</h1><p>Only an owner can let an agent in.</p><a href="/agents">Open Agents</a>`, 403)
   const [state, keys, proven] = await Promise.all([policyState(rt), ownKeys(rt), personProven(rt, request)])
   const refusal = policyRefusal(rt, state), signed = usesEffects(state), open = !signed && !gate && proven
-  const waits = refusal && `<p class="notice" data-own-keys-wait="${refusal.code}">${refusal.code === 'agents_paused' ? 'Agents are paused, so no key can call until you resume them.' : 'The agent policy is not complete, so some calls are refused.'} <a href="/agents">Open Agents</a></p>`
+  const needsAnswers = refusal?.code === 'policy_unset' && !rt.options.trust && !state.document
+  const waits = needsAnswers
+    ? '<p class="notice" data-own-keys-wait="policy_unset">Your agent sees no tools until you save the answers under Agents. The answers are filled in and ask you before sending anything to a customer. <a href="/agents#policy-title">Open Agents</a>, review them and choose <strong>Save policy</strong>.</p>'
+    : refusal && `<p class="notice" data-own-keys-wait="${refusal.code}">${refusal.code === 'agents_paused' ? 'Agents are paused, so no key can call until you resume them.' : 'The agent policy is not complete, so some calls are refused.'} <a href="/agents">Open Agents</a></p>`
   const make = signed ? signedOnly : gate ? gate.html : proven ? handOver(rt) + await makeForm(rt, state) : await askForProof(rt, 'make a key')
-  return shell(rt, TITLE, `<h1>${TITLE}</h1><p class="lead">Make a key, give it to an agent you run, such as Claude Code or Codex, and stop it when you like. It works under the same rules as every other agent here.</p>${signed ? '' : waits ?? ''}${make}${keyList(rt, keys, person)}<p><a href="/agents">Open Agents</a></p>${zone}`, 200, false, open ? ownKeyScript : signed ? '' : gate?.script ?? '')
+  return shell(rt, TITLE, `<h1>${TITLE}</h1><p class="lead">Make a key, give it to an agent you run, such as Claude Code or Codex, and stop it when you like. It works under the same rules as every other agent here.</p>${signed ? '' : waits ?? ''}${make}${keyList(rt, keys, person, needsAnswers)}<p><a href="/agents">Open Agents</a></p>${zone}`, 200, false, open ? ownKeyScript : signed ? '' : gate?.script ?? '')
 }

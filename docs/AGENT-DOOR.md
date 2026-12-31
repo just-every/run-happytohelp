@@ -113,7 +113,7 @@ imports and installation retain their native credentials and authority.
 
 ## Let your own agent in with a key
 
-An owner of the workspace makes a key at `/agents/keys`; **Your own agent** on `/agents`
+An owner of the workspace makes a key at `/agents/keys`, with or without a Business. **Your own agent** on `/agents`
 and **Settings → Connected applications** lead there. Give it a name, choose what it may
 do and for how long (up to 90 days). The page shows the key once, with the settings that
 connect an agent to `/mcp`. HappyToHelp keeps only a digest of it.
@@ -122,9 +122,18 @@ connect an agent to `/mcp`. HappyToHelp keeps only a digest of it.
 |---|---|
 | **Look only** | Tickets, customers, notes, drafts, articles, reports, held mail and settings, to read. In the [Zendesk or Freshdesk the company keeps](keep-your-desk.md#with-your-own-key-without-a-business): `happytohelp.outside_desk.list`, `.read`, `.earlier` and `.report`. Who waits, here and there: `happytohelp.outside.list` and `kept_waiting`. A tool that writes answers `403`. |
 | **Look and work** | The same, and internal work: drafts, notes, ticket status and assignment, article drafts, facts, saved replies, releasing held mail, and a person's wish not to be written to. In the kept desk: `happytohelp.outside_desk.draft`, which leaves a private note, and `.learn`. |
-| **Look, work and ask** | Only where [your Business may ask, and not enter](#let-your-business-ask-and-not-enter). The same, and answers to customers: `happytohelp.conversations.reply` and `happytohelp.outside_desk.answer`. Each waits for your yes, unless a rule you saved lets it go. |
+| **Look, work and ask** | Adds replies here with `happytohelp.conversations.reply` and in a connected help desk with `happytohelp.outside_desk.answer`. With **Ask first**, you review the exact words before the customer sees them. |
 
-The first two send no reply, here or in the kept desk: a person sends the draft. No key publishes an article or changes a setting.
+**On a new copy**, open `/agents`, review the answers and choose **Save policy**. Until then your key lists no tools.
+Keep **Ask first** for **Sending outside the company** to review each reply on that page.
+**Approve** sends it once. **Decline** sends nothing. A chat reply reaches that chat even on a local copy with email off.
+
+A rule you save here specifically allowing messages outside can let ordinary replies go without asking.
+Business limits still apply. The first two keys cannot send replies under any policy. Make a new key to change access.
+No key publishes an article or changes a setting.
+
+Your client may ask separately before an outside call. In one unattended Codex 0.179.0 run with the HappyToHelp skill, the client refused until `default_tools_approval_mode = "approve"` was set for that connection alone. HappyToHelp still checks the key and policy.
+
 A key keeps what it had when it was made. One from before version 0.4.132 opens nothing of the kept desk: the page
 says so beside it, and a new key does.
 A ticket marked solved can still send what your own workflows send for that, as it does
@@ -176,8 +185,8 @@ no text), and Stop. Its rules can only make yours stricter.
    **If your website signs your customers in to the chat,** copy the new secret from **Settings → Chat widget** to your website. The
    old one stops at once, and until then those customers cannot chat.
 4. **Set your rules** at `/agents`. Until you do, no agent does anything here.
-5. **Make a key for your own agent** at `/agents/keys`. There is a third choice now: **Look, work and ask**. It can also write
-   answers to customers, here and in the desk you keep.
+5. **Make a key for your own agent** at `/agents/keys`. Choose **Look, work and ask** if you want it to request
+   replies to customers here or in the desk you keep.
 6. **Look through what goes on as before:** your team, your password and passkeys, and the API tokens, webhooks, connections,
    workflows and AI instructions in Settings. A workflow or an AI set up before can still write to your customers. **What your Business can do here** on `/agents` links to them. If somebody else ever signed in as
    you, change the password, remove passkeys you do not know, and make new tokens.
@@ -219,8 +228,8 @@ you have both, the words go nowhere and you answer on `/agents`.
   **Never go back further than 0.4.131 with the choice on.** On 0.4.130 or older your Business can read again, and it may not notice and go
   on showing that it may only ask. Run `enter` first, or stop at 0.4.131.
   When you come back to 0.4.134 or newer after that, run `enter` and then `ask`, so that whatever it opened in between ends.
-- **Off:** `pnpm run business-access enter`. The next rules your Business signs apply as before, also to your own agent, and a
-  **Look, work and ask** key ends.
+- **Off:** `pnpm run business-access enter`. The next rules your Business signs apply as before, also to your own agent. A
+  **Look, work and ask** key you made while the Business could only ask ends.
 
 ### What it does not cover
 

@@ -9,7 +9,7 @@ Your agent gets in by one of two ways:
 | | [With a key you make](#with-your-own-key-without-a-business) | [With a Run Edit Run Business](#with-a-run-edit-run-business) |
 | --- | --- | --- |
 | Who can have it | Everybody, since version 0.4.132 | By invitation for now |
-| What your agent does | Reads open tickets. With **Look and work** it can leave private notes. A person sends every answer | The same, and it can send an answer after your yes |
+| What your agent does | Reads open tickets. **Look and work** adds private notes. **Look, work and ask** adds customer replies under your policy | Reads, drafts and answers within the permissions your Business grants |
 | What starts it | You, a timer, or [a program that comes with HappyToHelp](#start-your-agent-only-when-a-customer-waits) | The helper of your Business, if it [hears your desk](#how-soon-it-sees-a-new-message) |
 | Who can let an agent in | You alone, here | You, in your Business |
 
@@ -137,7 +137,7 @@ steps 1 and 2.
 
 5. **Make the key.** Use HappyToHelp 0.4.156 or later for setup. Reload `/agents/keys`, give the agent
    a name and choose up to 90 days. Choose **Look only** for a reply in chat or **Look and work** for
-   a private note in Freshdesk. Review **What this opens**. Choose **Make key**. The page shows
+   a private note in Freshdesk. For [customer replies](AGENT-DOOR.md#let-your-own-agent-in-with-a-key), choose **Look, work and ask**. The example policy above blocks sending. Review **What this opens**. Choose **Make key**. The page shows
    **Key** once. Keep this page, the clipboard, client settings and backups private.
 
    - **Claude Code** — Run the whole **Claude Code** block in interactive Bash or zsh with `stty`.
@@ -396,9 +396,10 @@ trial HappyToHelp itself asked only that Freshdesk. What else leaves the compute
 | --- | --- | --- |
 | **Look only** | List who waits, read an open ticket, find earlier answers, read the counts | Write anything |
 | **Look and work** | The same, leave a private note and keep a rule from a later reply that differs from the draft | Answer a customer, or change a status, tag or assignee |
+| **Look, work and ask** | The same, and send a customer reply when your policy permits it | Change a status, tag or assignee |
 
-**Neither key answers a customer**, whatever your rules say. A teammate sends the note, in your
-own desk. The key also opens the tickets that HappyToHelp keeps itself: see
+For private notes alone, keep **Look and work**. A teammate sends the reply in your own desk.
+The key also opens the tickets that HappyToHelp keeps itself. See
 [Let your own agent in with a key](AGENT-DOOR.md#let-your-own-agent-in-with-a-key).
 
 **A key that you made before version 0.4.132 does not open your desk.** It goes on as before. The page
@@ -846,9 +847,9 @@ read what HappyToHelp stores there, and undo this choice. For your desk it means
 your agent calls for it. In Freshdesk it also deletes its own older drafts. In Zendesk each carries a mark that only HappyToHelp reads. It changes no status, tag,
 assignee or setting, makes no ticket, and adds no webhook by itself.
 
-**Nothing reaches a customer from an agent with your own key**, except with a key that
-[only exists where your Business may ask, and not enter](#your-business-may-ask-and-not-enter). With a Business, two things have to come from
-you first: your agent has the permission `happytohelp.outside_desk.answer`, and you said yes. The first
+**Only [Look, work and ask](AGENT-DOOR.md#let-your-own-agent-in-with-a-key) can send replies with a key you make.**
+With **Ask first**, each reply waits on `/agents` for your approval. An agent signed in by your Business
+needs both the permission `happytohelp.outside_desk.answer` and your approval. The first
 answer always waits for a yes, and [one about money](#say-yes-to-an-answer) waits each time. To have it read
 and leave private notes only, see [Only private notes](#only-private-notes).
 
@@ -1073,8 +1074,8 @@ It has eight tools:
 | `happytohelp.outside_desk.learn` | Keeps one general rule from a later reply that differed from its draft |
 | `happytohelp.outside_desk.report` | Reads the counts that you see on the page |
 
-Each tool has a permission of its own, except `withdraw`, which goes with `answer`. A key that you make
-opens neither of these two, and **Look only** opens `list`, `read`, `earlier` and `report`. Without
+Each tool has a permission of its own, except `withdraw`, which goes with `answer`. Only **Look, work and ask**
+includes those two among the keys you make. **Look only** opens `list`, `read`, `earlier` and `report`. Without
 `happytohelp.people.read` an agent of your Business does not see customers' email addresses. A key that you make
 holds it.
 
@@ -1202,11 +1203,10 @@ There is room for 100 rules.
 
 ## Say yes to an answer
 
-This is for an agent of your Run Edit Run Business. An agent with a key that you made cannot send an answer, except with
-**Look, work and ask**. There each answer waits, a lasting yes is not offered, and
-[your own rule](#your-business-may-ask-and-not-enter) is what lets answers go without asking.
+With a **Look, work and ask** key, approval covers just the words you see. Only
+[a rule you save for sending outside](AGENT-DOOR.md#let-your-own-agent-in-with-a-key) can let ordinary replies go without asking.
 
-The first answer that your agent wants to send waits for you. You see the customer, the ticket,
+For an agent signed in by your Business, the first answer waits for you. You see the customer, the ticket,
 the exact words, the name they go out in and what they rest on. The words go out only after your
 yes.
 

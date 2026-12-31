@@ -132,6 +132,9 @@ A rule you save here specifically allowing messages outside can let ordinary rep
 Business limits still apply. The first two keys cannot send replies under any policy. Make a new key to change access.
 No key publishes an article or changes a setting.
 
+Before version 0.4.162, **Look, work and ask** existed only where [your Business may ask, and not enter](#let-your-business-ask-and-not-enter).
+Before you go back to an older version, stop the keys you do not want to work again. [What 0.4.161 does with them](https://github.com/just-every/run-happytohelp/blob/v0.4.162/RELEASE.md#returning-to-04161).
+
 Your client may ask separately before an outside call. In one unattended Codex 0.179.0 run with the HappyToHelp skill, the client refused until `default_tools_approval_mode = "approve"` was set for that connection alone. HappyToHelp still checks the key and policy.
 
 A key keeps what it had when it was made. One from before version 0.4.132 opens nothing of the kept desk: the page

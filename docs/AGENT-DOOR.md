@@ -1693,11 +1693,16 @@ read `happytohelp.import.zendesk.status`. The first pull waits for one yes from 
 and later ones run without asking.
 See [Work beside a Zendesk that is still in use](moving-in.md#work-beside-a-zendesk-that-is-still-in-use).
 
-While the company [keeps its Zendesk or Freshdesk](keep-your-desk.md), a customer can wait there without being
-in this list. The first page of an unfiltered list, and `happytohelp.integrations.read`, then carry `outside_desk`: the name of that
-desk, how many saved waits it has (`saved_waits`, null before the first look) and what to do next. Call
-`happytohelp.outside_desk.list` before you say who waits. An agent that may not read that desk gets its name and no count.
-An application connected by a workspace key gets nothing of it.
+When the company [keeps Zendesk or Freshdesk](keep-your-desk.md), customers can wait there even if this list is empty.
+`happytohelp.integrations.read` and the first page of an unfiltered `happytohelp.conversations.list`
+(including `needs_reply: true`) give you `outside_desk`. Read its `desk` and `meaning`, then call
+`happytohelp.outside_desk.list` and check its coverage before saying who waits. A search by text or email
+can omit the reminder. Check the connected desk separately even when a search here finds nothing.
+
+`saved_waits` counts tickets HappyToHelp last saw waiting. It can be stale if a check failed or checks stopped.
+Before the first completed check the count is `null`. An agent without permission to list the desk, including
+a teammate limited to certain tickets, gets the desk's name and no count. Say what you could not check.
+A connected application using a workspace key gets no reminder.
 
 A business may also answer from Gmail or a shared mailbox that HappyToHelp only reads.
 Whoever waits there is in this list without any call: the mailbox is read every five

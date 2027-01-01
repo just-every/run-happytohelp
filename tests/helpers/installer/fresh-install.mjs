@@ -15,7 +15,8 @@ import {build} from 'esbuild';
 import {generateIntegrationBundle} from '../../../scripts/delivery/base/generators/integration.mjs';
 import {happytohelpPlan} from '../../../management/tooling/compile-plan.mjs';
 import {createServer} from 'node:net';
-import {command,run,stopCheckpointedServer} from '../rer-command.mjs';
+import {command,run} from '../rer-command.mjs';
+import {InstallStopFailure,stopForInstall} from './stop-diagnostic.mjs';
 import {waitForServingCapacity} from '../serving-capacity.mjs';
 import {archiveSnapshot,archiveStorage,retainHistoricalLedger,assertHistoricalLedger,compareArchive,compareDevEntryArchive} from '../rer-archive.mjs';
 import {seedPortableData,verifyPortableData} from '../rer-data.mjs';
@@ -153,9 +154,9 @@ async function start(){
  assert.equal(ready.url,origin);
  assert.equal((await json('/health')).status,'ok');
 }
-async function stop(){
+async function stop(phase){
  if(!server)return;
- await stopCheckpointedServer(root,server);server=undefined;
+ await stopForInstall(root,server,phase);server=undefined;
  await assert.rejects(fetch(origin+'/health',{signal:AbortSignal.timeout(2000)}));
 }
 async function signIn(){
@@ -189,14 +190,14 @@ try{
  const project=await json('/api/management/projects',{name:'Retained workspace',allowedOrigin:origin},login.token);
  await run(root,['reset','--yes'],4); // Active-state refusal.
  await waitForLocalSiteRead(root,project.id);
- await stop();await run(root,setup);
+ await stop('initial-setup');await run(root,setup);
  assert.ok(privateBefore.equals(await readFile(join(root,'.dev.vars'))),'setup must preserve exact private bytes');
  await start();const retained=await json('/api/identity/login',{email,password,projectId:project.id});
  assert.equal(retained.actor.id,actor.id);assert.equal(retained.actor.projectId,project.id);
  assert.ok((await json('/api/management/projects',undefined,retained.token)).data.some(row=>row.id===project.id));
  const portable=await seedPortableData(origin,project.id,retained.token,json);
  await waitForLocalSiteRead(root,portable.workProjectId);
- await stop();
+ await stop('seeded-workspace');
  const presenceRows=()=>archiveStorage(root,async({DB})=>(await DB.prepare('SELECT count(*) n FROM operator_presence').first()).n);
  assert.ok(await presenceRows()>0,'the owner\'s dashboard presence was recorded');
  await seedReportClaimedRecovery(root,portable.reports);
@@ -269,7 +270,7 @@ try{
   await run(root,setup);
   const afterSetup=await archiveSnapshot(root);
   compareArchive(restoredData,afterSetup);
-  const startedAt=Date.now();await start();const {projectId:setupProjectId}=await signIn();await stop();
+  const startedAt=Date.now();await start();const {projectId:setupProjectId}=await signIn();await stop(i===0?'restored-setup-1':'restored-setup-2');
   const stoppedAt=Date.now();
   const afterSignIn=await archiveSnapshot(root);
   compareRestoredDevEntry(afterSetup,afterSignIn,{projectId:setupProjectId,startedAt,stoppedAt});
@@ -284,11 +285,11 @@ try{
  assert.ok((await json('/api/management/projects',undefined,restored.token)).data.some(row=>row.id===project.id));
  // Login legitimately advances the portable integration authority epoch.
  // Snapshot after login so replay/read checks still compare every portable row.
- await stop();const beforeRestoredReads=await archiveSnapshot(root),startedAt=Date.now();await start();
+ await stop('restored-login');const beforeRestoredReads=await archiveSnapshot(root),startedAt=Date.now();await start();
  await verifyPortableData(origin,portable,restored.token,json);
  await verifyVoicePortable(origin,portable,restored.token,json);
  const {projectId:setupProjectId}=await signIn();
- await stop();const stoppedAt=Date.now();assert.equal(await migrationCount(),1);
+ await stop('restored-reads');const stoppedAt=Date.now();assert.equal(await migrationCount(),1);
  compareRestoredDevEntry(beforeRestoredReads,await archiveSnapshot(root),{projectId:setupProjectId,startedAt,stoppedAt});
  assert.deepEqual(await ledgerSnapshot(),restoredLedgers,'post-restore reads and refused replays preserve migration history');
  // Every dry-run invocation uses the real command/build with the network edge
@@ -316,7 +317,7 @@ globalThis.fetch=async()=>{
  await run(root,['reset','--yes']);await rm(additive);await run(root,setup);await start();
  const fresh=await json('/api/identity/login',{email,password});assert.notEqual(fresh.actor.id,actor.id);
  assert.equal((await json('/api/management/projects',undefined,fresh.token)).data.length,1);
- await stop();
+ await stop('fresh-owner');
  // The owner's export remains in the checkout; generated files do not alter source. Setup's one tracked write is the
  // company's name and colour in src/branding.json, which a hosted deploy builds from.
  assert.equal((await execute('git',['status','--porcelain','--untracked-files=no'],{cwd:root})).stdout,' M src/branding.json\n','journey preserves tracked source but setup\'s brand');
@@ -327,6 +328,7 @@ globalThis.fetch=async()=>{
  // Browser diagnostics can contain one-use fragment capabilities; emit only a safe source location.
  const errors=(server?.events()??[]).filter(event=>event.event==='error').map(event=>({code:event.code,message:safeDiagnostic(event.message,[password])}));
  if(errors.length)console.error(JSON.stringify({proof:'rer-command-refusal',errors}));
+ if(error instanceof InstallStopFailure)throw error;
  const line=/fresh-install\.mjs:(\d+):/.exec(error.stack||'')?.[1]||'unknown';
  const diagnostic=/^(?:Rer [a-z-]+ exited \d+; expected \d+|Rer (?:dev|preview) (?:exited \d+ before the required event|exceeded its deadline); [a-z_]+, (?:machine load|disk space|server capacity|active operation|see private capture)|Native (?:GET|POST) \/[a-zA-Z0-9_/-]+ returned HTTP \d{3})(?:\n|$)/.exec(error.message??'')?.[0].trim();
  const code=/^[A-Z][A-Z0-9_]{1,30}$/.test(error.code??'')?`; code ${error.code}`:'';

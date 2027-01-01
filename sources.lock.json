@@ -20601,7 +20601,7 @@
       "executable": false
     },
     "tests/helpers/installer/fresh-install.mjs": {
-      "sha256": "e3db87209488654d2528cf3e9ede883bb7360ded443fa3c512cce7237dcd957c",
+      "sha256": "c2c0ea7b8434a475edf3e56d57869a92c7e43e1b17b675f0c6e3418d5652c085",
       "executable": false
     },
     "tests/helpers/installer/hosted-export-live.mjs": {
@@ -20630,6 +20630,10 @@
     },
     "tests/helpers/installer/site-read.mjs": {
       "sha256": "50fd05f790beeda486fc3f6f423a22d7fa6d2a6acf6c1790cbc867ce9f53f043",
+      "executable": false
+    },
+    "tests/helpers/installer/stop-diagnostic.mjs": {
+      "sha256": "81b38c7fedbb3a8857d37e5615b44deb1806e08ad79428b43c51a2e67daa14c2",
       "executable": false
     },
     "tests/helpers/isolated-queues.mjs": {

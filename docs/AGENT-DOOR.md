@@ -1688,6 +1688,12 @@ read `happytohelp.import.zendesk.status`. The first pull waits for one yes from 
 and later ones run without asking.
 See [Work beside a Zendesk that is still in use](moving-in.md#work-beside-a-zendesk-that-is-still-in-use).
 
+While the company [keeps its Zendesk or Freshdesk](keep-your-desk.md), a customer can wait there without being
+in this list. The first page of an unfiltered list, and `happytohelp.integrations.read`, then carry `outside_desk`: the name of that
+desk, how many saved waits it has (`saved_waits`, null before the first look) and what to do next. Call
+`happytohelp.outside_desk.list` before you say who waits. An agent that may not read that desk gets its name and no count.
+An application connected by a workspace key gets nothing of it.
+
 A business may also answer from Gmail or a shared mailbox that HappyToHelp only reads.
 Whoever waits there is in this list without any call: the mailbox is read every five
 minutes. The first page names each such mailbox in `followed_mailboxes`, with `state`,
@@ -1755,7 +1761,7 @@ no proof that nobody waits there: HappyToHelp may not have looked yet, it finds 
 [later](keep-your-desk.md#how-soon-it-sees-a-new-message) when the desk noted no change on the ticket, and whoever waited
 when the desk was connected does not count. Keep the time you saw on your first read and start your agent when a later
 one is higher. Your agent then reads up to 100 known waits with `happytohelp.outside_desk.list`,
-which needs its own scope. Without the field, this read tells you nothing about the desk.
+which needs its own scope. Without the field, this read does not say when a message there was heard.
 
 **The desk the company keeps.** When it [keeps its Zendesk or Freshdesk](keep-your-desk.md), the
 same list holds the customers who wait there, in one order and under one limit. `open` is then

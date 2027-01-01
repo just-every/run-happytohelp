@@ -7447,7 +7447,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/transport.ts": {
-          "sha256": "da3587e9b32f2afcc2f9a4fc405cc5e6afd4fdea5910c8a257cf6776c790cca2",
+          "sha256": "1662771dda63c6cd0886c6ba395e79d94265c1909f05eae4c6255eca47089506",
           "mode": "100644"
         }
       }
@@ -7501,7 +7501,16 @@
       },
       "originFiles": [
         "modules/agent-door/wire.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/wire.ts": "ed9a3aab262bb8b073e37b5402bf7708310c2251"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/wire.ts": {
+          "sha256": "1b1417c4bd413b7b2907b44175e0e583c05804fec544f0c8d44a9c4b9fb317a0",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/business-settings",

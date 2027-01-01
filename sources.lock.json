@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "710d7cda145ae6d4c32e77c4077eeef9dff1c6e1f89111b68d3d0d98fe999133",
+      "sha256": "c653fb7dcc0a6f52df01f7cebf93bbd65076c88d28935ea7a4f541bb0835a3f1",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "c3e5acfd9303ce24ef0f5b2cba1c9696309f35bc5b57c7f96d5b88a80d0a11eb",
+      "sha256": "31e3f10c7f69882205a137a9d640a7964cf8b5bfef50bac8e4404978141b9a02",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -17469,7 +17469,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/transport.ts": {
-      "sha256": "da3587e9b32f2afcc2f9a4fc405cc5e6afd4fdea5910c8a257cf6776c790cca2",
+      "sha256": "1662771dda63c6cd0886c6ba395e79d94265c1909f05eae4c6255eca47089506",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/types.ts": {
@@ -17481,7 +17481,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/wire.ts": {
-      "sha256": "3f708ef30806e3c6f6115f2be8421ca5add1b8ff7b1690b99a073e268998ba37",
+      "sha256": "1b1417c4bd413b7b2907b44175e0e583c05804fec544f0c8d44a9c4b9fb317a0",
       "executable": false
     },
     "src/vendor/agent-base/modules/business-access/asks.ts": {
@@ -19517,7 +19517,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/owner-door.mjs": {
-      "sha256": "1e7b00e572e615372fdf4d1616a429fa260dfe60d5f57d65a5aed81e0fec3689",
+      "sha256": "df955b8e15dded2753a584a61582d9688de69f8dcf4dcf65754557b51e31e37c",
       "executable": false
     },
     "tests/helpers/agent-door/phase-fixtures.mjs": {

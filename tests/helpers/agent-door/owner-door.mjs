@@ -177,6 +177,12 @@ export async function ownKeyJourney(){
   const note={id:ticket.id,content:'Avery asked twice.',idempotency_key:randomUUID()}
   const ask=async args=>{const result=(await call(work.token,'conversations.note',args)).data.result;assert.equal(result.resultType,'input_required',JSON.stringify(result));return result._meta['com.runeditrun/approval'].id}
   const answer=async id=>{const {approval:{revision,summary_sha256,yes}}=(await person('/agents/api/approvals/'+id)).data;return person(`/agents/api/approvals/${id}/approve`,{revision,summary_sha256,...(yes?{yes}:{})})}
+  const held=(await call(work.token,'conversations.note',note)).data.result,link=held._meta['com.runeditrun/approval'].url
+  // A client that opens links is asked once, and repeats by itself. While nobody has answered, its agent reads where the owner does.
+  assert.equal(held.inputRequests.approval.params.url,link)
+  const waits=(await rpc(work.token,'tools/call',{name:'happytohelp.conversations.note',arguments:note,requestState:held.requestState})).data.result
+  assert.deepEqual([waits.resultType,waits._meta['com.runeditrun/error'].code,waits._meta['com.runeditrun/approval'].url],['complete','approval_required',link])
+  assert.ok(JSON.parse(waits.content[0].text).tell_owner.includes(link),waits.content[0].text)
   const asks=await ask(note),{revision,summary_sha256}=(await person('/agents/api/approvals/'+asks)).data.approval
   // An agent on the computer that deployed this can make the owner's one-time link. It reads, pauses and stops there.
   const oneTimeLink=async()=>{

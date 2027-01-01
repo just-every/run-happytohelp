@@ -64,7 +64,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
       const message = ownKey && answer.scope ? keyScopeHelp(rt.options, String(params.name), answer.scope) : 'Insufficient scope'
       return rpcError(rpc.id, -32000, message, 403, { code: 'insufficient_scope' }, challenge(rt, answer.scope))
     }
-    return rpcResult(rpc, toolResult({ ...answer.result, ...(offers(rt.options.capabilities, 'resources') ? {} : { resources: undefined }) }, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities']))
+    return rpcResult(rpc, toolResult({ ...answer.result, ...(offers(rt.options.capabilities, 'resources') ? {} : { resources: undefined }) }, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities'], params.requestState))
   }
   if (rpc.method === 'tools/list') {
     const effects = usesEffects(state)

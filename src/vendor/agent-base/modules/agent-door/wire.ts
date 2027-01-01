@@ -25,13 +25,15 @@ export function discovery(rt: Runtime) {
   return { ...cache, supportedVersions: versions, capabilities: doorCapabilities(rt), instructions: `${rt.options.name}: tools for the ${rt.options.specialist} specialist. Act for the sponsoring person under their company policy; people decide approvals at the supplied URL.`,
     _meta: { 'com.runeditrun/capabilities': capabilitySet(rt.options.capabilities), 'io.modelcontextprotocol/serverInfo': { name: rt.options.name, version: rt.options.version ?? '1' }, 'com.runeditrun/limits': rt.options.limits, 'com.runeditrun/notTools': rt.options.notTools ?? [] } }
 }
-export function toolResult(result: CallResult, version: string, clientCapabilities: unknown) {
+export function toolResult(result: CallResult, version: string, clientCapabilities: unknown, echoed?: unknown) {
   const meta: Record<string, unknown> = { 'com.runeditrun/decision': result.decision }
   if (result.review) meta['com.runeditrun/review'] = result.review
   if (result.receipt) meta['com.runeditrun/receipt'] = result.receipt
   if (result.untrusted) meta['com.runeditrun/untrusted'] = true
-  if (result.outcome === 'pending' && version === '2026-07-28') {
-    meta['com.runeditrun/approval'] = result.approval
+  if (result.outcome === 'pending' && version === '2026-07-28') meta['com.runeditrun/approval'] = result.approval
+  // A wait is asked once. A client that echoes this request's own state has been asked, and many repeat at once by
+  // themselves: asking again until a person answers ends in the client's own error, and the agent never sees the link.
+  if (result.outcome === 'pending' && version === '2026-07-28' && (echoed === undefined || echoed !== result.requestState)) {
     const elicits = (clientCapabilities as { elicitation?: { url?: unknown } } | null)?.elicitation?.url !== undefined
     return { resultType: 'input_required', requestState: result.requestState, _meta: meta,
       ...(elicits ? { inputRequests: { approval: { method: 'elicitation/create', params: { mode: 'url', url: result.approval!.url, message: 'A named person must approve this action.' } } } } : {}) }

@@ -523,9 +523,14 @@ in `happytohelp.integrations.read`. A reviewed `/2` policy is followed only as i
 reviewed, so no such rule can be added to it.
 
 For the agent, the first `happytohelp.conversations.reply` returns a pending result
-with an approval link, and the customer has received nothing. Protocol versions
-before `2026-07-28` report the hold as `isError: true` with `approval_required`;
-it is not a failure. The link is `_meta["com.runeditrun/approval"].url`.
+with an approval link, and the customer has received nothing. Protocol version
+`2026-07-28` answers `input_required` and asks a client that opens links to open
+this one. It asks once: a client that repeats the call with the `requestState` of
+that answer, before the owner has answered, gets `isError: true` with
+`approval_required` and the link in the text. Older versions answer that way at once.
+It is not a failure, and no second request is made. On `2026-07-28` the link is also
+`_meta["com.runeditrun/approval"].url`, on older versions
+`_meta["com.runeditrun/error"].approval.url`.
 HappyToHelp mails nobody that a request waits, so put it on the owner's Today yourself,
 as [below](#putting-a-held-call-on-the-owners-today), and carry on with other work. Do not
 send the reply again under a new key.
@@ -3509,7 +3514,8 @@ draft preparation. Nothing is sent.
 #### Writes that wait for approval
 
 When the adopted policy holds a write for approval, the call returns `input_required`
-with the approval ID and saves nothing. The sponsor sees the exact words. When the
+with the approval ID and saves nothing. The same call repeated with its `requestState`
+while it waits returns `approval_required` with the link. The sponsor sees the exact words. When the
 sponsor approves, HappyToHelp runs the write at that moment under the current grant
 and policy, also when that policy is newer than the request. It saves the words only if the conversation is still waiting under the
 same wake. A held write's words stay approvable until the policy's wait expires or

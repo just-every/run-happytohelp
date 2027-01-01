@@ -77,6 +77,8 @@ export interface DeskSearch {words:readonly string[];current:string;never:readon
 export interface DeskFound {answers:(DeskAnswer&{same_customer:boolean|null})[];notes:(DeskNote&{same_customer:boolean|null})[];coverage:DeskCoverage}
 /** The most requests a search makes, so that one run on Cloudflare's free plan has a few left. */
 export const searchUntil=45
+/** Requested with a new public reply. Never inferred from the words. */
+export type AfterAnswer='solved'|'pending'|'open'
 export interface DeskWrite {
  text:string
  public:boolean
@@ -88,6 +90,8 @@ export interface DeskWrite {
  stamp:string
  /** Ours alone, for finding this write again. */
  marker:string
+ /** Only with a public answer. Without it the desk's own rules decide, as before. */
+ then?:AfterAnswer
 }
 /** `changed`: the desk refused because the ticket moved. `refused`: it will never take this. `lost`: nobody knows. */
 export type DeskWritten={state:'done';id:string}|{state:'changed'}|{state:'refused';status:number}|{state:'lost'}
@@ -116,7 +120,7 @@ export interface DeskReviewer extends DeskPerson {email:string}
  * nobody here can know. One that is gone is in neither. */
 export interface DeskNow {tickets:Map<string,DeskTicket>;hidden:Set<string>}
 export interface OutsideDesk {
- /** True when a write repeated with the same stamp cannot land twice. Only then is a lost one sent again. */
+ /** Supports conditional updates. An uncertain public reply is never repeated. */
  readonly conditional:boolean
  /** One page, for a person looking beyond the saved queue. */
  search(status:StatusSearch,page:number):Promise<{tickets:DeskTicket[];total:number}>
@@ -142,10 +146,12 @@ export interface OutsideDesk {
  /** An exact requester lookup on a kept Freshdesk. */
  customerHistory?:import('./freshdesk-history').CustomerHistory
  write(number:string,write:DeskWrite):Promise<DeskWritten>
+ /** Freshdesk's separate status change or a guarded reopen after a customer reply. Never includes words. */
+ setStatus(ticket:DeskTicket,status:AfterAnswer):Promise<'accepted'|'refused'|'unknown'>
  /** Takes away a private note of the connected account, for good. Null where the desk has nothing of the kind. Asked again, it is `gone`. */
  readonly remove:((id:string)=>Promise<'gone'|'refused'|'lost'>)|null
  /** Asks the desk whether a write whose answer was lost is there. `after`: the newest message before it. */
- find(number:string,write:Pick<DeskWrite,'text'|'public'|'marker'>,after:string):Promise<string|null>
+ find(number:string,write:Pick<DeskWrite,'text'|'public'|'marker'|'author'>,after:string):Promise<string|null>
  /** Whose key this is. Both desks tell that to every agent. */
  self():Promise<DeskPerson>
  /** The people there in whose name an answer can go, the connected account first. `alone`: the desk does not list the others for this

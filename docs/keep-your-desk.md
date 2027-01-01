@@ -83,7 +83,7 @@ team. Never infer delivery from the ticket or automatically resend an old reply.
 - With work permission it can leave a private note. You or a teammate send it, change
   it or throw it away, in your own desk.
 - With **Look, work and ask** or a Run Edit Run Business, it can send customer replies
-  under your policy. You can [review Freshdesk replies together](#review-freshdesk-replies-together).
+  under your policy. With your own key you can [review replies together](#review-help-desk-replies-together).
 - When somebody changes a note before sending it, your agent can keep a rule from that.
 - You see counts of all this, and how long customers waited before and since.
 
@@ -274,41 +274,85 @@ shows public replies without staff notes. It covers only visible tickets updated
 the last 90 days. A busy desk can exceed the search limit. Check Freshdesk for older
 or missing replies. A posted reply cannot tell you whether the customer received it.
 
-### Review Freshdesk replies together
+### A morning in your help desk
 
-When a customer asks for a replacement, read what your agent promised. If nobody has
-checked stock, you might change “We'll send a replacement” to “We'll send a replacement
-if it's in stock.” Assign someone to check stock and follow up.
+Once the rules and connections are ready, try this with a **Look, work and ask** key
+or an agent authorized by your Business. This request can send real replies.
 
-1. Use the review link from your agent or open **Agents → Waiting for approval** and choose **Review**.
-   This page is for the owner reviewing individual Freshdesk replies held for one use
-   from their own **Look, work and ask** key. Keep **Ask first** if you want to read each reply.
-   The page changes no policy. A rule that already allows automatic replies can still send them.
-2. Check the ticket number, name, address, public messages since the last company reply
-   and **Public reply**. Read **Private** for warnings and sources. Check the full ticket
-   in Freshdesk if anything is missing. Only the public reply goes to the customer.
-3. **Decline** ends that request. **Edit** clears its tick. **Cancel** drops the edit.
-   **Save for review** rejects the original and asks again with the new words. It sends
-   nothing. Read the revised reply and tick it separately, even if you chose the original.
-4. Tick replies individually or choose **Select all** for the unedited Freshdesk
-   replies on this page. Untick exceptions. **Tick all** for local mail is separate.
-   Neither choice adds a later request or selects a revision. Nothing is sent yet.
-5. Check the selected replies and the count on **Send**. Press it to confirm those
-   replies once and keep the page open. Unticked replies wait. No future reply is approved.
+> Please answer the customers waiting in our help desk. Follow our rules. Ask me before
+> promising anything our records don't settle. Tell me who got a reply, what stays open
+> and which replies need me.
+> Then look through what we told customers earlier and tell me what we still owe someone.
 
-**Coming back after a break?** Check **Agents** and the ticket before doing anything twice.
-The old link stays rejected after a successful edit. The correction waits for its own yes.
-If saving stops between rejecting the original and creating the new request, only the
-rejection may remain. Keep a private copy of your edits, check for a new request and
-ask for a fresh draft only if needed.
+**Want to read every reply first?** Keep **Sending outside the company** on **Ask first**.
+With **Allow** for sending and **Ask first** for **Replies about money**, eligible ordinary
+replies can go straight out. New prices and decisions about money normally wait. Check
+[exact prices and other permissions](#say-yes-to-an-answer) separately. A request for your
+own decision (`ask_owner`) always waits. A Business still controls its own agent.
 
-**Check each result.** HappyToHelp submits one approval at a time. Some can finish while
-others fail or still wait. A changed ticket, an expired request or a missing permission
-can prevent approval. Some requests need their own page. Check the public reply in
-Freshdesk and the delivery record before relying on it. Never resend an uncertain reply.
-A change at Freshdesk can still arrive between the last check and the write.
+**Agree what stays open.** Choose **Open** when your team has more to do, **Pending** when
+you need the customer to answer, or **Solved** (**Resolved** in Freshdesk) when the answer
+settles the question. For “We'll refund $36 once the lamp comes back”, check the private
+reminder includes both the amount and the return. Even a solved ticket can leave you owing
+that money. No choice issues a refund.
+
+**The next morning**, open **Agents → Check promises and reply outcomes**. Compare the
+public reply with your returns and payments. If the parcel arrived, name someone to check
+the refund. Use **Correct or remove this reminder** to fix the condition or date, or remove
+it once you've checked the work is done. Neither action changes the ticket or pays anyone.
+A new reply or status never clears an earlier promise. Check every page, including uncertain
+sends and status changes. A reminder records the agent's or reviewer's account of the promise.
+Read the actual words.
+
+Your agent sees private reminders only for its own recorded replies with the appropriate
+access. Drafts, waiting requests, refusals and uncertain attempts do not count as confirmed
+promises. Earlier replies, answers typed directly in the desk and replies with no reminder
+can still leave work due. Ask for the [public history check](#check-for-follow-up) too.
+Keep a separate record of longer commitments. HappyToHelp forgets these reminders with the
+ticket after seven quiet days, seven days without a successful look, erasure or disconnection.
+
+### Review help desk replies together
+
+1. Follow the link from your agent or choose **Review** under **Agents → Waiting for approval**.
+   This page groups eligible one-use requests for Freshdesk or Zendesk from your own
+   **Look, work and ask** key. Business requests keep their separate approvals.
+2. Check the ticket, name, address, recent messages and **Public reply**. Read **Private**
+   for warnings and sources. Check the proposed status and each new or earlier promise.
+   Only the reply text goes to the customer. Check the full ticket if anything is missing.
+3. **Decline** ends the request. **Edit** clears its tick. Check the words, status, reminder
+   and date together. **Cancel** drops the edit. **Save for review** replaces the request
+   without sending. The original link then stays rejected. Tick the revision separately.
+4. Choose replies individually or use **Select all** for the displayed unedited replies on
+   active tickets. Untick exceptions. Choose every revision and finished-ticket follow-up
+   individually. **Tick all** for local mail is separate. Nothing has left yet.
+5. Under **Ready to send**, check each recipient, exact words, requested status and promises.
+   Check the count on **Send**, press once and keep the page open. Unticked replies wait.
+   This gives no permission for future replies.
+
+**After an interruption**, check **Agents**, the ticket and the delivery record before acting.
+A failed save keeps the original if the replacement did not commit. A lost response can
+mean the new request is already there. Check for it before asking again. Replies waiting
+from before 0.4.168 ask for no status change by default. Check their words for promises too.
+
+**Check each result.** Approvals run one at a time. A changed ticket, expired request or
+missing permission can leave some unsent. A recorded public reply can still have the
+wrong status. Open any requests under **Check separately** and verify uncertain outcomes in the desk. Never
+repeat a reply to fix its status. [See what can change while you work](#when-somebody-writes-in-between).
+
+**News after a ticket was finished?** On a Resolved or Closed Freshdesk ticket, give
+your agent the number and ask for one follow-up. It needs your explicit yes even with
+**Allow** or a standing Business approval. It requests no status change. Check the result
+in Freshdesk. No draft can be left there. On a finished Zendesk ticket, stop.
 
 ### Check for follow-up
+
+**Checking what you promised?** Ask for `happytohelp.outside_desk.list` with
+`{"follow_up":"promises"}`. This reads recent public messages, including on finished
+tickets. Look for answers typed directly by the team. It checks up to six public messages
+per ticket among the latest changes in seven days, up to 100 tickets in Freshdesk or
+150 in Zendesk. Continue with `next_offset`. Check skipped, older or shortened threads
+in the original desk. Ask about earlier answers by customer or subject too. A search
+can miss a promise. Check dates, conditions and any later work in your own records.
 
 **Comparing desks?** Keep the original desk in charge of replies. [Before you switch on](reports.md#before-you-switch-on)
 counts the rows HappyToHelp can see. An imported opening pasted into a chat can appear twice,
@@ -444,9 +488,9 @@ trial HappyToHelp itself asked only that Freshdesk. What else leaves the compute
 
 | Key | It can | It cannot |
 | --- | --- | --- |
-| **Look only** | List who waits, read an open ticket, find earlier answers, read the counts | Write anything |
-| **Look and work** | The same, leave a private note and keep a rule from a later reply that differs from the draft | Answer a customer, or change a status, tag or assignee |
-| **Look, work and ask** | The same, and send a customer reply when your policy permits it | Change a status, tag or assignee |
+| **Look only** | List who waits, read tickets and earlier answers, read the counts | Write anything |
+| **Look and work** | The same, leave a private note and keep a rule from a later reply that differs from the draft | Send a customer reply or request any status, tag or assignee change |
+| **Look, work and ask** | The same, plus a public reply with its requested status when your policy permits it | Change status independently, tag or assign a ticket |
 
 For private notes alone, keep **Look and work**. A teammate sends the reply in your own desk.
 The key also opens the tickets that HappyToHelp keeps itself. See
@@ -893,9 +937,11 @@ read what HappyToHelp stores there, and undo this choice. For your desk it means
 | What the key could do | Read everything that person can see, and change tickets: the scopes are `read tickets:write` | Everything that person can do in Freshdesk, and nothing more |
 | Reading alone | Not possible: the key can always write to tickets. You decide what your agent may do with it | The same |
 
-**What HappyToHelp writes there** is one thing: a private note or a public answer on a ticket, both only when
-your agent calls for it. In Freshdesk it also deletes its own older drafts. In Zendesk each carries a mark that only HappyToHelp reads. It changes no status, tag,
-assignee or setting, makes no ticket, and adds no webhook by itself.
+**What HappyToHelp writes there.** Your agent can leave a private note or send a public reply.
+An ordinary reply requests Open, Pending or Solved (Resolved in Freshdesk). If a new customer
+message races that change, HappyToHelp can ask to reopen the ticket. Freshdesk also lets it
+delete its own older drafts. In Zendesk each write carries a private mark. HappyToHelp never
+changes a tag, assignee or setting, makes a ticket or adds a webhook by itself.
 
 **Only [Look, work and ask](AGENT-DOOR.md#let-your-own-agent-in-with-a-key) can send replies with a key you make.**
 With **Ask first**, each reply waits on `/agents` for your approval. An agent signed in by your Business
@@ -1115,11 +1161,11 @@ It has eight tools:
 
 | Tool | What it does |
 | --- | --- |
-| `happytohelp.outside_desk.list` | Lists up to 100 known waits, longest first, with the search coverage, your rules, later replies that differed from drafts, what became of answers that waited for your yes, and the record of each kind of answer. With `follow_up` it returns a separate [public view](#check-for-follow-up) |
+| `happytohelp.outside_desk.list` | Lists up to 100 known waits, longest first, with separate pages of reminders and reply checks, search coverage, your rules, later replies that differed from drafts, what became of answers that waited for your yes, and the record of each kind of answer. With `follow_up` it returns a separate [public view](#check-for-follow-up) |
 | `happytohelp.outside_desk.read` | Reads a ticket by ID or number with private notes and rules. With your own key, a separate search by customer finds public replies in Freshdesk |
 | `happytohelp.outside_desk.earlier` | Finds up to eight tickets by words on which your team answered, finished or not, the best match first, also the last ones of the same customer, with every answer your team gave on each and, apart from them, your team's private notes there. It says how far it looked, and which other tickets were answered lately |
 | `happytohelp.outside_desk.draft` | Leaves one private note on the ticket: a reply that you can send, with a question to your team above it when something is missing |
-| `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
+| `happytohelp.outside_desk.answer` | Sends a public reply under your permissions, requests its status and records any new private reminder |
 | `happytohelp.outside_desk.withdraw` | Takes back its own answer while that still waits for your yes |
 | `happytohelp.outside_desk.learn` | Keeps one general rule from a later reply that differed from its draft |
 | `happytohelp.outside_desk.report` | Reads the counts that you see on the page |
@@ -1253,7 +1299,7 @@ There is room for 100 rules.
 
 ## Say yes to an answer
 
-With a **Look, work and ask** key, approval covers just the words you see. Only
+With a **Look, work and ask** key, approval covers one reply, the requested status and the private reminder shown. Only
 [a rule you save for sending outside](AGENT-DOOR.md#let-your-own-agent-in-with-a-key) can let ordinary replies go without asking.
 Without a Business, you cannot approve one kind of answer for the future. Under
 **Agents → Agent policy**, **Allow** for **Sending outside the company** can also
@@ -1261,7 +1307,7 @@ allow other external messages. Keep **Ask first** to review each one. Answers yo
 agent marks with `ask_owner` still wait for you.
 
 For an agent signed in by your Business, the first answer waits for you. You see the customer, the ticket,
-the exact words, the name they go out in and what they rest on. The words go out only after your
+the exact words, the requested status, any reminders, the sender and the grounds for the reply. The words go out only after your
 yes.
 
 **One yes can last.** Your yes sends this answer, and it lets your agent send later answers in
@@ -1319,8 +1365,7 @@ Nothing is thrown away when the hour passes. But the words were written before i
 - **Your yes still counts.** It sends exactly the words you see, once. **Decline** if they no longer fit.
 - **Your agent is asked to write it again** as things stand now, and to take the old answer back.
 
-Your agent may send the customer a short note meanwhile, for example that you are being asked. The answer
-goes on waiting, and your yes still sends it.
+Another public reply in the meantime changes the reading. Check the ticket before deciding what still needs an answer.
 
 ## When somebody writes in between
 
@@ -1330,7 +1375,7 @@ A ticket can be open even after someone answers it. These changes stop a write.
 
 - **The customer wrote again:** nothing is written. Your agent reads what is new and starts over.
 - **A teammate answered first:** nothing is written, so the customer does not hear twice.
-- **The ticket was solved or closed:** nothing is written.
+- **The status changed**, including an active ticket becoming finished or a finished one reopening. Read it again. Any new follow-up needs its own decision.
 - **A teammate left or changed a private note:** nothing is written. Your agent reads the note and
   decides afresh. So you can stop an answer with a note such as “wait, I call them”.
 - **You added or removed a rule:** nothing is written on any ticket until your agent has read it again
@@ -1348,10 +1393,22 @@ A successful write means the note was posted. Check the latest public messages b
 it. If the customer already has an answer, leave the note alone and have a person decide
 whether to follow up. A new customer message can need a fresh draft.
 
-**A lost connection.** If your desk's reply to a note or answer is lost, HappyToHelp asks the desk
-whether the words are there before anything else is written to that ticket. In Zendesk it can send
-the same words again safely, because Zendesk refuses the second one. In Freshdesk it never sends
-them again by itself.
+**Check the words and status separately.** Zendesk gets both in one request. A refusal,
+including a validation error, can mean a required field is missing. Check the ticket,
+author, permissions and status rules there. HappyToHelp never retries the words alone
+to get past a refusal.
+
+Freshdesk takes the reply first. HappyToHelp reads the ticket again before a separate
+status change and checks the result. If new work is visible, it can skip the change.
+A customer can still write during an update. HappyToHelp checks for that and can ask
+to reopen its own change. Neither desk can guarantee the ticket stays as last seen.
+Check a new message immediately even if the ticket looks finished. If the words are
+there but the status failed, check the latest work and fix just the status in the desk.
+
+**A lost connection.** An uncertain public reply blocks further writes to that ticket
+while HappyToHelp looks for it. Check the original thread and delivery record with a
+person. Never repeat an uncertain reply. A posted reply proves neither delivery nor
+that the promised work was done.
 
 ## Pause and Stop
 

@@ -2,9 +2,9 @@ import {requestResolutionSchema} from './conversation-schema'
 import {object} from './outside-desk-shared'
 
 const text={type:'string'},maybe={type:['string','null']},when={type:['integer','null']},flag={type:'boolean'}
-const scopes=['recent','open','pending','hold']
+const scopes=['recent','open','pending','hold','promises']
 export const followInput={
- follow_up:{enum:scopes,description:'On demand, also check public threads for human follow-up. Start with recent, then search open or pending for older tickets. hold is Zendesk only. No number needed. Separate from watch.'},
+ follow_up:{enum:scopes,description:'On demand, check public threads for human follow-up. For a review of earlier promises use promises, including recent finished tickets and replies typed directly. Needs read and earlier. For unfinished tickets use recent, then open or pending for older tickets. hold is Zendesk only. No number needed. Separate from watch.'},
  offset:{type:'integer',minimum:0,maximum:999,description:'For follow_up only. Start at zero. Pass next_offset with the same scope to continue.'},
 }
 export const threadFields={

@@ -7447,13 +7447,50 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "revision from the same happytohelp.outside_desk.read. It also covers private notes, who can receive this reply and the owner’s rules. If the final check sees a change, read the ticket again."
+            "description": "revision from the same happytohelp.outside_desk.read. It also covers the ticket status, private notes, who can receive this reply and the owner’s rules. If the final check sees a change, read the ticket again."
           },
           "content": {
             "type": "string",
             "minLength": 1,
             "maxLength": 20000,
             "description": "The words the customer receives."
+          },
+          "then": {
+            "enum": [
+              "solved",
+              "pending",
+              "open",
+              "unchanged"
+            ],
+            "description": "Choose solved for a complete answer (Resolved in Freshdesk), pending when waiting for the customer, or open when the team needs to act. Only on a finished Freshdesk ticket choose unchanged for one follow-up with the owner’s explicit approval. No other finished ticket takes a reply."
+          },
+          "owed": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "One private reminder for new work the company promises in these words, including a refund after a return or a call. Include any condition and amount. Use null for no new promise. Earlier reminders stand separately. Never include secrets. The owner and this agent can check it after the reply is recorded.",
+            "properties": {
+              "what": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 300,
+                "description": "Specific work, amount, timing and condition, even if nothing is due yet."
+              },
+              "by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "An agreed calendar date (YYYY-MM-DD), or null. Put relative deadlines in what."
+              }
+            },
+            "required": [
+              "what",
+              "by"
+            ],
+            "additionalProperties": false
           },
           "rests_on": {
             "type": "object",
@@ -7544,6 +7581,8 @@
           "last_message_id",
           "revision",
           "content",
+          "then",
+          "owed",
           "rests_on"
         ],
         "additionalProperties": false
@@ -7573,6 +7612,26 @@
               },
               "next": {
                 "type": "string"
+              },
+              "status": {
+                "type": "object",
+                "properties": {
+                  "requested": {
+                    "type": "string"
+                  },
+                  "observed": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "requested",
+                  "observed",
+                  "reason"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -7627,7 +7686,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "revision from the same happytohelp.outside_desk.read. It also covers private notes, who can receive this reply and the owner’s rules. If the final check sees a change, read the ticket again."
+            "description": "revision from the same happytohelp.outside_desk.read. It also covers the ticket status, private notes, who can receive this reply and the owner’s rules. If the final check sees a change, read the ticket again."
           },
           "content": {
             "type": "string",
@@ -7742,6 +7801,26 @@
               },
               "next": {
                 "type": "string"
+              },
+              "status": {
+                "type": "object",
+                "properties": {
+                  "requested": {
+                    "type": "string"
+                  },
+                  "observed": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "requested",
+                  "observed",
+                  "reason"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -8264,6 +8343,11 @@
       "inputSchema": {
         "type": "object",
         "properties": {
+          "owed_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Continue the reminders and reply checks from next_owed_offset, without watch, check_waits or follow_up. Start again after edits or removals."
+          },
           "watch": {
             "type": "object",
             "additionalProperties": false,
@@ -8310,9 +8394,10 @@
               "recent",
               "open",
               "pending",
-              "hold"
+              "hold",
+              "promises"
             ],
-            "description": "On demand, also check public threads for human follow-up. Start with recent, then search open or pending for older tickets. hold is Zendesk only. No number needed. Separate from watch."
+            "description": "On demand, check public threads for human follow-up. For a review of earlier promises use promises, including recent finished tickets and replies typed directly. Needs read and earlier. For unfinished tickets use recent, then open or pending for older tickets. hold is Zendesk only. No number needed. Separate from watch."
           },
           "offset": {
             "type": "integer",
@@ -8563,6 +8648,84 @@
                   "additionalProperties": false
                 }
               },
+              "owed": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string"
+                    },
+                    "customer_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "what": {
+                      "type": "string"
+                    },
+                    "by": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "answered_at": {
+                      "type": "integer"
+                    },
+                    "answered_at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "answered_at as an ISO time in UTC. Absent when answered_at is null."
+                    },
+                    "reply_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "customer_name",
+                    "what",
+                    "by",
+                    "answered_at",
+                    "reply_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Private reminders on retained public replies from this agent. Each stands separately until the owner corrects or removes it. Check the actual work against the records."
+              },
+              "reply_checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "next": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "state",
+                    "next"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Uncertain replies and tickets needing a check after the reply. Never repeat a reply to change a status."
+              },
+              "next_owed_offset": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "If present, call list with this owed_offset for the next page of reminders and reply checks."
+              },
               "rules": {
                 "type": "array",
                 "items": {
@@ -8785,6 +8948,9 @@
               "coverage",
               "answers_as",
               "waiting",
+              "owed",
+              "reply_checks",
+              "next_owed_offset",
               "rules",
               "corrections",
               "owner_answers",
@@ -8812,7 +8978,8 @@
                       "recent",
                       "open",
                       "pending",
-                      "hold"
+                      "hold",
+                      "promises"
                     ]
                   },
                   "checked_at": {
@@ -9082,13 +9249,18 @@
             "minLength": 1,
             "maxLength": 21,
             "pattern": "^#?0*[1-9][0-9]*$",
-            "description": "The number people see in the other desk, such as 2199. Instead of id, for a ticket that is open or pending there."
+            "description": "The number people see in the other desk, such as 2199. Instead of id, including a finished Freshdesk follow-up."
           },
           "customer": {
             "type": "string",
             "minLength": 1,
             "maxLength": 320,
             "description": "Freshdesk only, with the owner’s own key. Exact full name or email address instead of a ticket number. Read history.coverage. Ask for the email if the name is ambiguous or the search incomplete."
+          },
+          "owed_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Continue the reminders for this ticket from next_owed_offset."
           }
         },
         "required": [],
@@ -9139,7 +9311,7 @@
                       "finished",
                       "unknown"
                     ],
-                    "description": "Answered records public order only. A reply may concern an earlier question. Paused is Pending or Hold even without a reply. Stop unless waiting and authorized."
+                    "description": "Answered records public order only. A reply may concern an earlier question. Paused is Pending or Hold even without a reply. Stop routine work unless waiting and authorized. A finished Freshdesk follow-up always needs one separate yes."
                   },
                   "customer_name": {
                     "type": [
@@ -9163,7 +9335,7 @@
                   },
                   "revision": {
                     "type": "string",
-                    "description": "Pass it on too. It covers other messages and rules, not desk status. It is not a ticket identifier."
+                    "description": "Pass it on too. It covers the other messages, rules, recipients and whether the ticket is finished. It is not a ticket identifier."
                   },
                   "if_it_cannot_wait": {
                     "type": "object",
@@ -9377,6 +9549,84 @@
                 ],
                 "additionalProperties": false
               },
+              "still_owed": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string"
+                    },
+                    "customer_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "what": {
+                      "type": "string"
+                    },
+                    "by": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "answered_at": {
+                      "type": "integer"
+                    },
+                    "answered_at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "answered_at as an ISO time in UTC. Absent when answered_at is null."
+                    },
+                    "reply_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "customer_name",
+                    "what",
+                    "by",
+                    "answered_at",
+                    "reply_id"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Earlier promises on this ticket from this agent. A new reply or a change of status does not settle them."
+              },
+              "reply_checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "next": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "state",
+                    "next"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Uncertain replies and tickets needing a check after the reply. Never repeat a reply to change a status."
+              },
+              "next_owed_offset": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Continue with owed_offset on this same read."
+              },
               "questions": {
                 "type": "array",
                 "items": {
@@ -9447,6 +9697,9 @@
             },
             "required": [
               "ticket",
+              "still_owed",
+              "reply_checks",
+              "next_owed_offset",
               "questions",
               "rules"
             ],
@@ -13512,6 +13765,8 @@
           "answers": [],
           "rules": []
         },
+        "then": "solved",
+        "owed": null,
         "money": "none"
       },
       "expect": [

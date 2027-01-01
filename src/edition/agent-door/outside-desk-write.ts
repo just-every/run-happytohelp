@@ -12,6 +12,8 @@ const busy=()=>new ToolRefusal('write_in_progress',undefined,{reason:'An earlier
 async function settleEarlier(env:Env,desk:OutsideDesk,open:WriteRow){
  if(open.state==='sending'&&open.created_at>Date.now()-60000)throw busy()
  const now=await asking(()=>resolve(env,desk,open))
+ if(now.state==='unconfirmed'&&now.kind==='answer')
+  throw new ToolRefusal('write_in_progress',undefined,{reason:'The desk may have taken a public reply. Do not repeat it. Ask a person to check the ticket there.'})
  if(now.state==='unconfirmed'&&reviewerAttempt(now))
   throw new ToolRefusal('write_in_progress',undefined,{reason:'Freshdesk may have received the private note and notification request. Do not repeat it. Have a person check the ticket and handle it in Freshdesk.'})
  if(now.state==='sending'||now.state==='unconfirmed')throw busy()
@@ -24,7 +26,8 @@ export async function writeOnce(env:Env,ctx:ToolContext,authority:NativeAgentAut
  const allowed=authority[nativeAgentAuthority],rules=rulesGuard(given.ticket.project_id,now.rules),write={...given,id:ctx.operationId},{ticket}=write
  // Counted, not asked with EXISTS: SQLite folds one EXISTS into the next, and with an answer the owner gives in his Business the whole
  // condition became deeper than D1 allows for one statement.
- const guard={sql:`(SELECT count(*) FROM (${allowed.sql}))>0 AND ${rules.sql}`,params:[...allowed.params,...rules.params]}
+ const guard={sql:`(SELECT count(*) FROM (${allowed.sql}))>0 AND ${rules.sql}`,params:[...allowed.params,...rules.params],
+  assertions:()=>authorityAssertions(env,authority)}
  if(write.notice){guard.sql+=' AND '+write.notice.sql;guard.params.push(...write.notice.params)}
  const store=async()=>{
   try{

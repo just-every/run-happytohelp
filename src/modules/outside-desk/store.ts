@@ -87,7 +87,7 @@ export async function openDesk(env:Env,row:DeskRow):Promise<OutsideDesk&{generat
  const watched=<A extends unknown[],R>(ask:(...args:A)=>Promise<R>)=>async(...args:A)=>{
   try{return await ask(...args)}catch(error){if(error instanceof DeskError&&error.code==='desk_reconnect')return keyRefused(env,current,current.lease);throw error}
  }
- return {generation:current.generation,conditional:desk.conditional,many:desk.many,dear:desk.dear,spent:desk.spent,left:desk.left,search:watched(desk.search),waiting:watched(desk.waiting),changed:watched(desk.changed),now:watched(desk.now),read:watched(desk.read),earlier:watched(desk.earlier),write:watched(desk.write),remove:desk.remove&&watched(desk.remove),find:watched(desk.find),
+ return {generation:current.generation,conditional:desk.conditional,many:desk.many,dear:desk.dear,spent:desk.spent,left:desk.left,search:watched(desk.search),waiting:watched(desk.waiting),changed:watched(desk.changed),now:watched(desk.now),read:watched(desk.read),earlier:watched(desk.earlier),write:watched(desk.write),setStatus:watched(desk.setStatus),remove:desk.remove&&watched(desk.remove),find:watched(desk.find),
   customerHistory:desk.customerHistory&&watched(desk.customerHistory),self:watched(desk.self),people:watched(desk.people),reviewers:desk.reviewers&&watched(desk.reviewers),firstAnswers:watched(desk.firstAnswers)}
 }
 

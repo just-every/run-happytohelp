@@ -56,9 +56,18 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   const single=path.match(/^tickets\/(\d+)(?:\/(conversations|notes|reply))?$/)
   if(single){
    const entry=tickets.get(Number(single[1])),writing=['notes','reply'].includes(single[2])
-   assert.equal(method,writing?'POST':'GET')
+   const updating=!single[2]&&method==='PUT'
+   assert.equal(method,writing?'POST':updating?'PUT':'GET')
    if(!entry)return new Response(null,{status:404})
    if(!admin&&elsewhere.has(entry.record.id))return denied()
+   if(updating){
+    takes()
+    const {status,...other}=await request.json()
+    assert.deepEqual(other,{})
+    assert.ok([numbers.open,numbers.pending,numbers.resolved].includes(status))
+    Object.assign(entry.record,{status,updated_at:iso(now())});indexes(entry,now())
+    return json(whole(entry))
+   }
    if(writing){
     takes();const {body,user_id=me,private:hidden,...other}=await request.json();const expected=notify.get(entry.record.id)
     assert.deepEqual(other,expected?{notify_emails:[expected]}:{},'only the expected private notification may accompany a note')

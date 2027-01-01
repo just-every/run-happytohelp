@@ -11,7 +11,8 @@ export async function reviseOwnAnswer({app,played,owner,document,make,call,sync}
  await sync()
  const key=await make('ask'),{ticket}=await call(key,'outside_desk.read',{number:String(number)})
  const {id,last_message_id,revision,customer_email}=ticket,content='We will replace it.'
- const args={id,last_message_id,revision,content,ask_owner:'Stock unknown.',rests_on:{answers:[],rules:[]},idempotency_key:randomUUID()}
+ const owed={what:'Replace the lamp if available',by:null}
+ const args={id,last_message_id,revision,content,then:'pending',owed,ask_owner:'Stock unknown.',rests_on:{answers:[],rules:[]},idempotency_key:randomUUID()}
  const name='happytohelp.outside_desk.answer',protocol='2026-07-28'
  const request=async()=>{const {data}=await app.call('/mcp',{token:key.token,
   headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':protocol},
@@ -37,6 +38,16 @@ export async function reviseOwnAnswer({app,played,owner,document,make,call,sync}
  assert.equal((await request())._meta['com.runeditrun/error'].code,'approval_rejected')
  assert.equal((await approve(next,proof(old))).status,409)
  assert.equal(played.ticket(number).comments.length,1)
+ const list=async()=>call(key,'outside_desk.list')
+ assert.deepEqual((await list()).owed,[])
  for(let i=0;i<2;i++)assert.equal((await approve(next)).data.approval.state,'executed')
+ assert.equal(played.ticket(number).status,'pending')
+ const [reminder]=(await list()).owed
+ assert.equal(reminder.what,owed.what)
+ assert.deepEqual((await call(key,'outside_desk.read',{number:String(number)})).still_owed,[reminder])
+ const remove={id:reminder.reply_id,version:0,owed:null}
+ assert.equal((await owner('/agents/together?reminders=1',remove)).data.saved,true)
+ assert.equal((await owner('/agents/together?reminders=1',remove)).status,409)
+ assert.deepEqual((await list()).owed,[])
  assert.deepEqual(played.ticket(number).comments.slice(1).map(c=>[c.public,c.text]),[[true,reply]])
 }

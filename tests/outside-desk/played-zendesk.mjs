@@ -161,16 +161,20 @@ export function playedZendesk({account='synthetic-kept-desk',clientId='synthetic
   return json({results:found.slice(size*(page-1),size*page).map(({entry,row})=>({...entry.record,status:row.status,updated_at:row.updated_at,result_type:'ticket'})),facets:null,next_page:null,previous_page:null,count:found.length})
  }
  async function update(entry,request,by){
-  const {ticket,...rest}=await request.json(),{comment,metadata,safe_update,updated_stamp,...other}=ticket,{body,public:shown=true,author_id=by,...more}=comment??{}
-  assert.deepEqual([rest,other,more],[{},{},{}],'only a comment is ever written, and nothing else about the ticket changes')
+  const {ticket,...rest}=await request.json(),{comment,metadata,safe_update,updated_stamp,status,...other}=ticket,{body,public:shown=true,author_id=by,...more}=comment??{}
+  assert.deepEqual([rest,other,more],[{},{},{}],'only the reply and its chosen status may change')
   if(entry.record.status==='closed')return invalid('status','Status: closed prevents ticket update')
-  if(typeof body!=='string'||!body.trim())return invalid('base','Comment: cannot be blank')
+  assert.equal(safe_update,true)
+  if(status!==undefined)assert.ok(['pending','solved','open'].includes(status))
+  if(!comment)assert.deepEqual([status,metadata],['open',undefined])
+  if(!shown)assert.equal(status,undefined)
+  if(comment&&(typeof body!=='string'||!body.trim()))return invalid('base','Comment: cannot be blank')
   if(!users.has(author_id))return invalid('comment','Author: is invalid')
   if(safe_update){
    assert.ok(Number.isFinite(Date.parse(updated_stamp)),'safe_update names the updated_stamp')
    if(Date.parse(entry.record.updated_at)>Date.parse(updated_stamp))return json({error:'UpdateConflict',description:'Safe Update prevented the update due to outdated ticket data. Please fetch the latest ticket data and try again.'},409)
   }
-  const audit=happens(entry,author_id,{text:body,shown,custom:metadata??{}},now())
+  const audit=happens(entry,author_id,{text:body,shown,status:status??(shown&&entry.record.status==='new'?'open':undefined),custom:metadata??{}},now())
   return json({ticket:entry.record,audit})
  }
  async function route(request,url){

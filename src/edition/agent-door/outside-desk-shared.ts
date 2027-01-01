@@ -1,3 +1,4 @@
+import {checkOf,statusReport} from '../../modules/outside-desk/answer-status'
 import type {Actor,Env} from '../../platform/env'
 import type {MemberAccess} from '../../modules/access/gate'
 import {DeskError,type DeskThread,type OutsideDesk} from '../../modules/outside-desk/contract'
@@ -19,7 +20,7 @@ export const clauses=['CONVERSATION-001','ACCESS-001']
 export const object=(properties:Record<string,JsonSchema>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
 export const outsideId={...targetId,description:`The ticket in the other desk, as id in a row of ${LIST}. Not the number people see there: ${READ} takes that and gives this id.`}
 export const baseInput={type:'string',minLength:1,maxLength:100,description:`last_message_id from ${READ}, read just before. The final check refuses a changed public message. A reply can still arrive while writing.`}
-export const revisionInput={type:'string',minLength:1,maxLength:100,description:`revision from the same ${READ}. It also covers private notes, who can receive this reply and the owner’s rules. If the final check sees a change, read the ticket again.`}
+export const revisionInput={type:'string',minLength:1,maxLength:100,description:`revision from the same ${READ}. It also covers the ticket status, private notes, who can receive this reply and the owner’s rules. If the final check sees a change, read the ticket again.`}
 export const wordsInput=(description:string)=>({type:'string',minLength:1,maxLength:20000,description})
 export const restsOnInput={type:'object',description:'Where these words come from. A teammate checks them by it before sending them, so one source that has nothing to do with them costs the trust in all. Name a source only when a sentence of content says what it says because of it. The customer never sees it. Leave both lists empty when there is none: that is said too.',
  properties:{answers:{type:'array',items:{type:'string',maxLength:20},maxItems:5,uniqueItems:true,description:`Ticket numbers from ${EARLIER}, asked for this ticket. Not one that you read and did not use.`},
@@ -73,7 +74,7 @@ export const openTicket=oncePerStage<Opened>(async(env,ctx,id)=>{
 export interface Current extends Evidence {thread:DeskThread}
 const absent=(reason:string)=>new ToolRefusal('not_found',undefined,{reason})
 /** A ticket by the number people see there. One that no look has listed yet is asked for at once, in one reading, and noted here, so
- * that the other tools take it too. A finished one is left alone, as a look leaves it, and so is one of an erased person. */
+ * that the other tools take it too. Finished Freshdesk tickets can be read for a follow-up. An erased ticket is always left alone. */
 export async function openNumber(env:Env,ctx:ToolContext,number:string):Promise<{row:DeskRow;ticket:TicketRow;now:Current}>{
  const actor=await deskActor(env,ctx),{desk:found,ticket:known}=await deskAndTicket(env,actor.projectId,'number',number),row=connected(found)
  if(known?.state==='erased')throw absent(`Ticket #${number} belongs to somebody who was erased in HappyToHelp, so it is not read here again. A person answers it in the other desk.`)
@@ -81,7 +82,7 @@ export async function openNumber(env:Env,ctx:ToolContext,number:string):Promise<
  if(known)return {row,ticket:known,now:await threadThere(env,desk,known)}
  const thread=await desk.read(number)
  if(!thread)throw absent(`The other desk has no ticket #${number} that the connected account can see. Ask whoever named it for the number again.`)
- if(thread.ticket.status==='finished')throw absent(`Ticket #${number} is finished in the other desk, so nobody waits there and it is not opened here. ${EARLIER} finds what the company answered there.`)
+ if(thread.ticket.status==='finished'&&(row.vendor!=='freshdesk'||!['4','5'].includes(thread.ticket.status_code??'')))throw absent(`Ticket #${number} is finished in the other desk, so nobody waits there and it is not opened here. ${EARLIER} finds what the company answered there.`)
  const ticket=await noteNamed(env,row,thread)
  if(!ticket)throw absent(`Ticket #${number} can no longer be read here: the desk was disconnected or the person was erased in the meantime.`)
  return {row,ticket,now:await threadThere(env,desk,ticket,thread)}
@@ -93,23 +94,27 @@ export async function threadThere(env:Env,desk:OutsideDesk,ticket:TicketRow,give
  return {thread,...await evidence(env,ticket,thread,!desk.conditional)}
 }
 /** The same, or a refusal when anything the agent read before it wrote these words is no longer so. */
-export async function threadNow(env:Env,desk:OutsideDesk,ticket:TicketRow,{last_message_id:base,revision}:Record<string,unknown>):Promise<Current>{
+export async function threadNow(env:Env,desk:OutsideDesk,ticket:TicketRow,{last_message_id:base,revision,then}:Record<string,unknown>,answer=false):Promise<Current>{
  const now=await threadThere(env,desk,ticket)
- if(!stillFits(now.thread,String(base)))throw moved(now.thread.ticket.status==='finished'?'finished':'public')
+ const finished=answer&&!desk.conditional&&then==='unchanged'&&now.revision===revision&&['4','5'].includes(now.thread.ticket.status_code??'')
+ if(!stillFits(now.thread,String(base),finished))throw moved(now.thread.ticket.status==='finished'?'finished':'public')
  requireRules(now.rules,revision)
  // Older requests have no requester evidence. They keep their original checks and cannot use a new money permission.
  if(now.revision!==revision){
-  const previous=now.revision.slice(0,now.revision.lastIndexOf('.'))
-  if(previous!==revision)throw moved(String(revision).startsWith(previous+'.')?'recipient':'private')
-  delete now.thread.directRequester
+  const previous=now.revision.split('.').slice(0,3).join('.'),older=previous.slice(0,previous.lastIndexOf('.'))
+  // Only a stored approval or draft from before status choices may use
+  // the older evidence. It can never cross into a finished ticket.
+  if(!then&&!finished&&revision===previous)return now
+  if(!then&&!finished&&revision===older)delete now.thread.directRequester
+  else throw moved(String(revision).startsWith(previous+'.')?'status':String(revision).startsWith(older+'.')?'recipient':'private')
  }
  return now
 }
-const changes={finished:'The ticket was finished in the other desk in the meantime.',public:'Somebody wrote on this ticket in the other desk since you read it: the customer, or a teammate who answered.',
+const changes={status:'The ticket status changed since you read it.',finished:'The ticket was finished in the other desk in the meantime.',public:'Somebody wrote on this ticket in the other desk since you read it: the customer, or a teammate who answered.',
  recipient:'The requester or recipient information changed since you read the ticket.',private:'A private note on this ticket is new or was changed since you read it.',rules:'The owner’s rules changed since you read the ticket.',unread:'These words came without the revision of the ticket, so nobody can tell whether a private note or a rule changed since.',
  any:'Somebody wrote on this ticket in the other desk since you read it, in public or in a private note, or the owner’s rules changed.'}
 export const moved=(what:keyof typeof changes)=>new ToolRefusal('revision_conflict',undefined,{reason:changes[what]+' Nothing was written.',
- next:`Reopen the ticket by number with ${READ} and check the private notes and rules. Stop unless the read says waiting. If the customer still waits, decide afresh with a new idempotency_key.`})
+ next:`Reopen the ticket by number with ${READ} and check the private notes and rules. For ordinary work stop unless waiting. On a finished Freshdesk ticket only propose a separate owner-approved follow-up for news owed or requested. Decide afresh with a new idempotency_key.`})
 /** Asked without the desk, so before anybody is asked for a yes. A request from before there was a revision has none. */
 export function requireRules(rules:readonly RuleRow[],revision:unknown){
  if(revision===undefined)throw moved('unread')
@@ -119,19 +124,21 @@ export const connectedDesk=(env:Env,row:DeskRow)=>asking(()=>openDesk(env,row))
 
 /** What a finished or unfinished write means for the agent. A write the desk did not take is a refusal. */
 export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'rests_on'|'content'|'created_at'|'remote_id'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){
- const desk=vendorName[vendor],noun=row.kind==='note'?'The private note':'The answer'
+ const desk=vendorName[vendor]
  if(row.state==='changed')throw moved('any')
- if(row.state==='refused')throw new ToolRefusal('desk_refused',undefined,{reason:failures.desk_refused+(row.kind==='answer'?' If answers go out in the name of somebody else than who connected, the owner can also change that name on the page Your help desk.':'')})
+ if(row.state==='refused')throw new ToolRefusal('desk_refused',undefined,{reason:row.kind==='answer'?
+  `${desk} refused the reply. Nothing was sent. Check required fields, status rules, the author and permissions in the desk before deciding afresh. Do not retry these words automatically.`:failures.desk_refused})
  if(row.state==='failed')throw new ToolRefusal('desk_unreachable',undefined,{reason:row.kind==='note'
   ?`${desk} did not take the note. Reopen #${ticket.number} by number with ${READ}. Stop unless the read says waiting. Only then decide afresh with a new idempotency_key.`
-  :`${desk} did not take it, and it is not on the ticket. Send it again with a new idempotency_key.`})
- const done=row.state==='done',reference=referenceOf(row),until=reference?`a teammate answers in a new private note starting with ${reference}: or replies in public`:'a teammate writes there'
- return {id:ticket.id,number:ticket.number,url:ticket.url,state:done?'written':'unconfirmed',
+  :`The reply could not proceed. Check #${ticket.number} in ${desk} before deciding what remains. Do not repeat it automatically.`})
+ const done=row.state==='done',status=checkOf(row),reference=referenceOf(row),until=reference?`a teammate answers in a new private note starting with ${reference}: or replies in public`:'a teammate writes there'
+ return {id:ticket.id,number:ticket.number,url:ticket.url,state:done?'written':'unconfirmed',...(done&&status?{status}:{}),
   next:done?row.kind==='note'?isQuestion(row)?`Your question is on the ticket as a private note of its own. It stands until ${until} or you take it back with takes_back. ${READ} shows what became of it. Reopen #${ticket.number} by number. Stop unless the read says waiting. Only draft if the customer still waits and there is no draft yet.`
-   :`Private note ${row.remote_id} was posted. Reopen #${ticket.number} with ${READ} and check the latest public messages. Someone may have answered while the note was on its way. Stop unless the read says waiting. A person checks and sends any reply. Wording alone cannot prove use.${askedIn(row)?` Its question stands until ${until} or you take it back with takes_back. ${READ} shows what became of it.`:''}`:`${desk} has it as the public answer.`
-   :`${noun} was sent to ${desk}, but its answer was lost. Do not send it again. HappyToHelp asks ${desk} within minutes whether it is there, and the next call for this ticket asks first.`}
+   :`Private note ${row.remote_id} was posted. Reopen #${ticket.number} with ${READ} and check the latest public messages. Someone may have answered while the note was on its way. Stop unless the read says waiting. A person checks and sends any reply. Wording alone cannot prove use.${askedIn(row)?` Its question stands until ${until} or you take it back with takes_back. ${READ} shows what became of it.`:''}`:`${desk} recorded the public reply. ${status?statusReport(vendor,status):'Check the current status there.'}`
+   :`${desk} has not confirmed whether it recorded this ${row.kind==='note'?'private note':'public reply'}. Do not repeat it. Check the ticket in ${desk}. HappyToHelp checks again before another write.`}
 }
-export const writtenOutput=object({id:targetId,number:{type:'string'},url:{type:'string'},state:{enum:['written','unconfirmed']},next:{type:'string'}})
+const receipt=object({id:targetId,number:{type:'string'},url:{type:'string'},state:{enum:['written','unconfirmed']},next:{type:'string'}})
+export const writtenOutput={...receipt,properties:{...receipt.properties,status:object({requested:{type:'string'},observed:{type:'string'},reason:{type:'string'}})}}
 
 /** An answer that waited for the owner before a rule was named by its words holds the ids alone, and he was shown the whole rule. */
 interface RestsOn {answers:string[];rules:(string|{id:string;part:string})[]}

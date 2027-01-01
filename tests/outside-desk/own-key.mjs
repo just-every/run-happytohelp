@@ -28,7 +28,7 @@ async function firstRead({app,played,number,call,look}){
  const {id,last_message_id,revision}=ticket
  const request=fields=>({id,last_message_id,revision,idempotency_key:randomUUID(),...fields})
  const reply={content:'Open your order and choose Download invoice to get another copy.',rests_on:{answers:[],rules:[]}}
- for(const [tool,fields] of [['draft',reply],['draft',{question:'Can we post a copy too?'}],['answer',{...reply,money:'none'}]]){
+ for(const [tool,fields] of [['draft',reply],['draft',{question:'Can we post a copy too?'}],['answer',{...reply,money:'none',then:'open',owed:null}]]){
   assert.equal((await call(look,'outside_desk.'+tool,request(fields))).refused,'insufficient_scope')
  }
  const {drafts,questions,answers_sent}=await call(look,'outside_desk.report')
@@ -95,7 +95,7 @@ export async function ownKeyKeptDeskJourney(){
   for(let look=0;look<2;look++)await watch.run('look');assert.equal(await watch.started(),1)
   const [event]=await heard();assert.equal(await time(),Date.parse(event.at));assert.equal(event.open.tool,'happytohelp.outside_desk.read')
   const {id,last_message_id,revision}=(await call(look,'outside_desk.read',event.open.args)).ticket,note={id,last_message_id,revision,content:'Yes, until 17.',rests_on:{answers:[],rules:[]},idempotency_key:randomUUID()}
-  assert.equal((await call(look,'outside_desk.draft',note)).refused,'insufficient_scope');assert.equal((await call(work,'outside_desk.answer',{...note,money:'none'})).refused,'insufficient_scope')
+  assert.equal((await call(look,'outside_desk.draft',note)).refused,'insufficient_scope');assert.equal((await call(work,'outside_desk.answer',{...note,money:'none',then:'open',owed:null})).refused,'insufficient_scope')
   assert.equal((await call(work,'outside_desk.draft',note)).draft.state,'written')
   assert.deepEqual(played.ticket(number).comments.map(row=>row.public),[true,false]);assert.deepEqual(await heard(),[])
   assert.equal(played.ticket(number).comments[1].text,'Team only. HappyToHelp agent “Desk helper” wrote this using the account shown.\nNo earlier answer behind this: check it.\n\nDraft reply:\nYes, until 17.')

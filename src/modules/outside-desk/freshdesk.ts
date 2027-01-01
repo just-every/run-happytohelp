@@ -20,7 +20,7 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
  const read=(path:string)=>api.read('/api/v2/'+path)
  const ticket=(row:any):DeskTicket=>({number:String(row.id),url:`${origin}/a/tickets/${row.id}`,subject:String(row.subject??''),
   // A status the company added itself is still open.
-  status:row.deleted||row.spam?'finished':statuses[row.status]??'open',status_code:Number.isSafeInteger(row.status)?String(row.status):null,stamp:String(row.updated_at),opened_at:time(row.created_at)})
+  status:row.deleted||row.spam?'finished':statuses[row.status]??'open',status_code:!row.deleted&&!row.spam&&Number.isSafeInteger(row.status)?String(row.status):null,stamp:String(row.updated_at),opened_at:time(row.created_at)})
  const search:OutsideDesk['search']=async(status,n)=>{
   if(status==='hold')throw new DeskError('desk_refused')
   const query=encodeURIComponent(status==='open'?'"status:2"':'"status:3"')
@@ -114,12 +114,16 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
    try{
     const note=open?{}:{private:true,...(notify?{notify_emails:[notify]}:{})}
     const {status,data}=await api.ask(`/api/v2/tickets/${number}/${open?'reply':'notes'}`,{method:'POST',body:{body:html(text),...person,...note}})
-    if(status>=500||status<300&&!data?.id)return {state:'lost'}
+    if(status>=500||status===408||open&&status>=300&&status<400||status<300&&(!data?.id||open&&data.private===true))return {state:'lost'}
     return status<300?{state:'done',id:String(data.id)}:{state:'refused',status}
    }catch(error){
     if(error instanceof DeskError&&error.code==='desk_unreachable')return {state:'lost'}
     throw error
    }
+  },
+  async setStatus({number},then){
+   const {status}=await api.ask('/api/v2/tickets/'+number,{method:'PUT',body:{status:{open:2,pending:3,solved:4}[then]}})
+   return status>=500||status===408||status>=300&&status<400?'unknown':status>=200&&status<300?'accepted':'refused'
   },
   async remove(id){
    try{
@@ -130,9 +134,19 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
     throw error
    }
   },
-  async find(number,{text,public:open},after){
+  async find(number,{text,public:open,author},after){
    const row=await single(number)
-   return row?(await messages(number,row)).messages.find(message=>message.from==='company'&&message.public===open&&Number(message.id)>Number(after)&&sameWords(message.text,plainText(text)))?.id??null:null
+   if(!row)return null
+   const thread=(await messages(number,row)).messages,base=thread.findIndex(m=>m.id===after)
+   if(base<0)return null
+   const found=thread.slice(base+1).filter(m=>m.from==='company'&&m.public===open&&
+    (open?!m.uncertain&&plainText(m.text)===plainText(text):sameWords(m.text,text)))
+   if(found.length!==1)return null
+   const match=found[0]!
+   // A teammate may have used identical words. Only the expected author,
+   // on this public turn, can resolve a missing acknowledgement.
+   if(open&&(match.author_id!==(author??(await self()).id)||thread.slice(base+1).some(m=>m.public&&m.id!==match.id&&m.from==='company')))return null
+   return match.id
   },
   self,
   reviewers:()=>freshdeskReviewers(read),

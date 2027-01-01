@@ -26,7 +26,15 @@ function under(options:AgentDoorOptions,surface:Surface,once=false){
 export async function kindOfCall(env:Env,options:AgentDoorOptions,request:Request){
  const rpc=await request.json().catch(()=>null) as {method?:unknown;params?:{name?:unknown;arguments?:Record<string,unknown>}}|null
  const tool=String(rpc?.params?.name),args=rpc?.params?.arguments,all=Object.hasOwn(every,tool)?every[tool]!:null
- if(rpc?.method!=='tools/call'||!all||typeof args?.kind!=='string')return
+ if(rpc?.method!=='tools/call'||!all)return
+ // An exact replay of an older call must reach the door's digest and outcome
+ // lookup. Discovery still requires both choices. A new call cannot pass amend
+ // without them, even with an old client or a reused, expired key.
+ if(tool===ANSWER_TOOL&&args&&typeof args.idempotency_key==='string'&&args.then===undefined&&args.owed===undefined){
+  options.tools=options.tools.map(t=>t.name!==ANSWER_TOOL?t:{...t,inputSchema:{...t.inputSchema,
+   required:(t.inputSchema.required as string[]).filter(k=>k!=='then'&&k!=='owed')}})
+ }
+ if(typeof args?.kind!=='string')return
  const {results}=await env.DB.prepare(`SELECT link.project_id,s.surface,s.until FROM h2h_business_project link LEFT JOIN (SELECT surface,${untilColumn} FROM agent_door_standing_approvals WHERE revoked_at IS NULL) s
   ON s.surface=? OR s.surface LIKE ?`).bind(all,tool+'.kind.%').all<{project_id:string;surface:string|null;until:string|null}>()
  if(!results.length)return

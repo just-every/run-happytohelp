@@ -1,3 +1,5 @@
+import {changeReminder,remindersRequested} from './desk-reminders-page'
+import {withDeskOutcome} from './desk-outcome'
 import {approvePublication} from './publication-approval'
 import {withPublicationView} from './publication-view'
 import {publicationHistory,publicationReads} from './publication-standing'
@@ -109,7 +111,7 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  if(approvalId)options.people=approvalPeople(env,options.people,request,approvalId)
  options.companyPolicy=holdForOwner(options)
  options=await underAccess(env,options)
- if(path===TOGETHER_PAGE&&request.method==='POST'&&!owner)return reviseAnswer(env,options,request)
+ if(path===TOGETHER_PAGE&&request.method==='POST'&&!owner)return remindersRequested(request)?changeReminder(env,options,request):reviseAnswer(env,options,request)
  if(path===PRESS_PATH)return nativePress(env,options,request,'press')
  if(path===NATIVE_APPROVAL_READ_PATH&&request.headers.get(PRESS_HEADER)==='v1')return nativePress(env,options,request,'read')
  const shownId=approvalId??(request.method==='GET'?/^\/agents\/(?:api\/)?approvals\/([^/]+)$/.exec(path)?.[1]:undefined)
@@ -153,7 +155,8 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
   const current=await withPublicationView(env,options,request,asking,response)
   const shown=await withMailState(env,request,shownId,await withLastingYes(env,shownId,await withTimePassed(env,shownId,await withTicketSince(env,request,shownId,current))))
   const named=kind?await withKind(env,origin,kind,shown):address?await withAddress(address,shown):shown
-  return withOwnLines(await withPause(options,await withReach(env,options,asking&&(JSON.parse(asking.saved) as SavedApproval).standing?.surface,named)))
+  const outcome=await withDeskOutcome(env,shownId,named)
+  return withOwnLines(await withPause(options,await withReach(env,options,asking&&(JSON.parse(asking.saved) as SavedApproval).standing?.surface,outcome)))
  }
  const declined=request.method==='POST'&&response?.ok?/^\/agents\/api\/approvals\/([^/]+)\/reject$/.exec(path)?.[1]:undefined
  if(declined)await markDeclined(env,declined)

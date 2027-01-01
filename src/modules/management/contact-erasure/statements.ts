@@ -97,9 +97,10 @@ export async function erasureStatements(env: Env, request: ErasureRequest) {
   const iso = new Date(now).toISOString()
   const bound = (sql: string) => env.DB.prepare(sql).bind(projectId, contactId)
   const withTime = (sql: string, time: number | string) => env.DB.prepare(sql).bind(projectId, contactId, time)
+  const outside=await forgetPerson(env,projectId,request.emails)
   return [
-    ...await contactDoorErasure(env,projectId,contactId,now,request.emails),
-    ...await forgetPerson(env,projectId,request.emails),
+    ...await contactDoorErasure(env,projectId,contactId,now,request.emails,outside.ids),
+    ...outside.statements,
     env.DB.prepare(tombstone).bind(projectId, contactId, actorId, now),
     ...feedbackErasureStatements(env,projectId,contactId),
     ...voiceErasureStatements(env,projectId,contactId),

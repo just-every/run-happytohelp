@@ -13,9 +13,9 @@ export async function freshdeskJourney(){
   const one=await reads(first),draft={id:one.id,last_message_id:one.last_message_id,revision:one.revision,content:'We look into it.',rests_on}
   played.loseNextWrite('after');assert.equal((await tool('draft',draft)).draft.state,'written');assert.equal(written(first,false),1)
   const two=await reads(second);played.loseNextWrite('before');assert.equal((await tool('draft',{...draft,id:two.id,last_message_id:two.last_message_id,revision:two.revision})).draft.state,'unconfirmed');assert.equal(written(second,false),0)
-  const asked=await tool('answer',{...draft,money:'none'});assert.deepEqual(await f.pressed(asked.refused.approval.id),['executed','already_executed']);assert.equal(written(first,true),1)
+  const asked=await tool('answer',{...draft,money:'none',then:'open',owed:null});assert.deepEqual(await f.pressed(asked.refused.approval.id),['executed','already_executed']);assert.equal(written(first,true),1)
   // Freshdesk takes whatever it is given, so of two answers to one message only one is ever sent there.
-  const fourth=String(played.numbers('open')[3]),open=await reads(fourth),answers=await Promise.all(['We come tomorrow.','We come on Friday.'].map(content=>tool('answer',{...draft,id:open.id,last_message_id:open.last_message_id,revision:open.revision,content,money:'none'})))
+  const fourth=String(played.numbers('open')[3]),open=await reads(fourth),answers=await Promise.all(['We come tomorrow.','We come on Friday.'].map(content=>tool('answer',{...draft,id:open.id,last_message_id:open.last_message_id,revision:open.revision,content,money:'none',then:'open',owed:null})))
   assert.equal(answers.filter(({answer})=>answer?.state==='written').length,1,JSON.stringify(answers));assert.equal(written(fourth,true),1)
 
   // One current draft: the customer writes again, and the reply to that takes the place of the last one, also when Freshdesk could not do it at once.
@@ -53,7 +53,7 @@ export async function freshdeskJourney(){
   for(const words of ['Words only this person had.','Words that cross the erasure.'])assert.deepEqual(holding(await stored(f),words),[]);assert.equal((await f.waiting())[third],undefined);assert.ok((await f.waiting())[fresh])
   played.customerWrites(Number(third),'It is me again.');await f.look();assert.equal((await f.waiting())[third],undefined);assert.deepEqual(holding(await stored(f),customer.name).filter(table=>table.startsWith('outside_')),[])
 
-  assert.equal((await f.heard()).length,1,'the erased person starts no agent');assert.equal((await tool('answer',{...draft,id:found.id,last_message_id:found.last_message_id,revision:found.revision,money:'none'})).answer.state,'written');assert.deepEqual(await f.heard(),[])
+  assert.equal((await f.heard()).length,1,'the erased person starts no agent');assert.equal((await tool('answer',{...draft,id:found.id,last_message_id:found.last_message_id,revision:found.revision,money:'none',then:'open',owed:null})).answer.state,'written');assert.deepEqual(await f.heard(),[])
   // Every answer on an earlier ticket. Freshdesk gives a number with each and no name, so only who connected is named.
   // What a colleague told somebody else this morning counts while that ticket is still pending, found by the customer's first message. A ticket nobody answered is no answer.
   // What colleagues wrote to each other comes apart and marked, also from a ticket nobody answered, and none of our own notes.
@@ -73,7 +73,18 @@ export async function freshdeskJourney(){
   const named=played.customerOpens('Is my lamp there?','I named my number on the phone.'),before=played.asked.length;assert.equal((await f.waiting())[named],undefined)
   const {ticket:called}=await tool('read',{number:'#'+named});assert.deepEqual([called.number,called.state,called.messages[0].text],[String(named),'waiting','I named my number on the phone.']);assert.deepEqual(played.asked.slice(before).map(row=>row.path),[`/api/v2/tickets/${named}`,`/api/v2/tickets/${named}/conversations`])
   assert.equal((await tool('draft',{...draft,id:called.id,last_message_id:called.last_message_id,revision:called.revision,content:'We look for it.'})).draft.state,'written');await f.look();assert.equal((await reads(named)).id,called.id)
-  for(const [number,reason] of [[told,/is finished/],[third,/was erased/],[99999,/has no ticket/]]){const {refused}=await tool('read',{number:String(number)});assert.equal(refused.code,'not_found');assert.match(refused.reason,reason)}
+  const finished=(await tool('read',{number:String(told)})).ticket
+  assert.equal(finished.state,'finished')
+  assert.equal((await tool('draft',{...draft,id:finished.id,last_message_id:finished.last_message_id,revision:finished.revision})).refused.code,'revision_conflict')
+  // Even a standing yes for ordinary replies cannot send this follow-up.
+  const follow={id:finished.id,last_message_id:finished.last_message_id,revision:finished.revision,content:'Your prepaid label is available.',rests_on,money:'none',then:'unchanged',owed:null}
+  const prior=ticket(told).comments.length,heldFollow=await tool('answer',follow)
+  assert.equal(heldFollow.refused.code,'approval_required')
+  assert.equal(ticket(told).comments.length,prior)
+  assert.deepEqual(await f.pressed(heldFollow.refused.approval.id),['executed','already_executed'])
+  assert.equal(ticket(told).status,'resolved')
+  assert.deepEqual(ticket(told).comments.slice(prior).map(c=>[c.public,c.text]),[[true,follow.content]])
+  for(const [number,reason] of [[third,/was erased/],[99999,/has no ticket/]]){const {refused}=await tool('read',{number:String(number)});assert.equal(refused.code,'not_found');assert.match(refused.reason,reason)}
   assert.equal((await tool('read',{id:called.id,number:String(named)})).refused.code,'invalid_arguments');assert.deepEqual(holding(await stored(f),customer.name).filter(table=>table.startsWith('outside_')),[])
   played.customerOpens('One more thing','It can wait.');await f.look();assert.equal((await f.heard()).length,1)
   // The Business that asked for the connection hears of each one once, whoever was there before, and of nothing else about it.

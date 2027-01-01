@@ -23,7 +23,9 @@ export async function evidence(env:Env,ticket:TicketRow,thread:DeskThread,editab
  const [rules,own]=await env.DB.batch([env.DB.prepare('SELECT id,content,source FROM outside_rules WHERE project_id=? ORDER BY created_at,id').bind(ticket.project_id),
   env.DB.prepare(`SELECT ${ownColumns} FROM outside_writes WHERE project_id=? AND ticket_id=? ORDER BY created_at,id`).bind(ticket.project_id,ticket.id)]) as unknown as [{results:RuleRow[]},{results:OwnWrite[]}]
  const others=thread.messages.filter(message=>!isOwn(message,own.results,editable)).slice(-newestSeen)
- return {revision:`${short(others.map(({id,public:shown,text})=>[id,shown,text]))}.${rulesPart(rules.results)}.${short([thread.directRequester,thread.customer.email])}`,rules:rules.results,own:own.results}
+ const messages=short(others.map(({id,public:shown,text})=>[id,shown,text]))
+ const recipient=short([thread.directRequester,thread.customer.email]),status=short([thread.ticket.status,thread.ticket.status_code])
+ return {revision:`${messages}.${rulesPart(rules.results)}.${recipient}.${status}`,rules:rules.results,own:own.results}
 }
 /** Whether these are still the rules a revision was made with. */
 export const sameRules=(revision:unknown,rules:readonly RuleRow[])=>String(revision).split('.')[1]===rulesPart(rules)

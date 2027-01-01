@@ -69,5 +69,11 @@ export async function handoff({app,played,owner,desks,call,look,setTime}){
   assert.deepEqual([tied.public_reply,tied.request_resolution.customer_message_id],['unknown',null])
   assert.ok(played.asked.slice(start).every(r=>r.method==='GET'))
   for(const n of numbers)played.solve(n)
+  const history=(await tool('list',{follow_up:'promises'})).follow_up
+  const past=history.tickets.find(t=>t.number===due.number)
+  assert.equal(past.provider_status,'resolved')
+  assert.ok(past.messages.some(m=>m.text===receipt))
+  assert.ok(history.tickets.every(t=>t.messages.every(m=>m.public)))
+  assert.ok(played.asked.slice(start).every(r=>r.method==='GET'))
  }finally{setTime(undefined)}
 }

@@ -57,7 +57,7 @@
         "revision": {"$from": "desk-read", "pointer": "/ticket/revision"},
         "content": "Your synthetic order 321-54-6789 ships within two business days.",
         "rests_on": {"answers": [], "rules": []},
-        "money": "none"
+        "then": "solved", "owed": null, "money": "none"
       },
       "expect": [
         {"class": "external", "facts": {"counterparty": "known", "measure": 1}},

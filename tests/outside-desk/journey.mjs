@@ -11,7 +11,7 @@ const nothing={answers:[],rules:[]},notes=(played,number)=>played.ticket(number)
 export async function oneKindThereJourney(){
  let ahead=0
  const played=playedZendesk({customers:40,closed:40,open:24,now:()=>Date.now()+ahead}),f=await keptDesk({played}),{tool,reads}=f,kind='How to reset a password',headers={Origin:f.context.origin,Cookie:'h2h_session='+f.owner.token}
- const write=async(name,number,content,more={kind})=>{const {id,last_message_id,revision}=await reads(number);return tool(name,{id,last_message_id,revision,content,rests_on:nothing,...(name==='answer'?{money:'none'}:{}),...more})}
+ const write=async(name,number,content,more={kind})=>{const {id,last_message_id,revision}=await reads(number);return tool(name,{id,last_message_id,revision,content,rests_on:nothing,...(name==='answer'?{money:'none',then:'open',owed:null}:{}),...more})}
  const view=async id=>(await f.app.ok('/agents/api/approvals/'+id,{headers})).approval,open=async path=>(await f.app.call(path,{headers})).data
  const decide=async(held,more={},verb='approve')=>{const {revision,summary_sha256,yes}=await view(held.refused.approval.id);const {approval}=await f.app.ok(`/agents/api/approvals/${held.refused.approval.id}/${verb}`,{headers,body:{revision,summary_sha256,yes,...more}});await f.settle();return approval.state}
  const known=async(name=kind)=>(await tool('list')).kinds.find(row=>row.kind===name),stands=async()=>(await f.app.ok('/agents/api/standing',{headers})).standing.filter(row=>!row.revoked_at)
@@ -46,7 +46,7 @@ export async function oneKindThereJourney(){
   const [another,plain,money,marked,late]=[next(),next(),next(),next(),next()]
   await held(another,'We open at nine.',{kind:'Opening days'});await held(plain,'We look into it.',{});await held(money,'We refund you 40 euros today.');await held(marked,'Choose it there.',{kind,ask_owner:'Is that so?'})
   const {id:ticket,last_message_id,revision}=await reads(late),before=said(played,late).length;played.customerWrites(late,'It works now, but the lamp is broken.')
-  assert.equal((await tool('answer',{id:ticket,last_message_id,revision,content:words,rests_on:nothing,money:'none',kind})).refused.code,'revision_conflict');assert.equal(said(played,late).length,before+1)
+  assert.equal((await tool('answer',{id:ticket,last_message_id,revision,content:words,rests_on:nothing,money:'none',then:'open',owed:null,kind})).refused.code,'revision_conflict');assert.equal(said(played,late).length,before+1)
   // He sees it under Agents with what went out, and finds the answer on the page of his desk.
   assert.match(await open('/agents'),new RegExp(`data-standing-id="${yes.id}">Answers in your other desk: “${kind}”</a>.*data-kind-sent="1"`,'s'));assert.ok((await open('/agents/standing/'+yes.id)).includes(`>#${alone}</a>`))
   assert.deepEqual((await f.page()).answers_of_kinds.map(({number,kind,without_asking})=>[number,kind,without_asking])[0],[alone,kind,1])
@@ -59,7 +59,7 @@ export async function oneKindThereJourney(){
   // His policy asks him each time. He can still say yes to the kind, and only that kind goes. A Stop and a block hold it.
   const each=rule=>({...autonomousPolicy(),rules:[...autonomousPolicy().rules,{id:'customer-sends',class:'external',...rule}]}),asks=each({do:'approval',approver:['role:owner'],wait:'P1D'});await f.allow(asks)
   assert.equal(await decide(await held(next(),'Choose it in the menu.',ask)),'executed');const [now]=await stands();assert.equal(now.in_force,true);await sent(next(),'It is in the menu.');await held(next(),'We open at ten.',{kind:'Opening days'})
-  const last=next(),stopped=await reads(last);await f.allow(asks,{paused:true});const call={id:stopped.id,last_message_id:stopped.last_message_id,revision:stopped.revision,content:'It is in the footer.',rests_on:nothing,money:'none',kind};assert.equal((await tool('answer',call)).refused.code,'agents_paused')
+  const last=next(),stopped=await reads(last);await f.allow(asks,{paused:true});const call={id:stopped.id,last_message_id:stopped.last_message_id,revision:stopped.revision,content:'It is in the footer.',rests_on:nothing,money:'none',then:'open',owed:null,kind};assert.equal((await tool('answer',call)).refused.code,'agents_paused')
   await f.allow(each({do:'blocked'}));assert.equal((await tool('answer',call)).refused.code,'policy_blocked');assert.equal((await stands())[0].in_force,false)
   await f.allow(asks);assert.equal((await tool('answer',call)).answer?.state,'written');assert.equal((await stands())[0].sent,2)
   // The Agents page shows what the agent did and counts its looks. Every call stands on a page of its own.
@@ -81,7 +81,7 @@ export async function oneKindThereJourney(){
 export async function keptDeskJourney(options={}){
  for(const play of [playedFreshdesk,playedZendesk]){await waitingOrder(play);await unmovedStamp(play)}
  let elsewhere,ahead=0;const played=options.played??playedZendesk({customers:40,closed:300,open:12,now:()=>Date.now()+ahead}),f=await keptDesk({...options,played,outbound:request=>elsewhere&&new URL(request.url).host===new URL(elsewhere.origin).host?elsewhere.answers(request):options.outbound?.(request)}),{tool,reads}=f,write=async(name,number,content,more={},key=randomUUID())=>{
-  const {id,last_message_id,revision}=await reads(number);return tool(name,{id,last_message_id,revision,content,rests_on:nothing,...(name==='answer'?{money:'none'}:{}),...more},key)}
+  const {id,last_message_id,revision}=await reads(number);return tool(name,{id,last_message_id,revision,content,rests_on:nothing,...(name==='answer'?{money:'none',then:'open',owed:null}:{}),...more},key)}
  try{
   assert.equal((await tool('list')).connected,false)
   await connectZendesk(f,played);await f.settle()
@@ -136,6 +136,20 @@ export async function keptDeskJourney(options={}){
   for(const [when,number] of [['after',hidden],['before',paused]]){played.loseNextWrite(when);assert.equal((await write('draft',number,`Lost ${when} the write.`)).draft.state,'written');assert.equal(notes(played,number).length,1)}
   // Zendesk is away right after it wrote: nobody knows, so nothing is tried again, and the next call asks Zendesk first.
   const before=await reads(late),words={id:before.id,last_message_id:before.last_message_id,revision:before.revision,content:'Nobody knows whether this is there.',rests_on:nothing},{answers:reach}=played
+  // A validation error can apply to the words themselves. Never retry without the status.
+  const declined=open.at(-1),original=said(played,declined)
+  let attempts=0
+  played.answers=async request=>{
+   if(request.method!=='PUT')return reach(request)
+   attempts++
+   return Response.json({error:'RecordInvalid'},{status:422})
+  }
+  const invalid=await write('answer',declined,'We will call tomorrow.',{then:'solved',owed:{what:'Call tomorrow',by:null}})
+  played.answers=reach
+  assert.equal(invalid.refused.code,'desk_refused')
+  assert.equal(attempts,1)
+  assert.deepEqual(said(played,declined),original)
+  assert.deepEqual((await tool('list')).owed,[])
   played.loseNextWrite('after');played.answers=async request=>{try{return await reach(request)}finally{if(request.method==='PUT')played.down()}}
   assert.equal((await tool('draft',words)).draft.state,'unconfirmed');assert.equal((await tool('draft',words)).refused.code,'desk_unreachable')
   played.answers=reach;played.down(false);assert.equal((await tool('draft',words)).draft.state,'written');assert.equal(notes(played,late).length,1)
@@ -204,7 +218,7 @@ export async function keptDeskJourney(options={}){
   // The key is nowhere to be read, and disconnecting leaves neither it nor a word of a ticket.
   let store=await stored(f);for(const secret of played.secrets())assert.deepEqual(holding(store,secret),[])
   // The yes to answers is for this desk. An admin disconnects it: that yes and a request that waits end at once, and a yes to replies here stays.
-  const {id,last_message_id,revision}=await reads(late),leftover=await tool('answer',{id,last_message_id,revision,content:'May this go out?',rests_on:nothing,money:'none',ask_owner:'May it?'}),grants=()=>f.app.sql('SELECT surface FROM agent_door_standing_approvals WHERE revoked_at IS NULL')
+  const {id,last_message_id,revision}=await reads(late),leftover=await tool('answer',{id,last_message_id,revision,content:'May this go out?',rests_on:nothing,money:'none',then:'open',owed:null,ask_owner:'May it?'}),grants=()=>f.app.sql('SELECT surface FROM agent_door_standing_approvals WHERE revoked_at IS NULL')
   await f.app.db.prepare(`INSERT INTO agent_door_standing_approvals SELECT 'native-yes',business,installation,owner,native_owner,'happytohelp.conversations.reply.customer',rule,classes,granted_at,granted_by_approval,NULL,NULL FROM agent_door_standing_approvals LIMIT 1`).run()
   assert.equal((await f.page('',{method:'DELETE'})).key,'revoked');assert.deepEqual(await grants(),[{surface:'happytohelp.conversations.reply.customer'}])
   // Another account is connected before anything else has run. The request left behind gives it nothing, and its first answer waits for a yes of its own.

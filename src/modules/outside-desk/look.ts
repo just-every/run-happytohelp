@@ -84,7 +84,7 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
  if(!only){
   // A missing note with a notification gets one background recheck. Leave room for other tickets.
   const {results:lost}=await env.DB.prepare(`SELECT * FROM outside_writes WHERE project_id=? AND state IN ('sending','unconfirmed')
-   AND json_extract(rests_on,'$.reviewer_request') IS NOT 'checked' AND created_at<? LIMIT ?`).bind(row.project_id,now-minute,lostEach).all<WriteRow>()
+   AND json_extract(rests_on,'$.reviewer_request') IS NOT 'checked' AND created_at<? AND coalesce(json_extract(rests_on,'$.checked_at'),0)<? ORDER BY coalesce(json_extract(rests_on,'$.checked_at'),0),created_at LIMIT ?`).bind(row.project_id,now-minute,now-minute,lostEach).all<WriteRow>()
   for(const write of lost)if(!desk.spent()||desk.spent()+desk.dear<=lostUntil)await readable(()=>resolve(env,desk,write))
   const last=row.looked_at??now,changes=await desk.changed(last-overlap)
   recent=changes.tickets;whole=row.looked_at===null||quarter(now)!==quarter(last)||changes.since>last

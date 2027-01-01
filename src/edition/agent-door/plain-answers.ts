@@ -28,7 +28,7 @@ const reasons:Readonly<Record<string,Fields>>={
 }
 
 /** The door's answer with the words an agent needs to go on. The shared door decides and records; this presents the result
- * and lets Claude Code queue a held Freshdesk answer. An installer grant keeps the exact approval envelope its caller validates. */
+ * and lets Claude Code queue a held desk answer. An installer grant keeps the exact approval envelope its caller validates. */
 export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Request,response:Response,caller?:Caller){
  const token=request.headers.get('Authorization')?.match(/^Bearer[ \t]+([^\s]+)$/i)?.[1]
  if(response.status!==200||response.headers.get('Content-Type')?.split(';')[0]!=='application/json')return response
@@ -57,7 +57,7 @@ export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Reque
   const today=await todayRequest(env,options,approval.id),words=await heldWords(env,options.origin,approval.id,!!today)
   if(!words)return response
   // Claude Code holds the rest of the answers behind a URL dialog. For a single-use
-  // Freshdesk answer on the owner's own key, return the usual pending result directly.
+  // desk answer on the owner's own key, return the usual pending result directly.
   const client=rpc.params?._meta?.['io.modelcontextprotocol/clientInfo'] as Fields|undefined
   if(!today&&rpc.params?.name===ANSWER_TOOL){
    const held=await freshTicket(env,approval.id)

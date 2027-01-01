@@ -128,7 +128,9 @@ connect an agent to `/mcp`. HappyToHelp keeps only a digest of it.
 Keep **Ask first** for **Sending outside the company** to review each reply on that page.
 **Approve** sends it once. **Decline** sends nothing. A chat reply reaches that chat even on a local copy with email off.
 
-A rule you save here specifically allowing messages outside can let ordinary replies go without asking.
+With **Allow** for **Sending outside the company** and **Ask first** for **Replies about money**,
+eligible ordinary replies can go without asking. Decisions about money and new sums normally wait.
+Check exact price permissions and any applicable small-sum rules. A reply marked `ask_owner` always waits.
 Business limits still apply. The first two keys cannot send replies under any policy. Make a new key to change access.
 No key publishes an article or changes a setting.
 
@@ -650,11 +652,12 @@ new, is listed to open on its own page.
 
 For thirty bills, make thirty calls, each with its own file, and give the owner that one address.
 
-[Freshdesk replies](keep-your-desk.md#review-freshdesk-replies-together) from the owner's
-own key can appear here too, even when only one waits. The owner can select all the
-displayed unedited Freshdesk replies, untick exceptions and confirm once. **Tick all**
-for local mail stays separate. Saving a correction rejects the original without sending.
-The replacement needs its own tick, even after reopening. Check every result before acting again.
+[Freshdesk and Zendesk replies](keep-your-desk.md#review-help-desk-replies-together) from your own
+key can appear here even when only one waits. **Select all** covers displayed unedited replies
+on active tickets. **Tick all** for local mail stays separate. Choose revisions and finished
+Freshdesk follow-ups individually. Review the selected recipients, public words, status requests
+and promises before confirming. Check each result. A saved correction replaces the original
+without sending and needs its own tick. Check the current request after any interruption.
 
 ### What became of an approved mail
 
@@ -872,7 +875,8 @@ existing decision before considering a permitted Today-only question.
 Have them check any outstanding promise and the hour they gave. Leave the
 answered ticket alone. Even a Yes to an exception cannot bypass
 `ticket_not_waiting`. Reopen by number if the customer writes again. Check
-the actual outcome separately from the receipt, owner decision and deadline.
+the actual outcome separately from the receipt, owner decision and deadline. For news
+owed on a finished Freshdesk ticket, see [the separate one-use approval](keep-your-desk.md#review-help-desk-replies-together).
 
 ### Replies about money
 
@@ -881,7 +885,7 @@ choice. With a Business, the person signing in must also match the owner in the 
 The Business still decides whether the agent may send. A personal key on a linked installation still
 needs approval. Without a Business, check **Sending outside the company** separately.
 
-- **Ask first** is the default, including on upgrade. Decisions and new sums normally wait for the
+- **Ask first** is the default, including on a first upgrade from before 0.4.167. Decisions and new sums normally wait for the
   owner's approval of the exact words. Existing rules for small sums still apply. An old general
   rule about money cannot turn on **Allow**.
 - **Allow** lets an agent quote a new price, promise a refund or refuse a discount in a direct reply
@@ -2239,6 +2243,28 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    A private note can change the advice without changing the last public message. Leave a changed
    request or missing evidence to a person. Reading a known ticket does not refresh the saved list.
 
+   **For the next morning**, read `owed` and `reply_checks` on the ordinary list even
+   when nobody waits. Reopen individual tickets and check `still_owed`. Use
+   `next_owed_offset` as `owed_offset` on the same call until null. Start over after
+   changes. Each page covers up to 50 replies. A later answer or a solved ticket
+   cannot clear an earlier reminder. Reminders include `what`, `by`, the ticket number,
+   customer name when known, `answered_at` and `reply_id`. These are private to the
+   owner and the same authorized agent with read and answer access. Only retained
+   public replies recorded by the desk count. An unknown attempt can appear under
+   `reply_checks` without a confirmed reminder. Never assume the work was done.
+
+   When asked to look back, also call `list` with `{"follow_up":"promises"}` using
+   `read` and `earlier` access. Compare recent public replies, including finished tickets,
+   answers before 0.4.168 and replies the team typed directly. Continue with
+   `next_offset` as `offset`. This view includes up to six recent public messages per
+   ticket among changes in seven days and no private reminders. Check `coverage`,
+   `limited`, `omitted`, `too_long`, `older_messages` and `text_cut`. Use `earlier` for
+   older subjects. Report gaps. Give the owner each condition, deadline and ticket.
+   Check return, payment and sender records with permission. A promise to refund $36
+   after a return does not authorize payment or prove the parcel arrived. The owner
+   can correct or remove a reminder under **Agents → Check promises and reply outcomes**.
+   Keep longer commitments separately. [See retention and search limits](keep-your-desk.md#a-morning-in-your-help-desk).
+
    **For a human handoff without numbers**, call `list` with `{"follow_up":"recent"}` even if no one
    is listed. It returns a separate public view, up to ten tickets. Check `checked_at`, `since`,
    `coverage`, `limited`, `omitted` and `too_long`. Use `next_offset` as `offset` in the same scope.
@@ -2248,17 +2274,18 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
 2. For a customer without a ticket number, [find earlier Freshdesk replies](#find-earlier-freshdesk-replies).
    With an ID or a number, `happytohelp.outside_desk.read` reads one ticket now, including private notes, and
    gives the owner's `rules` as they are now. Keep `last_message_id` and `revision`. `revision` stands
-   for everything in this reading that others wrote: messages, private notes and rules. Your own notes
-   do not change it. It identifies neither a ticket nor a status change.
+   for this reading of the messages, private notes, rules, recipient evidence and current status.
+   Your own unedited notes do not change it. Never use it as a ticket number or status history.
    When the owner or a teammate names a ticket by its number, call `read` with `{"number":"2199"}` instead
    of an `id`. It is fetched from Zendesk or Freshdesk at once, even if missing from the list. Take
-   the `id` from the answer for any authorized work. A previously unknown finished ticket cannot be
-   opened by number here. Check it in the desk.
+   the `id` from the answer for any authorized work. A finished Freshdesk ticket can be read by
+   number. Check finished Zendesk tickets in the desk. Never send there.
    Keep the number. After a gap, reopen by number even when `list.last_words` looks unchanged.
    The saved list can miss a correction after a restart or with checks off. Before using a draft,
    stop unless `state` is `waiting` and work is authorized. `paused` means Pending or On hold,
-   which can happen without a reply. `answered` can include an acknowledgment. Stop on `unknown`
-   and `finished` too. A custom Freshdesk status has an unknown meaning here. A current revision
+   which can happen without a reply. `answered` can include an acknowledgment. Stop routine work on `unknown`
+   and `finished` too. The only exception for a finished ticket is the explicit Freshdesk
+   follow-up below. A custom Freshdesk status has an unknown meaning here. A current revision
    alone does not mean the customer waits.
 
    In both views, `request_resolution.state` stays `unverified`. Look up
@@ -2306,6 +2333,23 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    customer, and in the same call `question` when something is missing that only the team knows. Never two replies to choose from.
    `.answer` sends `content` to the customer. Both tools take `last_message_id` and `revision`, and with
    `content` also `rests_on`. Read the ticket again just before, also when you held the words back a while.
+
+   **For every new answer**, include both `then` and `owed`. Choose `"open"` for team
+   action, `"pending"` to wait for the customer or `"solved"` to finish (Resolved in
+   Freshdesk). Declare money separately. In `owed`, give one private line of 3 to 300
+   characters covering all new commitments, including conditions, amounts and timing.
+   Set `by` to the agreed calendar date in YYYY-MM-DD form or null. Use `owed: null` for
+   no new promise. Keep secrets out. Check the actual words before relying on the reminder.
+
+   ```json
+   {"then":"open","owed":{"what":"Refund $36 within five working days of receiving the lamp","by":null}}
+   ```
+
+   **Finished Freshdesk follow-up.** Only for news owed or requested, read the Resolved
+   or Closed ticket by number. Use `then: "unchanged"` and include `owed`. A separate yes
+   is required even under **Allow** or Business standing approval. Do not use `draft`.
+   Stop on a change in either direction. Check the status again after the reply.
+   Older requests keep their original intent and ask for no status change unless revised.
 
    **`rests_on`** says where the words come from. A teammate checks them by it, so one source that has
    nothing to do with them costs his trust in all. `answers` holds ticket numbers that `earlier` gave for
@@ -2359,14 +2403,14 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    observed before closure. `waiting` means the result is pending. Older rules still apply until
    removed. Have a person check them on **Your help desk**.
 
-**When you use the owner's own key with Freshdesk.** When first offering eligible drafts for approval,
+**When you use the owner's own key with Freshdesk or Zendesk.** When first offering eligible drafts for approval,
 say “You can review the drafts together on one page and choose which replies, if any, to send.”
 Offer any sheet edits separately. Use `happytohelp.outside_desk.answer` with `ask_owner` to hold
 each reply for review. A private note made with `draft` does not appear on that page.
 
 For eligible one-use requests,
 `happytohelp.outside_desk.answer` gives clients including Codex the individual link
-and a [shared review link](keep-your-desk.md#review-freshdesk-replies-together).
+and a [shared review link](keep-your-desk.md#review-help-desk-replies-together).
 Finish preparing the other replies the owner asked for, then give the shared link once.
 Claude Code can get `approval_required` directly. Other clients keep the
 [usual approval exchange](#who-lets-an-answer-go), including `requestState`.
@@ -2388,13 +2432,13 @@ rule for small sums lets such an answer go. `draft`, `learn` and
 `yes_unknown`, `no`, `no_answer`, `withdrawn`, `overtaken` or `waiting`, each with `next`. `overtaken` means that his yes would send
 nothing, because the customer wrote again, a teammate answered, left a private note or finished the ticket, the ticket can no longer be
 seen there, or a rule changed: take the answer back with `happytohelp.outside_desk.withdraw` and its `approval_id`. That
-uses the grant for `answer`. A short note of your own to the customer changes nothing: the answer goes on waiting and his yes sends it.
+uses the grant for `answer`. A new public reply can also make a request stale. Check the ticket again.
 [After the hour in `runs_out_at`](#after-the-hour-in-runs_out_at) `next` asks you to write it again. Beside a `no`, `owner_note` holds his reason, when he gave one. The list holds your last 30 requests on
 tickets that are still kept here, so look through these reasons before you write to anybody, and keep to one that plainly fits.
 They are for you: never quote or mention one to a customer. What should always count, ask him to write as a rule on **Your help desk**.
 
 **The final check.** The ticket and the rules are read again before a note or answer is
-written, and once more after the owner's yes. If somebody left or changed a private note, or a rule was
+written, and once more after the owner's yes. If the status changed, somebody left or changed a private note, or a rule was
 added or removed, you get `revision_conflict` and nothing is written. That includes a rule you keep with
 `learn`. Read the ticket again and decide afresh: a note such as “wait, I call them” can mean that you
 write nothing. `rests_on` stays what your words really use. HappyToHelp compares what was there to
@@ -2408,21 +2452,35 @@ In both, a rule that changes after the desk was asked comes too late. The newest
 A private note can land after a public answer during the write. `written` confirms posting only.
 Reopen the ticket and check its public history. Never assume the draft helped or learn from an earlier reply.
 
-**Nothing goes out twice.** The ticket is read in the desk before a note or answer is written, and
-after the owner's yes. Each write is stored under its operation before the desk is asked, and a
-ticket can have only one whose outcome is open. `state` is `written`, or `unconfirmed` when the
-desk's reply was lost. Do not send an unconfirmed one again: HappyToHelp asks the desk whether it is
-there, at a later look or before the next write to that ticket.
+**Read the result before reporting success.** A recorded reply returns `answer.state`
+equal to `written`. Read `answer.status.requested`, `observed` and `reason` and follow
+`answer.next`. The owner can also check `approval.desk_result` on the approval.
+`confirmed` means the last read found the requested status. `unchanged` requests no
+change. Check the latest ticket on `changed`, `refused`, `unconfirmed` or `new_message`.
+A new customer message needs attention even on a solved ticket. Never send the words
+again to repair a status. A reply alone proves neither delivery nor fulfilment.
+
+Zendesk receives the public words and requested status together. A 422 refusal can
+apply to either. Check required fields, status rules, permissions and the sender.
+Freshdesk takes the words first. HappyToHelp checks again before a separate status
+change. It can skip that update or ask to reopen a ticket when a customer writes
+during it. A later change can still be missed. Have a person check the latest work
+before changing a status by hand.
+
+**An uncertain public write** returns `unconfirmed` when the provider's reply was lost
+and the words could not be identified. Check the desk. HappyToHelp checks again on
+later looks or before the next write. It never automatically repeats an uncertain
+public reply. The ticket can remain blocked until the outcome is known.
 
 | Refusal | What it means |
 | --- | --- |
 | `revision_conflict` | Since you read it, somebody wrote on the ticket, in public or in a private note, it was finished, or a rule changed. `reason` says which. Nothing was written. Read it again, and use a new `idempotency_key`. |
 | `ticket_not_waiting` | The desk no longer marks the ticket as waiting. No new private note was posted. Stop and leave any follow-up to a person. |
-| `write_in_progress` | Another note or answer is being written to this ticket. Try again in a minute. |
+| `write_in_progress` | A previous write is in progress or uncertain. Check the ticket and follow `reason`. Never repeat an uncertain reply. |
 | `desk_unreachable` | The desk did not answer, or did not take the words. Follow `reason`. |
 | `desk_reconnect` | The desk no longer accepts the connection. The owner connects it again on **Your help desk**. |
 | `desk_busy` | The desk asks to wait. `retry_after` gives the seconds when the desk named them. |
-| `desk_refused` | The desk refused this to the person who connected it: they no longer see the ticket there, or their role may not do it. Nothing was written, and trying again does not help. A person answers there, or the owner connects with the key of somebody who may. |
+| `desk_refused` | The desk refused the request. Check visibility, permissions, required fields and status rules. Do not repeat it automatically. |
 | `desk_too_long` | The ticket has more messages than can be read at once. A person answers it there. |
 | `no_desk_connected` | No desk is connected. `list` says `connected: false` instead. |
 | `not_found` | The ticket is gone there, or no longer kept here. Take the id from `list`, or `read` it by its `number`. With a number, `reason` says whether the desk has no such ticket, it is finished, or its customer was erased here. |

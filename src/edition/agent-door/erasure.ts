@@ -1,3 +1,4 @@
+import {outsideDoorErasure,retireOutsideOperations} from './outside-desk-erasure'
 import {agentErasureStatements,checkAgentArtifacts,operatorPolicyRefs} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import type {Env} from '../../platform/env'
 import {contactDraftWakes} from '../../modules/conversations/draft-wake-erasure'
@@ -33,9 +34,9 @@ function operationRefs(operations:OperationRef[]){
 }
 
 // The door serves one linked workspace, so another workspace's erasure never reaches its stores.
-export async function contactDoorErasure(env:Env,projectId:string,contactId:string,now:number,emails:readonly string[]){
+export async function contactDoorErasure(env:Env,projectId:string,contactId:string,now:number,emails:readonly string[],outside:readonly string[]){
  await checkAgentArtifacts(env.DB,contactAgentArtifacts)
- if(!await env.DB.prepare('SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=?').bind(projectId).first())return []
+ if(!await env.DB.prepare('SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=?').bind(projectId).first())return outside.length?outsideDoorErasure(env,projectId,outside):[]
  const contact=await env.DB.prepare('SELECT email,external_id FROM contacts WHERE project_id=? AND id=?').bind(projectId,contactId).first<{email:string|null;external_id:string|null}>()
  const conversations=(await env.DB.prepare('SELECT id FROM conversations WHERE project_id=? AND contact_id=?').bind(projectId,contactId).all<{id:string}>()).results
  const operations=(await env.DB.prepare("SELECT id,project_id,tool FROM h2h_agent_operations WHERE project_id=? AND target_type IN ('conversation',?) AND target_id IN (SELECT id FROM conversations WHERE project_id=? AND contact_id=?)").bind(projectId,SCHEDULED_REPLY,projectId,contactId).all<OperationRef>()).results
@@ -50,7 +51,10 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
  const released=(await env.DB.prepare(`SELECT DISTINCT json_extract(detail_json,'$.suspendedId','$.hold_id') ids FROM audit_events WHERE project_id=?1 AND category='integration' AND target_type='conversation'
   AND action IN ('email.suspended_recovered','email.suspended_recovered_note','api.suspended_recovered') AND target_id IN (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2)`)
   .bind(projectId,contactId).all<{ids:string}>()).results.flatMap(row=>JSON.parse(row.ids)).filter((id):id is string=>typeof id==='string')
- const values=[...await erasedHeldMail(env,projectId,contactId,emails),...released,...origins.results.map(row=>row.ref),...wakes.keys,contactId,...new Set([...emails,...(contact?.email?[contact.email]:[])]),...recipientRefs,
+ // One outside approval can name both the contact's email and the desk
+ // ticket. Select the union once so every snapshot check runs before any
+ // replacement and both sets of artifacts are retired in the same batch.
+ const values=[...outside,...await erasedHeldMail(env,projectId,contactId,emails),...released,...origins.results.map(row=>row.ref),...wakes.keys,contactId,...new Set([...emails,...(contact?.email?[contact.email]:[])]),...recipientRefs,
   ...(contact?.external_id?[{sourceUserId:contact.external_id}]:[]),...conversations.map(row=>row.id),...operationRefs(operations)]
  const erasureId=crypto.randomUUID()
  const statements=await agentErasureStatements({db:env.DB,map:contactAgentArtifacts,subject:{values:JSON.stringify(values)},secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),
@@ -59,7 +63,7 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
   checkpoint:async()=>[]})
  // Native held work still closes as refused; its content and replay handle are tombstones.
  return [
-  ...statements,wakes.retire,
+  ...statements,wakes.retire,...outside.length?[retireOutsideOperations(env,projectId,outside)]:[],
   env.DB.prepare("UPDATE agent_door_approvals SET state='refused' WHERE state='held' AND json_extract(saved,'$.tombstone.erasure_id')=?").bind(erasureId),
   ...replyErasureStatements(env.DB,projectId,contactId),
   // Keep the native operation and its attribution. Retire its ticket and draft

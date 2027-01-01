@@ -94,30 +94,36 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
    return {answers:answers.map(same),notes:notes.map(same),coverage:{words_in:'whole_tickets',words:[...done.rows.length?done.used:live.used],since:null,customer:customer===null?'unknown':theirs?'searched':'refused',
     customer_since:theirs&&theirs.count>mine.length?time(mine.at(-1).updated_at):null,...looked,compared:null,matched:Math.max(looked.matched,done.count+live.count),...(theirs?{}:{customer_tickets:null})}}
   },
-  async write(number,{text,public:open,author,stamp,marker}){
+  async write(number,{text,public:open,author,stamp,marker,then}){
    let reply
    try{
     reply=await api.ask(`/api/v2/tickets/${number}.json`,{method:'PUT',body:{ticket:{
-     comment:{body:text,public:open,...(author?{author_id:Number(author)}:{})},metadata:{happytohelp:marker},safe_update:true,updated_stamp:stamp}}})
+     comment:{body:text,public:open,...(author?{author_id:Number(author)}:{})},...(open&&then?{status:then}:{}),metadata:{happytohelp:marker},safe_update:true,updated_stamp:stamp}}})
    }catch(error){
     if(error instanceof DeskError&&error.code==='desk_unreachable')return {state:'lost'}
     throw error
    }
    const {status,data}=reply
    if(status===409)return {state:'changed'}
-   if(status>=500)return {state:'lost'}
+   if(status>=500||status===408||open&&status>=300&&status<400)return {state:'lost'}
    if(status<200||status>299)return {state:'refused',status}
-   const id=(data?.audit?.events??[]).find((event:any)=>event.type==='Comment')?.id
+   const id=(data?.audit?.events??[]).find((event:any)=>event.type==='Comment'&&(!open||event.public!==false))?.id
    return id?{state:'done',id:String(id)}:{state:'lost'}
+  },
+  async setStatus({number,stamp},next){
+   const {status}=await api.ask(`/api/v2/tickets/${number}.json`,{method:'PUT',body:{ticket:{status:next,safe_update:true,updated_stamp:stamp}}})
+   return status>=500||status===408||status>=300&&status<400?'unknown':status>=200&&status<300?'accepted':'refused'
   },
   // Zendesk's API can black out words of a comment for good, and neither change nor delete one.
   remove:null,
-  async find(number,{marker}){
+  async find(number,{marker,public:shown}){
    let after:string|undefined
    for(let page=0;page<3;page++){
     const found=await read(`tickets/${number}/audits.json`,{sort:'-created_at','page[size]':'100',...(after?{'page[after]':after}:{})})
-    for(const audit of found?.audits??[])if(audit.metadata?.custom?.happytohelp===marker)
-     return String((audit.events??[]).find((event:any)=>event.type==='Comment')?.id??audit.id)
+    for(const audit of found?.audits??[])if(audit.metadata?.custom?.happytohelp===marker){
+     const id=(audit.events??[]).find((event:any)=>event.type==='Comment'&&(!shown||event.public!==false))?.id
+     if(id)return String(id)
+    }
     if(!found?.meta?.has_more)return null
     after=String(found.meta.after_cursor)
    }

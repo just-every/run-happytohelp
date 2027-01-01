@@ -5,7 +5,7 @@ import {threadState} from './thread'
 
 const freshdesk:Record<string,string>={'2':'open','3':'pending','4':'resolved','5':'closed'}
 const zendesk=['new','open','pending','hold','solved','closed']
-function providerStatus(vendor:Vendor,code:string|null){
+export function providerStatus(vendor:Vendor,code:string|null){
  if(!code)return 'unknown'
  if(vendor==='freshdesk')return freshdesk[code]??'custom'
  return zendesk.includes(code)?code:'unknown'

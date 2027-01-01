@@ -5,11 +5,11 @@ import {threadView} from './public-thread'
 import {activeSql,openDesk,sameDesk,vendorName,type DeskRow} from './store'
 import {lineOf} from './words'
 
-export type FollowUp='recent'|StatusSearch
+export type FollowUp='recent'|'promises'|StatusSearch
 const recentLimit={freshdesk:100,zendesk:150},batch=10,readUntil=40
-const limit=(vendor:Vendor,scope:FollowUp)=>scope==='recent'?recentLimit[vendor]:10*searchSize[vendor]
-export function validReview(vendor:Vendor,scope:string,offset:number):scope is FollowUp{
- return (scope==='recent'||scope==='open'||scope==='pending'||scope==='hold'&&vendor==='zendesk')
+const limit=(vendor:Vendor,scope:FollowUp)=>scope==='recent'||scope==='promises'?recentLimit[vendor]:10*searchSize[vendor]
+export function validReview(vendor:Vendor,scope:string,offset:number,history=false):scope is FollowUp{
+ return (scope==='recent'||scope==='open'||scope==='pending'||scope==='hold'&&vendor==='zendesk'||scope==='promises'&&history)
   &&Number.isSafeInteger(offset)&&offset>=0&&offset<limit(vendor,scope)
 }
 
@@ -17,11 +17,12 @@ export function validReview(vendor:Vendor,scope:string,offset:number):scope is F
  * Offsets count source positions, including any we must skip. Pages can move. */
 async function candidates(desk:OutsideDesk,vendor:Vendor,scope:FollowUp,offset:number,now:number){
  const cap=limit(vendor,scope)
- if(scope==='recent'){
+ if(scope==='recent'||scope==='promises'){
   const from=now-7*86400000,{tickets,since}=await desk.changed(from)
-  const live=tickets.filter(t=>t.status!=='finished')
-  return {rows:live.slice(offset),end:live.length,search_total:null,since,limited:since>from||tickets.length>=cap,
-   source:`Unfinished tickets among the latest ${cap} changes in seven days, newest first. Search by status for older tickets.`}
+  const history=scope==='promises',found=history?tickets:tickets.filter(t=>t.status!=='finished')
+  return {rows:found.slice(offset),end:found.length,search_total:null,since,limited:since>from||tickets.length>=cap,
+   source:history?`Public messages including finished tickets among the latest ${cap} changes in seven days. Check older replies in the desk. This is not a list of confirmed commitments.`:
+    `Unfinished tickets among the latest ${cap} changes in seven days, newest first. Search by status for older tickets.`}
  }
  const size=searchSize[vendor],page=Math.floor(offset/size)+1
  const {tickets,total}=await desk.search(scope,page),short=tickets.length<size&&(page-1)*size+tickets.length<total
@@ -43,10 +44,10 @@ export async function excluded(env:Env,row:DeskRow,numbers:string[],generation:n
  return new Set<string>(JSON.parse(found.suppressed))
 }
 
-async function inspect(desk:OutsideDesk,vendor:Vendor,{number}:DeskTicket,people:boolean){
+async function inspect(desk:OutsideDesk,vendor:Vendor,{number}:DeskTicket,people:boolean,history:boolean){
  try{
   const thread=await desk.read(number)
-  if(!thread||thread.ticket.number!==number||thread.ticket.status==='finished')return null
+  if(!thread||thread.ticket.number!==number||!history&&thread.ticket.status==='finished')return null
   return {number,url:thread.ticket.url,subject:lineOf(redactRepositoryContent(thread.ticket.subject),300),...threadView(vendor,thread,people,true)}
  }catch(error){
   if(error instanceof DeskError&&error.code==='desk_too_long')return {number,too_long:true}
@@ -79,7 +80,7 @@ export async function followUp(env:Env,row:DeskRow,scope:FollowUp,offset:number,
    if(skip.has(number)||seen.has(number))return false
    seen.add(number);return true
   })
-  inspected.push(...await Promise.all(allowed.map(ticket=>inspect(desk,vendor,ticket,people))))
+  inspected.push(...await Promise.all(allowed.map(ticket=>inspect(desk,vendor,ticket,people,scope==='promises'))))
  }
  if(!consumed&&page.length)throw new DeskError('desk_busy')
  const erased=await excluded(env,row,numbers,desk.generation)

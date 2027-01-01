@@ -9,8 +9,34 @@ if (form && form.querySelector('[data-send]')) {
   const local = () => open().filter(box => !box.closest('[data-fresh]'));
   const originals = () => open().filter(box => box.hasAttribute('data-fresh-original'));
   const allChecked = group => group.every(box => box.checked);
+  const summary = form.querySelector('[data-selected]'), outcomes = new Map();
+  const selected = () => {
+    if (!summary || busy) return;
+    const list = summary.querySelector('ul');
+    list.replaceChildren();
+    outcomes.clear();
+    summary.hidden = !ticked().length;
+    for (const box of ticked()) {
+      const card = box.closest('li'), row = document.createElement('li');
+      const line = (text, cls) => {
+        const p = document.createElement('p');
+        p.className = cls;
+        p.textContent = text;
+        row.append(p);
+        return p;
+      };
+      row.setAttribute('data-approval-summary', '');
+      const heading = card.querySelector('h2');
+      line(heading ? heading.textContent + ' · ' + card.querySelector('[data-to]').textContent : box.parentElement.innerText, 'row-title');
+      line(card.querySelector(heading ? '[data-reply]' : '.words').textContent, 'words');
+      for (const choice of card.querySelectorAll('[data-plan] > *')) line(choice.textContent, 'state');
+      outcomes.set(box, line('', 'row-title'));
+      list.append(row);
+    }
+  };
   let busy = false;
   const count = () => {
+    selected();
     const many = ticked().length, here = local();
     send.textContent = fresh ? (many ? 'Send ' + many + (many === 1 ? ' selected reply' : ' selected replies') : 'Send selected replies')
       : many === 1 ? 'Send the 1 ticked mail' : 'Send the ' + many + ' ticked mails';
@@ -21,7 +47,7 @@ if (form && form.querySelector('[data-send]')) {
     every.disabled = busy;
     if (fresh) {
       const group = originals(), n = group.length;
-      fresh.textContent = (allChecked(group) ? 'Deselect ' : 'Select ') + (n === 1 ? '1 unedited Freshdesk reply' : 'all ' + n + ' unedited Freshdesk replies');
+      fresh.textContent = (allChecked(group) ? 'Deselect ' : 'Select ') + (n === 1 ? '1 unedited help desk reply' : 'all ' + n + ' unedited help desk replies');
       fresh.hidden = !n;
       fresh.disabled = busy;
     }
@@ -51,7 +77,7 @@ if (form && form.querySelector('[data-send]')) {
   form.addEventListener('click', async event => {
     const button = event.target.closest('button'), card = button?.closest('[data-fresh]');
     if (!card || busy) return;
-    const box = card.querySelector('[data-mail]'), field = card.querySelector('textarea'), said = card.querySelector('[role=status]');
+    const box = card.querySelector('[data-mail]'), field = card.querySelector('[data-content]'), said = card.querySelector('[role=status]');
     const editing = value => {
       box.checked = false;
       box.disabled = value;
@@ -63,20 +89,27 @@ if (form && form.querySelector('[data-send]')) {
     if (button.hasAttribute('data-edit')) {
       editing(true);
       field.value = card.querySelector('[data-reply]').textContent;
+      for (const input of card.querySelectorAll('[data-by], [data-what]')) input.value = input.defaultValue;
+      const choice = card.querySelector('[data-then]');
+      if (choice) choice.value = choice.querySelector('[selected]').value;
       field.focus();
       return;
     }
     if (button.hasAttribute('data-cancel')) { editing(false); box.focus(); return; }
     const save = button.hasAttribute('data-save'), proof = JSON.parse(box.dataset.mail);
-    if (save && (!field.value.trim() || field.value.trim() === card.querySelector('[data-reply]').textContent)) {
-      said.textContent = 'Change the reply or press Cancel.'; field.focus(); return;
+    const then = card.querySelector('[data-then]')?.value ?? 'unchanged';
+    const what = card.querySelector('[data-what]').value.trim(), by = card.querySelector('[data-by]').value || null;
+    if (save && !field.value.trim()) { said.textContent = 'Write the reply or press Cancel.'; field.focus(); return; }
+    if (save && field.value.trim().length > 20000) { said.textContent = 'Shorten the reply to 20,000 characters.'; field.focus(); return; }
+    if (save && (what || by) && (what.length < 3 || what.length > 300 || what.includes('\\n'))) {
+      said.textContent = 'Use one line of 3 to 300 characters or clear both reminder fields.'; card.querySelector('[data-what]').focus(); return;
     }
     lock(true);
     box.checked = false;
     box.disabled = true;
     said.textContent = save ? 'Saving…' : 'Declining…';
     try {
-      const {ok, result} = save ? await post('/agents/together', {...proof, id: box.value, content: field.value})
+      const {ok, result} = save ? await post('/agents/together', {...proof, id: box.value, content: field.value, then, owed: what ? {what, by} : null})
         : await post(path(box) + '/reject', proof);
       if (ok && save && result.card) {
         const template = document.createElement('template');
@@ -97,8 +130,13 @@ if (form && form.querySelector('[data-send]')) {
         said.focus();
         return;
       }
-      said.textContent = result.code === 'revision_not_saved' ? 'Original declined. The revision could not be saved. Keep your words and check the ticket.' :
-        'The request may have changed. Check it before continuing.';
+      if (save && ['unchanged', 'invalid_arguments', 'revision_not_saved', 'rate_limited'].includes(result.code)) {
+        said.textContent = result.code === 'unchanged' ? 'Change the reply, status or reminder, or press Cancel.' :
+          'Could not save. Nothing sent. Keep your changes and check the original request.';
+        said.focus();
+        return;
+      }
+      said.textContent = 'The request may have changed. Keep your words and check the request before continuing.';
     } catch { said.textContent = 'Could not confirm the change. Check the request before continuing.'; }
     finally { lock(false); }
     card.querySelector('[data-choices]').hidden = true;
@@ -111,30 +149,34 @@ if (form && form.querySelector('[data-send]')) {
     if (busy || send.disabled) return;
     const chosen = ticked(), left = open().length - chosen.length;
     lock(true);
+    if (summary) summary.querySelector('h2').textContent = 'Your selected replies';
     for (const box of boxes()) box.disabled = true;
     let approved = 0, unknown = 0;
     for (const [at, box] of chosen.entries()) {
       status.textContent = 'Sending ' + (at + 1) + ' of ' + chosen.length + '. Keep this page open.';
       const said = document.getElementById('said-' + box.value);
-      let done = false, lost = false, why = '';
+      let done = false, lost = false, why = '', receipt;
       try {
         const {seen, ...body} = JSON.parse(box.dataset.mail);
         const {ok, result: answer} = await post(path(box) + '/approve' + (seen === undefined ? '' : '?seen=' + encodeURIComponent(seen)), body);
         done = ok && answer.approval?.state === 'executed';
-        lost = answer.approval?.state === 'refused' && answer.approval.code === 'execution_failed';
+        receipt = answer.approval?.desk_result;
+        lost = receipt?.state === 'unconfirmed' || answer.approval?.state === 'refused' && answer.approval.code === 'execution_failed';
         const code = answer.code || answer.approval?.code;
-        if (box.closest('[data-fresh]') && ['revision_conflict', 'approval_effect_changed'].includes(code)) {
-          why = 'This approval no longer matches. Check the ticket in Freshdesk and review the current request before trying again.';
+        if (receipt) why = receipt.next;
+        else if (box.closest('[data-fresh]') && ['revision_conflict', 'approval_effect_changed', 'approval_evidence_changed'].includes(code)) {
+          why = 'This approval no longer matches. Check the ticket in the help desk and review the current request before trying again.';
         } else why = messages[code] || (answer.approval?.state === 'refused' ? 'Something about this mail or its customer changed. Ask for a new draft.' : '');
       } catch { lost = true; }
-      if (done) {
+      if (lost) { unknown++; said.textContent = receipt?.next || 'Reply unconfirmed. Do not repeat it. Check the ticket and this request.'; }
+      else if (done) {
         approved++;
-        said.textContent = box.closest('[data-fresh]') ? 'Approved. Check Freshdesk for the delivery status.' : 'Approved. Open its request to see what became of the email.';
+        said.textContent = receipt?.next || (box.closest('[data-fresh]') ? 'Approved. Check the help desk for the delivery status.' : 'Approved. Open its request to see what became of the email.');
         const details = box.closest('li').querySelector('details');
         if (details) details.open = false;
       }
-      else if (lost) { unknown++; said.textContent = 'Nobody can say from here whether it was sent. Open its request before you do anything else.'; }
       else said.textContent = why || 'Open this request to check its status before doing anything else.';
+      if (outcomes.has(box)) outcomes.get(box).textContent = said.textContent;
     }
     status.textContent = fresh
       ? 'Approved ' + approved + ' of ' + chosen.length + ' selected. Check each result.' + (unknown ? ' Check uncertain sends first.' : '')

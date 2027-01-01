@@ -7,7 +7,7 @@ import {playedFreshdesk} from './played-freshdesk.mjs'
 export async function plainKeyJourney(options={}){
  const played=playedFreshdesk({open:3}),f=await keptDesk({played,...options}),{tool,reads}=f,[plain,admin]=played.staff,rests_on={answers:[],rules:[]},notes=number=>played.ticket(number).comments.filter(row=>!row.public)
  const connect=(key,more={})=>f.app.call(f.desks+'/freshdesk/connect',{token:f.owner.token,body:{account:played.account,key},...more}),named=async()=>(await f.page()).answers_as.name
- const write=async(name,number,content)=>{const {id,last_message_id,revision}=await reads(number);return tool(name,{id,last_message_id,revision,content,rests_on,...(name==='answer'?{money:'none'}:{})})}
+ const write=async(name,number,content)=>{const {id,last_message_id,revision}=await reads(number);return tool(name,{id,last_message_id,revision,content,rests_on,...(name==='answer'?{money:'none',then:'open',owed:null}:{})})}
  try{
   assert.equal((await connect(played.key)).status,200);assert.deepEqual(played.asked.map(row=>row.path),['/api/v2/agents/me'],'connecting asks only whose key it is');await f.settle()
   const [moved,noted,answered]=played.numbers('open').map(String);assert.equal(Object.keys(await f.waiting()).length,3);assert.equal((await write('draft',moved,'We look into it.')).draft.state,'written')
@@ -30,7 +30,11 @@ export async function plainKeyJourney(options={}){
   assert.equal((await write('draft',noted,'The second reply.')).draft.state,'written');assert.equal(notes(noted).length,2);assert.match(notes(noted)[1].text,/\nReplaces earlier drafts\.\nNo earlier answer behind this: check it\.\n\nDraft reply:\nThe second reply\.$/)
   // A role that may not reply: the owner's yes sends nothing, and the agent hears why.
   played.may.reply=false;const asked=await write('answer',answered,'We come tomorrow.');await f.yes(asked.refused.approval.id)
-  const [{answer,next}]=(await tool('list')).owner_answers;assert.equal(answer,'yes_not_sent');assert.match(next,/refused it to the person who connected/);assert.ok(!played.ticket(answered).comments.some(row=>row.text==='We come tomorrow.'))
+  const [{answer,approval_id}]=(await tool('list')).owner_answers
+  assert.equal(answer,'yes_not_sent')
+  const {approval}=await f.app.ok('/agents/api/approvals/'+approval_id,{headers:{Origin:f.app.origin,Cookie:'h2h_session='+f.owner.token}})
+  assert.equal(approval.desk_result.state,'refused')
+  assert.ok(!played.ticket(answered).comments.some(row=>row.text==='We come tomorrow.'))
   played.may.reply=true;assert.equal((await write('answer',answered,'We come on Friday.')).answer.state,'written');assert.equal(played.ticket(answered).comments.at(-1).text,'We come on Friday.')
   assert.deepEqual(played.unexpected,[])
  }finally{await f.app.close()}

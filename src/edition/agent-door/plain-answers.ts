@@ -60,7 +60,9 @@ export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Reque
   else if(request)result._meta![requestKey]=request
   // Not every client shows its agent the metadata, so the text carries what is to be passed on as well.
   const carried=request?{business_request:request}:{}
-  result.content=error?merged(result.content,{...words,...(sources?{sources}:{}),...carried}):[{type:'text',text},...(request?[{type:'text',text:JSON.stringify(carried)}]:[])]
+  // The link comes first: when its owner declines the question, Claude Code passes on only the first 200 characters.
+  const {tell_owner,...rest}=words
+  result.content=error?merged(result.content,{tell_owner,...rest,...(sources?{sources}:{}),...carried}):[{type:'text',text},...(request?[{type:'text',text:JSON.stringify(carried)}]:[])]
   return Response.json(body,response)
  }
  if(!error&&rpc.params?.name===DRAFT_TOOL&&result.structuredContent){

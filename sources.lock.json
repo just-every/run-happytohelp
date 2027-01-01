@@ -5345,7 +5345,7 @@
       "executable": false
     },
     "src/edition/agent-door/plain-answers.ts": {
-      "sha256": "d3f955358908bc80cbe161cc2b0ffb5541c226d57f10181aa081a511dd894318",
+      "sha256": "a5b50eeee8c1a5d74614cf8a8eda23ec2d16cf1c8f3e50833a328dd7c9ac6713",
       "executable": false
     },
     "src/edition/agent-door/plan-repeat.ts": {

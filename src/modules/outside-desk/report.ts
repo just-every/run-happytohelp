@@ -6,9 +6,9 @@ import {vendorName,type DeskRow} from './store'
 
 interface Waited {tickets:number;median_minutes:number|null}
 interface Measurement extends Waited {checked_at?:number;search?:{at?:number;listed:number;pending:number;unreadable:number}}
-const before=(row:DeskRow):Measurement|null=>row.before_json?JSON.parse(row.before_json):null
+const before=(row:Pick<DeskRow,'before_json'>):Measurement|null=>row.before_json?JSON.parse(row.before_json):null
 /** The internal cursor can be moved back to revisit a partial look. */
-export const lastLook=(row:DeskRow)=>before(row)?.checked_at??row.looked_at
+export const lastLook=(row:Pick<DeskRow,'before_json'|'looked_at'>)=>before(row)?.checked_at??row.looked_at
 /** The last successful open search, not the number of waits or the limit on the list shown to the agent. */
 export function reach(row:DeskRow){
  const search=before(row)?.search,looks_at=search?.listed??null,beyond=looks_at===null||row.open_total===null?null:Math.max(0,row.open_total-looks_at)

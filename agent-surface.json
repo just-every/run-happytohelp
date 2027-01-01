@@ -2928,6 +2928,29 @@
               ],
               "additionalProperties": false
             }
+          },
+          "outside_desk": {
+            "type": "object",
+            "description": "Only while the company keeps a Zendesk or Freshdesk beside HappyToHelp. Customers can wait there without being in this answer: happytohelp.outside_desk.list names them. saved_waits counts the tickets that the last looks found waiting there, null before the first look. It is absent when you may not read that desk.",
+            "properties": {
+              "desk": {
+                "type": "string"
+              },
+              "saved_waits": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "meaning": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "desk",
+              "meaning"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -6231,6 +6254,29 @@
           "business_reporting": {
             "type": "object",
             "description": "Whether new tickets and customer replies are counted in the Business: state on or off, reason and a plain explanation."
+          },
+          "outside_desk": {
+            "type": "object",
+            "description": "Only while the company keeps a Zendesk or Freshdesk beside HappyToHelp. Customers can wait there without being in this answer: happytohelp.outside_desk.list names them. saved_waits counts the tickets that the last looks found waiting there, null before the first look. It is absent when you may not read that desk.",
+            "properties": {
+              "desk": {
+                "type": "string"
+              },
+              "saved_waits": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "meaning": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "desk",
+              "meaning"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

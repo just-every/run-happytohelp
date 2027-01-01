@@ -72,7 +72,8 @@ function OutsideDeskWorkspace({projectId}){
    {works&&!desk.paused&&<OutsideDeskFollowUp key={[desk.account,desk.report.connected_at,desk.looked_at].join()} desk={desk} base={base} disabled={busy||looking}/>}
    <p className="settings-note">Without a Run Edit Run Business, <a href="/agents/keys">make a key for your agent</a>.
     {' '}Choose <b>Look only</b> to read tickets{desk.vendor==='freshdesk'&&<> and <a href="/docs/keep-your-desk#try-one-freshdesk-reply-in-chat">try one reply in chat</a></>} without leaving a note. Even a read can put customer details and private staff notes in the model’s input and chat history.
-    {' '}<b>Look and work</b> also lets it post private notes. Neither key can send a customer reply.</p>
+    {' '}<b>Look and work</b> also lets it post private notes. Neither of these two can send a customer reply.
+    {' '}<b>Look, work and ask</b> can. With <b>Ask first</b> on <a href="/agents">Agents</a>, each reply waits for your yes.</p>
    {works?<OutsideDeskStatus desk={desk} busy={busy} looking={looking} act={act} onLook={look} onChanged={load}/>:connect}
    {desk.reviewer&&<FreshdeskReviewer key={[desk.reviewer.version,desk.state,desk.paused].join()} desk={desk} busy={busy} act={act} onChanged={load}/>}
    <OutsideDeskReport desk={desk}/>

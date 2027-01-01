@@ -39,6 +39,13 @@ async function firstRead({app,played,number,call,look}){
  assert.deepEqual(await app.takeJobs(),[])
 }
 
+/** What an agent reads first names the desk the company keeps, so that an empty list here is not told as nobody waiting. */
+const namedDesk=async(call,key)=>{
+ const [first,queue]=[await call(key,'integrations.read'),await call(key,'conversations.list',{needs_reply:true})]
+ assert.ok(first.mail_arrival);assert.deepEqual(queue.conversations,[]);assert.deepEqual(first.outside_desk,queue.outside_desk)
+ return queue.outside_desk
+}
+
 /** A firm keeps its desk, has no Business and sends no mail: from the first one-time link to the private note of the owner's own agent. */
 export async function ownKeyKeptDeskJourney(){
  let providerTime
@@ -66,6 +73,7 @@ export async function ownKeyKeptDeskJourney(){
   const make=async access=>(await owner('/agents/api/keys',{name:'Desk helper',access,days:30})).data.key,look=await make('look')
   const call=async({token},name,args={})=>{const {status,data}=await app.call('/mcp',{token,headers:{'Mcp-Method':'tools/call','Mcp-Name':'happytohelp.'+name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{}}}}});return data.result?.structuredContent??{refused:data.error?.data?.code??data.result?._meta?.['com.runeditrun/error']?.code??status}}
+  const desk=await namedDesk(call,look);assert.deepEqual([desk.desk,desk.saved_waits],['Freshdesk',(await call(look,'outside_desk.list')).waiting_total]);assert.match(desk.meaning,/happytohelp\.outside_desk\.list/)
   await firstRead({app,played,number:sample,call,look})
   await handoff({app,played,owner,desks,call,look,setTime:at=>{providerTime=at}})
   const work=await make('work')
@@ -118,7 +126,7 @@ export async function ownKeyKeptDeskJourney(){
 
   // A key from before keys opened a kept desk goes on as it was made.
   await app.sql("UPDATE agent_door_installer_grants SET scopes=(SELECT json_group_array(value) FROM json_each(scopes) WHERE value NOT LIKE '%outside_desk%') WHERE id=?",look.id)
-  assert.equal((await call(look,'outside_desk.list')).refused,'insufficient_scope');assert.ok((await call(look,'conversations.list')).conversations);assert.equal(await time(),undefined);assert.match((await owner('/agents/keys')).data,/data-own-key-older/)
+  assert.equal((await call(look,'outside_desk.list')).refused,'insufficient_scope');assert.equal(await time(),undefined);assert.deepEqual(Object.keys(await namedDesk(call,look)),['desk','meaning'],'a desk it may not read has no count');assert.match((await owner('/agents/keys')).data,/data-own-key-older/)
   await owner('/agents/api/pause',{paused:true});assert.equal((await call(work,'outside_desk.list')).refused,'agents_paused');await owner('/agents/api/pause',{paused:false})
   await owner(`/agents/api/agents/${encodeURIComponent(work.agent)}/revoke`,{});assert.equal((await call(work,'outside_desk.list')).refused,401)
   assert.deepEqual(played.unexpected,[])

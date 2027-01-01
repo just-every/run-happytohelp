@@ -15,6 +15,7 @@ import {invalidArgument} from './refusals'
 import {mailArrival,stoppedMailbox} from './mail-arrival'
 import {otherDeskSql,otherDeskView,waitsSince} from '../../modules/move-in/other-desk'
 import {heldMailSummary} from './held-mail'
+import {outsideDeskPointer} from './outside-desk-pointer'
 import {ownerAnswerSummary} from './owner-waiting'
 import {scheduledFilterSql,scheduledRowSql} from './scheduled-read'
 import {heardThere,leftOut} from './outside-desk-heard'
@@ -128,7 +129,9 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const looksAll=!conversations.length&&cursor===undefined&&!connected&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id,scheduled_reply].every(value=>value===undefined)
  // While a mailbox is not read, the queue can miss a customer, or an answer that somebody wrote in the mailbox.
  const unread=needs_reply&&cursor===undefined&&!only&&await stoppedMailbox(env,actor.projectId)
- const mail={...(looksAll||unread?{mail_arrival:await mailArrival(env,actor.projectId)}:{}),...(cursor===undefined&&more===undefined?await heldMailSummary(env,ctx,actor):{}),
+ // A list of everybody is where an agent reads that nobody waits. It names the desk the company keeps, also when the list is not empty.
+ const everybody=cursor===undefined&&more===undefined&&!automatic_mail&&!moved_in&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id,scheduled_reply].every(value=>value===undefined)
+ const mail={...(everybody?await outsideDeskPointer(env,ctx,access,actor.projectId):{}),...(looksAll||unread?{mail_arrival:await mailArrival(env,actor.projectId)}:{}),...(cursor===undefined&&more===undefined?await heldMailSummary(env,ctx,actor):{}),
   ...(needs_reply&&cursor===undefined&&!automatic_mail&&!moved_in&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id,scheduled_reply,from].every(value=>value===undefined)?{...await ownerAnswerSummary(env,ctx,actor),...targets===null?{...await olderWaitingSummary(env,actor,since),...await followedMailboxesSummary(env,actor.projectId)}:{}}:{})}
  const merged=await mergedWaits(env,actor,targets,conversations)
  return redacted({conversations:await Promise.all(conversations.map(async({project_id,wait_order,evidence,stops,stopped_json,requester_json,latest_json,automatic_json,moved_in_json,other_desk_json,scheduled_json,merged_json,...row})=>{

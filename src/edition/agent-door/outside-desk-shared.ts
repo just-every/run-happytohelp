@@ -94,9 +94,13 @@ export async function threadThere(env:Env,desk:OutsideDesk,ticket:TicketRow,give
  return {thread,...await evidence(env,ticket,thread,!desk.conditional)}
 }
 /** The same, or a refusal when anything the agent read before it wrote these words is no longer so. */
-export async function threadNow(env:Env,desk:OutsideDesk,ticket:TicketRow,{last_message_id:base,revision,then}:Record<string,unknown>,answer=false):Promise<Current>{
- const now=await threadThere(env,desk,ticket)
- const finished=answer&&!desk.conditional&&then==='unchanged'&&now.revision===revision&&['4','5'].includes(now.thread.ticket.status_code??'')
+export async function threadNow(env:Env,desk:OutsideDesk,ticket:TicketRow,args:Record<string,unknown>,answer=false):Promise<Current>{
+ return checkedThread(await threadThere(env,desk,ticket),args,answer&&!desk.conditional)
+}
+/** A numbered read checks each proposal against the very thread it is
+ * returning. A write always obtains a new reading via threadNow. */
+export function checkedThread(now:Current,{last_message_id:base,revision,then}:Record<string,unknown>,mayFollowUp:boolean):Current{
+ const finished=mayFollowUp&&then==='unchanged'&&now.revision===revision&&['4','5'].includes(now.thread.ticket.status_code??'')
  if(!stillFits(now.thread,String(base),finished))throw moved(now.thread.ticket.status==='finished'?'finished':'public')
  requireRules(now.rules,revision)
  // Older requests have no requester evidence. They keep their original checks and cannot use a new money permission.
@@ -105,8 +109,12 @@ export async function threadNow(env:Env,desk:OutsideDesk,ticket:TicketRow,{last_
   // Only a stored approval or draft from before status choices may use
   // the older evidence. It can never cross into a finished ticket.
   if(!then&&!finished&&revision===previous)return now
-  if(!then&&!finished&&revision===older)delete now.thread.directRequester
-  else throw moved(String(revision).startsWith(previous+'.')?'status':String(revision).startsWith(older+'.')?'recipient':'private')
+  if(!then&&!finished&&revision===older){
+   const thread={...now.thread}
+   delete thread.directRequester
+   return {...now,thread}
+  }
+  throw moved(String(revision).startsWith(previous+'.')?'status':String(revision).startsWith(older+'.')?'recipient':'private')
  }
  return now
 }

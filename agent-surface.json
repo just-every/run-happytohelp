@@ -7469,7 +7469,7 @@
               "object",
               "null"
             ],
-            "description": "One private reminder for new work the company promises in these words, including a refund after a return or a call. Include any condition and amount. Use null for no new promise. Earlier reminders stand separately. Never include secrets. The owner and this agent can check it after the reply is recorded.",
+            "description": "One private reminder for new work the company promises in these words, including a refund after a return or a call. Include any condition and amount. Use null for no new promise. Earlier reminders stand separately. Never include secrets. After confirmation the owner and this agent can check it through seven days after the date (UTC), up to 90 days from the reply, or 30 days without a date. Keep longer commitments separately.",
             "properties": {
               "what": {
                 "type": "string",
@@ -8343,6 +8343,11 @@
       "inputSchema": {
         "type": "object",
         "properties": {
+          "answer_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Continue from next_answer_offset on the same ordinary list or numbered ticket. Start over after a withdrawal, edit or decision."
+          },
           "owed_offset": {
             "type": "integer",
             "minimum": 0,
@@ -8671,6 +8676,14 @@
                         "null"
                       ]
                     },
+                    "expires_at": {
+                      "type": "integer"
+                    },
+                    "expires_at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "expires_at as an ISO time in UTC. Absent when expires_at is null."
+                    },
                     "answered_at": {
                       "type": "integer"
                     },
@@ -8688,12 +8701,13 @@
                     "customer_name",
                     "what",
                     "by",
+                    "expires_at",
                     "answered_at",
                     "reply_id"
                   ],
                   "additionalProperties": false
                 },
-                "description": "Private reminders on retained public replies from this agent. Each stands separately until the owner corrects or removes it. Check the actual work against the records."
+                "description": "Private reminders from your confirmed public replies. Each expires separately. Check the public words and current records. Only the owner can correct or remove these."
               },
               "reply_checks": {
                 "type": "array",
@@ -8797,7 +8811,14 @@
                 "items": {
                   "type": "object"
                 },
-                "description": "What became of answers of yours that waited for the owner, newest first. owner_note on a no is his reason: look through these before you write to anybody, keep to it where it fits, and never quote it to a customer. Take back one that no longer fits with happytohelp.outside_desk.withdraw."
+                "description": "Your requests, pending first, newest first within each group. Your own pending proposals carry asked_at, your_words, why_you_asked, then and owed. These are proposed terms only. An owner revision is marked owner_revised and stays with the owner. owner_note on a no is his reason: look through these before you write to anybody, keep to it where it fits, and never quote it to a customer. For cut words use happytohelp.outside_desk.read by number and follow waiting_answers. Take back one that no longer fits with happytohelp.outside_desk.withdraw."
+              },
+              "next_answer_offset": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "If present, continue with answer_offset on the same request. Check every waiting proposal before reporting."
               },
               "kinds": {
                 "type": "array",
@@ -8954,6 +8975,7 @@
               "rules",
               "corrections",
               "owner_answers",
+              "next_answer_offset",
               "kinds"
             ],
             "additionalProperties": false
@@ -9257,6 +9279,11 @@
             "maxLength": 320,
             "description": "Freshdesk only, with the owner’s own key. Exact full name or email address instead of a ticket number. Read history.coverage. Ask for the email if the name is ambiguous or the search incomplete."
           },
+          "answer_offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Continue from next_answer_offset on the same ordinary list or numbered ticket. Start over after a withdrawal, edit or decision."
+          },
           "owed_offset": {
             "type": "integer",
             "minimum": 0,
@@ -9549,6 +9576,20 @@
                 ],
                 "additionalProperties": false
               },
+              "waiting_answers": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "description": "Your own pending proposals carry asked_at, your_words, why_you_asked, then and owed. These are proposed terms only. An owner revision is marked owner_revised and stays with the owner. Full words on this ticket. Use happytohelp.outside_desk.withdraw with id and approval_id only for your obsolete answers. Check for an owner revision before asking again."
+              },
+              "next_answer_offset": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "If present, continue with answer_offset on the same request. Check every waiting proposal before reporting."
+              },
               "still_owed": {
                 "type": "array",
                 "items": {
@@ -9572,6 +9613,14 @@
                         "null"
                       ]
                     },
+                    "expires_at": {
+                      "type": "integer"
+                    },
+                    "expires_at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "expires_at as an ISO time in UTC. Absent when expires_at is null."
+                    },
                     "answered_at": {
                       "type": "integer"
                     },
@@ -9589,6 +9638,7 @@
                     "customer_name",
                     "what",
                     "by",
+                    "expires_at",
                     "answered_at",
                     "reply_id"
                   ],
@@ -9697,6 +9747,8 @@
             },
             "required": [
               "ticket",
+              "waiting_answers",
+              "next_answer_offset",
               "still_owed",
               "reply_checks",
               "next_owed_offset",

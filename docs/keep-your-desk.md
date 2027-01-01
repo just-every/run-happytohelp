@@ -280,8 +280,11 @@ Once the rules and connections are ready, try this with a **Look, work and ask**
 or an agent authorized by your Business. This request can send real replies.
 
 > Please answer the customers waiting in our help desk. Follow our rules. Ask me before
-> promising anything our records don't settle. Tell me who got a reply, what stays open
-> and which replies need me.
+> promising anything our records don't settle. If a customer asks for a change before
+> packing and our rules allow it, put it in the orders sheet first, then answer. Tell me
+> who got a reply, what stays open and which replies need me.
+> Check earlier approval requests against today’s date and our records. Take back
+> outdated proposals, ask me again about replacements and leave valid offers waiting.
 > Then look through what we told customers earlier and tell me what we still owe someone.
 
 **Want to read every reply first?** Keep **Sending outside the company** on **Ask first**.
@@ -289,6 +292,18 @@ With **Allow** for sending and **Ask first** for **Replies about money**, eligib
 replies can go straight out. New prices and decisions about money normally wait. Check
 [exact prices and other permissions](#say-yes-to-an-answer) separately. A request for your
 own decision (`ask_owner`) always waits. A Business still controls its own agent.
+
+**Recheck yesterday’s replies before saying yes.** A saved draft is a private note in
+your desk. A proposal in **Agents → Waiting for approval** can still go to the customer.
+A reminder under **Check promises and reply outcomes** comes from a recorded public reply.
+A ticket can have all three, or none.
+
+Check when the proposal was written, then compare the words, dates and amounts with the
+latest ticket and your own records. A refund recorded only in an order note does not
+change a waiting reply. Decline a promise to pay it again. Fix “this evening” if that
+evening has passed. Keep a valid offer to refund on return if you still mean it. An
+agent with the same access can [recheck its own proposals](AGENT-DOOR.md#answer-in-the-desk-the-company-keeps)
+even if no draft was saved. Your revisions stay with you.
 
 **Agree what stays open.** Choose **Open** when your team has more to do, **Pending** when
 you need the customer to answer, or **Solved** (**Resolved** in Freshdesk) when the answer
@@ -308,23 +323,35 @@ Your agent sees private reminders only for its own recorded replies with the app
 access. Drafts, waiting requests, refusals and uncertain attempts do not count as confirmed
 promises. Earlier replies, answers typed directly in the desk and replies with no reminder
 can still leave work due. Ask for the [public history check](#check-for-follow-up) too.
-Keep a separate record of longer commitments. HappyToHelp forgets these reminders with the
-ticket after seven quiet days, seven days without a successful look, erasure or disconnection.
+
+**How long a reminder lasts.** A reminder due on 20 January stays through 27 January
+(UTC), at most 90 days from the reply. With no date it stays 30 days. A date written
+only in the words does not count as a saved date. Each reply has its own limit, even
+on an open ticket. Time counts from the attempt to post the reply, even if the desk
+confirms it later. Correcting the date changes the limit without restarting the clock.
+A correction that would already have expired cannot be saved.
+
+After seven quiet days, check the public words in your desk. Only the reminder and
+[limited details](#what-is-kept-and-how-long) can outlast the saved ticket. Seven days without a
+successful look, erasure or disconnection can remove them sooner. Keep your own
+record of longer work. An empty list cannot tell you everything was done.
 
 ### Review help desk replies together
 
 1. Follow the link from your agent or choose **Review** under **Agents → Waiting for approval**.
    This page groups eligible one-use requests for Freshdesk or Zendesk from your own
    **Look, work and ask** key. Business requests keep their separate approvals.
-2. Check the ticket, name, address, recent messages and **Public reply**. Read **Private**
+2. Check the proposal time, ticket, name, address, recent messages and **Public reply**. Read **Private**
    for warnings and sources. Check the proposed status and each new or earlier promise.
    Only the reply text goes to the customer. Check the full ticket if anything is missing.
 3. **Decline** ends the request. **Edit** clears its tick. Check the words, status, reminder
    and date together. **Cancel** drops the edit. **Save for review** replaces the request
    without sending. The original link then stays rejected. Tick the revision separately.
-4. Choose replies individually or use **Select all** for the displayed unedited replies on
-   active tickets. Untick exceptions. Choose every revision and finished-ticket follow-up
-   individually. **Tick all** for local mail is separate. Nothing has left yet.
+4. **Select all** covers today’s displayed, unedited replies on active tickets (UTC).
+   Choose earlier requests, missing proposal times, past due dates, revisions and finished-ticket
+   follow-ups individually. Check even today’s terms. A local date can differ from UTC.
+   If the UTC day changes while the page is open, pressing **Send** clears your help desk
+   choices and sends nothing. Check the terms and choose again. **Tick all** for local mail is separate.
 5. Under **Ready to send**, check each recipient, exact words, requested status and promises.
    Check the count on **Send**, press once and keep the page open. Unticked replies wait.
    This gives no permission for future replies.
@@ -1435,6 +1462,16 @@ a change to Pending can start that period even when a person still needs to foll
 copies in the records of your agent's calls and approvals go with it. If the ticket is then still
 open in your desk, the next look notes its number, address, subject, the customer's name and the
 fingerprint again, without any words of the conversation.
+
+A [private reminder](#a-morning-in-your-help-desk) on a confirmed reply can stay
+longer. It keeps the condition, amount or other words you saved, the date, revision,
+ticket and reply references, timing, access identifiers and a fingerprint of the
+customer’s email for erasure. The extra time does not keep the customer’s name,
+subject, draft or public reply text unless included in the reminder itself. Without a
+matching fingerprint the reminder goes with the ticket. Original approval records can
+still show the proposed terms after a correction, removal or expiry until normal
+ticket cleanup. Expiry hides the reminder immediately. Cleanup runs on ordinary looks
+and can take several passes. Old data already deleted cannot be recovered.
 
 If HappyToHelp cannot look at your desk for 7 days, for example while agents are paused, it deletes
 what it kept of every ticket. Your rules and the counts stay until you disconnect.

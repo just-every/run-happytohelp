@@ -4,6 +4,7 @@ import type {ApprovalRecord,SavedApproval} from '../../vendor/agent-base/modules
 import {targetId} from './input'
 import {ANSWER_TOOL,LIST,WITHDRAW} from './outside-desk-names'
 import {clauses,object,openTicket,outsideId} from './outside-desk-shared'
+import {ownRequest} from './waiting-answers'
 import {takeBack} from './withdraw-reply'
 import {committedReceipt,writeAuthority} from './write-guard'
 
@@ -12,7 +13,7 @@ export function withdrawAnswerTool(env:Env):ToolDefinition{
  const own=async(args:Record<string,unknown>,ctx:ToolContext)=>{
   const {actor,ticket}=await openTicket(env,ctx,args.id)
   const row=await env.DB.prepare("SELECT * FROM agent_door_approvals WHERE id=? AND json_extract(saved,'$.tombstone') IS NULL").bind(args.approval_id).first<ApprovalRecord>(),saved=row&&JSON.parse(row.saved) as SavedApproval
-  if(!saved||saved.tool!==ANSWER_TOOL||saved.args.id!==ticket.id||saved.principal.agent.id!==ctx.agent.id||saved.principal.person.id!==ctx.person.id)
+  if(!saved||saved.tool!==ANSWER_TOOL||saved.args.id!==ticket.id||saved.args.owner_revision||!ownRequest(ctx,saved))
    throw new ToolRefusal('not_found',undefined,{reason:`approval_id: no answer of yours on this ticket waits under this id. Take it from owner_answers in ${LIST} or from the answer to the held call`})
   return {actor,ticket,saved}
  }
@@ -24,7 +25,7 @@ export function withdrawAnswerTool(env:Env):ToolDefinition{
   return {result:answer(args,ctx.operationId)}
  }
  return {name:WITHDRAW,scope:ANSWER_TOOL,title:'Take back your own answer that waits for the owner',
-  description:`Closes an answer of yours to a customer in the other desk that still waits for the owner’s yes, because it no longer fits. Nothing is sent and the customer is not told. Uses the grant for ${ANSWER_TOOL}.`,
+  description:`Closes an answer of yours to a customer in the other desk that still waits for the owner’s yes, because it no longer fits. Take id and approval_id from owner_answers or waiting_answers. Confirm withdrawal before replacing it. Use ask_owner again for the replacement. Leave owner revisions to the owner. Nothing is sent. Uses the grant for ${ANSWER_TOOL}.`,
   readOnly:false,classes:['standard'],clauses,inputSchema:object({id:outsideId,approval_id:{...targetId,description:'The waiting request.'}}) as any,outputSchema:object({withdrawn:object({id:targetId,approval_id:targetId}),operation:targetId}) as any,
   async target(args,ctx){return {kind:'outside_ticket',id:(await own(args,ctx)).ticket.id}},
   async classify(args,ctx){await own(args,ctx);return [{class:'standard',facts:{measure:1}}]},

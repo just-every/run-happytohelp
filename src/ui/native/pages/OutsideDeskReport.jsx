@@ -79,5 +79,6 @@ export default function OutsideDeskReport({desk}){
   <p className="settings-note">Half of these tickets got a first response within this time, including nights and weekends. {desk.desk} may count an acknowledgment. Check the public messages to see what help was given.</p>
   <h3>How long text is kept</h3>
   <p>HappyToHelp deletes the text of a ticket, its drafts and its answers here {desk.keep_days} days after the saved wait ends. A public receipt or a move to Pending can end that wait while help is still due. In {desk.desk} everything stays. The counts and your rules stay here until you disconnect.</p>
+  <p>Each private reminder lasts through 7 days after its date (UTC), up to 90 days from the reply, or 30 days without a date. Only the reminder, references and email fingerprint can stay longer than the saved text. Disconnection, erasure or 7 days without a successful look can remove it sooner. Check promises under <a href="/agents">Agents</a>.</p>
  </Section>;
 }

@@ -3,13 +3,14 @@ import type {Env} from '../../platform/env'
 import type {ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {statusReport,type StatusCheck} from '../../modules/outside-desk/answer-status'
 import type {DeskRow} from '../../modules/outside-desk/store'
+import {businessAccess,currentReminder,recentlyRead,reminderEnd} from '../../modules/outside-desk/reminder-retention'
 import {ANSWER_TOOL,READ} from './outside-desk-names'
 import {object} from './outside-desk-shared'
 
 const text={type:'string'},maybe={type:['string','null']},count={type:['integer','null']}
-const reminder=object({number:text,customer_name:maybe,what:text,by:maybe,answered_at:{type:'integer'},reply_id:text})
+const reminder=object({number:text,customer_name:maybe,what:text,by:maybe,expires_at:{type:'integer'},answered_at:{type:'integer'},reply_id:text})
 export const owedFields={
- owed:{type:'array',items:reminder,description:'Private reminders on retained public replies from this agent. Each stands separately until the owner corrects or removes it. Check the actual work against the records.'},
+ owed:{type:'array',items:reminder,description:'Private reminders from your confirmed public replies. Each expires separately. Check the public words and current records. Only the owner can correct or remove these.'},
  reply_checks:{type:'array',items:object({number:text,state:text,next:text}),description:'Uncertain replies and tickets needing a check after the reply. Never repeat a reply to change a status.'},
  next_owed_offset:{...count,description:'If present, call list with this owed_offset for the next page of reminders and reply checks.'},
 }
@@ -18,20 +19,30 @@ export const emptyPromises={owed:[],reply_checks:[],next_owed_offset:null}
 export const owedInput={type:'integer',minimum:0,description:'Continue the reminders and reply checks from next_owed_offset, without watch, check_waits or follow_up. Start again after edits or removals.'}
 
 export interface FollowThrough {
- id:string;number:string;customer_name:string|null;answered_at:number;content:string
+ id:string;number:string;customer_name:string|null;answered_at:number;expires_at:number;content:string|null
  state:string;what:string|null;by:string|null;version:number;status:string|null
 }
 const sent="w.state='done' AND w.remote_id IS NOT NULL"
 const needsCheck=`json_extract(w.rests_on,'$.status.reason') IN ('refused','changed','new_message','unconfirmed')`
-/** One record for each reply, not each ticket. A later reply has no authority to
- * discharge an earlier promise. Forgetting a ticket removes both words and metadata. */
-export const retainedReplies=`FROM outside_writes w JOIN outside_tickets t ON t.id=w.ticket_id AND t.project_id=w.project_id
- JOIN h2h_agent_operations o ON o.id=w.id AND o.project_id=t.project_id AND o.target_id=t.id AND o.target_type='outside_ticket'
- WHERE w.project_id=? AND t.state<>'erased' AND w.kind='answer' AND w.content IS NOT NULL AND o.tool=?
- AND (w.state IN ('sending','unconfirmed') OR (${sent} AND (json_extract(w.rests_on,'$.owed.what') IS NOT NULL OR ${needsCheck})))`
+/** After quiet cleanup the write holds only the reminder and the
+ * fingerprint needed to erase it. A reopened number must belong to that
+ * same address before we associate it with the reminder. */
+export const replyLinks=`JOIN outside_desks d ON d.project_id=w.project_id
+ JOIN h2h_agent_operations o ON o.id=w.id AND o.project_id=w.project_id AND o.target_type='outside_ticket'
+ LEFT JOIN outside_tickets t ON t.project_id=w.project_id AND t.number=w.number`
+export const matchesTicket=`((w.content IS NOT NULL AND t.id=w.ticket_id AND o.target_id=t.id)
+ OR (w.content IS NULL AND o.target_id='' AND json_extract(w.rests_on,'$.owed_for') IS NOT NULL
+  AND (t.id IS NULL OR t.customer_hash=json_extract(w.rests_on,'$.owed_for'))))`
+export const visibleReply=`w.kind='answer' AND json_valid(w.rests_on) AND ${recentlyRead}
+ AND t.state IS NOT 'erased' AND ${matchesTicket}`
+export const retainedReplies=`FROM outside_writes w ${replyLinks}
+ WHERE w.project_id=? AND o.tool=? AND ${visibleReply}
+ AND (${currentReminder} OR (w.content IS NOT NULL AND
+  (w.state IN ('sending','unconfirmed') OR (${sent} AND ${needsCheck}))))`
 export const dueRows=`SELECT w.id,w.number,t.customer_name,w.state,coalesce(w.settled_at,w.created_at) answered_at,
- CASE WHEN ${sent} THEN json_extract(w.rests_on,'$.owed.what') END what,
- CASE WHEN ${sent} THEN json_extract(w.rests_on,'$.owed.by') END "by",coalesce(json_extract(w.rests_on,'$.owed_version'),0) version,
+ ${reminderEnd()} expires_at,
+ CASE WHEN ${currentReminder} THEN json_extract(w.rests_on,'$.owed.what') END what,
+ CASE WHEN ${currentReminder} THEN json_extract(w.rests_on,'$.owed.by') END "by",coalesce(json_extract(w.rests_on,'$.owed_version'),0) version,
  CASE WHEN ${sent} AND ${needsCheck} THEN json_extract(w.rests_on,'$.status') END status`
 export const dueOrder=' ORDER BY answered_at,w.id LIMIT ?'
 export function attention(row:FollowThrough,desk:Pick<DeskRow,'vendor'>){
@@ -41,10 +52,10 @@ export function attention(row:FollowThrough,desk:Pick<DeskRow,'vendor'>){
 const size=50
 export async function promises(env:Env,ctx:ToolContext,desk:DeskRow,offset=0,ticket?:string){
  if(!ctx.scopes.includes(ANSWER_TOOL)||!ctx.scopes.includes(READ))return emptyPromises
- const {results}=await env.DB.prepare(`${dueRows} ${retainedReplies} AND o.agent_id=? AND o.sponsor_id=?${ticket?' AND t.id=?':''}${dueOrder} OFFSET ?`)
-  .bind(desk.project_id,ANSWER_TOOL,ctx.agent.id,ctx.person.id,...ticket?[ticket]:[],size+1,offset).all<FollowThrough>()
+ const {results}=await env.DB.prepare(`${dueRows} ${retainedReplies} AND o.agent_id=? AND o.sponsor_id=?${ctx.consent?` AND ${businessAccess}=json_array(?,?)`:''}${ticket?' AND t.id=?':''}${dueOrder} OFFSET ?`)
+  .bind(desk.project_id,ANSWER_TOOL,ctx.agent.id,ctx.person.id,...ctx.consent?[ctx.clientId??null,ctx.consent]:[],...ticket?[ticket]:[],size+1,offset).all<FollowThrough>()
  const page=results.slice(0,size)
- const owed=page.flatMap(({number,customer_name,what,by,answered_at,id})=>what?[{number,customer_name,what,by,answered_at,reply_id:id}]:[])
+ const owed=page.flatMap(({number,customer_name,what,by,expires_at,answered_at,id})=>what?[{number,customer_name,what,by,expires_at,answered_at,reply_id:id}]:[])
  const reply_checks=page.flatMap(row=>{
   const next=attention(row,desk)
   return next?[{number:row.number,state:row.state==='done'?'written':'unconfirmed',next}]:[]
@@ -53,7 +64,7 @@ export async function promises(env:Env,ctx:ToolContext,desk:DeskRow,offset=0,tic
 }
 export function morning(rows:Awaited<ReturnType<typeof promises>>){
  const more=rows.next_owed_offset!==null?' Continue with owed_offset '+rows.next_owed_offset+' before reporting.':''
- const work=rows.owed.length?' Check every entry in owed against the owner’s records, even on solved tickets. Report what is due now, conditional or still unclear. The owner can correct or remove reminders under Agents.':''
+ const work=rows.owed.length?' Check the public words and every entry in owed against the owner’s records, even on solved tickets. Save longer commitments elsewhere. Dates last through seven days after the due day (UTC), capped at 90 days from the reply. Undated reminders last 30 days. Seven days without a successful look, erasure or disconnection can end them sooner. Report what is due now, conditional or still unclear. The owner can correct or remove reminders under Agents.':''
  const checks=rows.reply_checks.length?' Read reply_checks. Check those tickets now and tell the owner about uncertain replies or statuses. Do not resend.':''
  return work+checks+more+' Reminders cover only this agent’s recorded replies while retained. When asked what is still owed, also check public replies with follow_up "promises", including recent finished tickets and answers typed in the desk. Report gaps. Never infer fulfilment or make a payment from a reminder.'
 }

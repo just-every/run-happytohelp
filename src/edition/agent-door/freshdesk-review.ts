@@ -105,10 +105,10 @@ export async function reviseAnswer(env:Env,options:AgentDoorOptions,request:Requ
   {...fresh.principal,operationId:undefined,idempotencyKey:undefined},'mcp','owner revision of '+row.id)
  if(result.outcome!=='pending'||!result.approval)return error('revision_not_saved',409)
  await appendEvents(rt,[decidedEvent(rt,row.id,saved,person,'rejected')],saved.decision_id)
- const next=await env.DB.prepare("SELECT * FROM agent_door_approvals WHERE id=? AND state='pending' AND json_extract(saved,'$.tombstone') IS NULL").bind(result.approval.id).first<ApprovalRecord>()
+ const next=await env.DB.prepare("SELECT *,(SELECT at FROM agent_door_audit WHERE id=json_extract(a.saved,'$.decision_id')) asked_at FROM agent_door_approvals a WHERE id=? AND state='pending' AND json_extract(saved,'$.tombstone') IS NULL").bind(result.approval.id).first<ApprovalRecord&{asked_at:string|null}>()
  if(!next)return error('approval_conflict',409)
  const view=await approvalNow(rt,next,await policyState(rt),person),revised:SavedApproval=JSON.parse(next.saved)
  if(!await ownerCanAnswer(rt,person,revised)||!('yes' in view)||view.yes!=='once'||
   wordsOf(revised).to?.[0]!==wordsOf(saved).to?.[0])return error('approval_conflict',409)
- return json({id:next.id,card:freshCard(next.id,revised,fresh,true)})
+ return json({id:next.id,card:freshCard(next.id,revised,fresh,true,next.asked_at)})
 }

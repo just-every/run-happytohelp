@@ -1,6 +1,6 @@
 import type {Vendor} from '../../modules/outside-desk/contract'
 import {statusWord,type Plan} from '../../modules/outside-desk/answer-status'
-import {planLines,type Reminder} from './reply-plan'
+import {planLines,recheck,type Reminder} from './reply-plan'
 import {escape,time} from '../../vendor/agent-base/modules/agent-door/page-frame'
 import {amounts} from '../../modules/conversations/money/amounts'
 import {plain} from '../../modules/conversations/money/text'
@@ -25,7 +25,7 @@ function privateNotes(saved:SavedApproval,lines:string[]){
  }).map(line=>`<li>${escape(line)}</li>`).join('')
 }
 
-export function freshCard(id:string,saved:SavedApproval,customer:Customer,open:boolean){
+export function freshCard(id:string,saved:SavedApproval,customer:Customer,open:boolean,asked:string|null){
  const {to,subject,text,lines}=wordsOf(saved),{revision,summary_sha256}=saved
  const who=escape(customer.name??to![0]!),ticket=escape(customer.number)
  const evidence=escape(JSON.stringify({revision,summary_sha256,yes:'once'}))
@@ -35,12 +35,14 @@ export function freshCard(id:string,saved:SavedApproval,customer:Customer,open:b
  const status=args.finished?'<strong>Finished in Freshdesk · no status change</strong>':
   `<label>Request this status<select data-then>${choices.map(value=>`<option value="${value}"${then===value?' selected':''}>${statusWord(customer.vendor,value)}</option>`).join('')}</select></label>`
  const notes=args.then?lines!.slice(0,-plan.length-customer.earlier.length):lines!
- const selection=!open?' disabled':args.owner_revision||args.finished?'':' data-fresh-original'
+ const notice=recheck(asked,owed?.by??null,Date.now())
+ const selection=!open?' disabled':args.owner_revision||args.finished||notice?'':` data-fresh-original="${escape(asked?.slice(0,10))}"`
  const title=escape(subject!),address=escape(to![0]!),link='/agents/approvals/'+encodeURIComponent(id)
  return `<li data-fresh="${ticket}" data-approval-summary>
-  <div class="heading"><h2>${title}</h2><span class="meta">${customer.desk} · expires ${time(saved.expires_at)}</span></div>
+  <div class="heading"><h2>${title}</h2><span class="meta">${customer.desk}${asked?' · <span data-proposed>Proposed '+time(asked)+'</span>':''} · expires ${time(saved.expires_at)}</span></div>
   <p class="row-title" data-to>${who}${customer.name?' · '+address:''}</p>
   ${args.finished?'<p class="notice"><strong>Finished ticket</strong> · Check the last public messages before approving one follow-up.</p>':''}
+  ${notice?`<p class="notice" data-recheck><strong>${escape(notice)}</strong> Choose this reply individually, edit or decline it.</p>`:''}
   <p class="words" data-question>${escape(customer.question)}</p>
   <div class="meta" data-private><strong>Private</strong><ul class="items">${privateNotes(saved,notes)}</ul></div>
   <div class="field" data-preview><h3>${saved.args.owner_revision?'Revised public reply':'Public reply'}</h3><div class="words" data-reply>${mailText(text!)}</div></div>

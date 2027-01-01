@@ -2,13 +2,14 @@ import type {Env} from '../../platform/env'
 import {vendorName} from '../../modules/outside-desk/store'
 import type {Vendor} from '../../modules/outside-desk/contract'
 import {statusReport,type StatusCheck} from '../../modules/outside-desk/answer-status'
-import {escape} from '../../vendor/agent-base/modules/agent-door/page-frame'
+import {escape,time} from '../../vendor/agent-base/modules/agent-door/page-frame'
 import {UNKNOWN} from '../../vendor/agent-base/modules/agent-door/interrupted'
 import {isPage} from './kind-pages'
 import {ANSWER_TOOL} from './outside-desk-names'
+import {recheck} from './reply-plan'
 import {mailText} from './freshdesk-card'
 
-interface Outcome {state:string;code:string|null;vendor:Vendor;write_state:string|null;status:string|null;content:string;plan:string|null}
+interface Outcome {state:string;code:string|null;vendor:Vendor;write_state:string|null;status:string|null;content:string;plan:string|null;asked_at:string|null;by:string|null}
 
 function outcome({state,code,vendor,write_state,status}:Outcome){
  if(state==='executed'&&write_state==='done'){
@@ -30,7 +31,8 @@ export async function withDeskOutcome(env:Env,id:string,response:Response){
  if(!page&&!response.headers.get('content-type')?.startsWith('application/json'))return response
  const row=await env.DB.prepare(`SELECT a.state,json_extract(a.result,'$.code') code,d.vendor,
    w.state write_state,json_extract(w.rests_on,'$.status') status,json_extract(a.saved,'$.args.then') plan,
-   json_extract(a.saved,'$.summary.items[#-1]') content
+   (SELECT at FROM agent_door_audit WHERE id=json_extract(a.saved,'$.decision_id')) asked_at,
+   json_extract(a.saved,'$.args.owed.by') "by",json_extract(a.saved,'$.summary.items[#-1]') content
   FROM agent_door_approvals a JOIN outside_tickets t ON t.id=json_extract(a.saved,'$.args.id')
   JOIN outside_desks d ON d.project_id=t.project_id
   LEFT JOIN outside_writes w ON w.id=json_extract(a.result,'$.result.operation') AND w.ticket_id=t.id AND w.kind='answer'
@@ -46,9 +48,12 @@ export async function withDeskOutcome(env:Env,id:string,response:Response){
  }
  let html=await response.text()
  if(html.includes('<div data-approval-summary>')&&row.content){
+  const notice=row.state==='pending'?recheck(row.asked_at,row.by,Date.now()):null
   // Replace only the public words at the end of the existing summary.
   html=html.replace('<li>'+escape(row.content)+'</li></ul>',()=>`</ul>
    ${row.plan?'':'<p>Earlier request · no status change requested. Check the reply for promises.</p>'}
+   ${row.asked_at?`<p class="meta">Proposed ${time(row.asked_at)}</p>`:''}
+   ${notice?`<p class="notice">${escape(notice)}</p>`:''}
    <h3 class="field">Public reply</h3><div class="words" data-reply>${mailText(row.content)}</div>`)
   if(result)html=html.replace('<strong>Approved and done</strong>','<strong>Approved</strong>')
    .replace('<div data-approval-summary>',found=>`<p class="notice" data-desk-result><strong>${escape(result.next)}</strong></p>${found}`)

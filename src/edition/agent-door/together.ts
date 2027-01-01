@@ -23,7 +23,7 @@ export const TOGETHER_PAGE=TOGETHER_PATH
 /** What one page reads and one press sends within a minute or so. The next ones show once these are answered. */
 const most=40
 type Asked=Extract<Awaited<ReturnType<typeof approvalNow>>,{yes?:unknown}>
-interface Row {id:string;fresh?:{customer:NonNullable<Awaited<ReturnType<typeof freshReview>>>;saved:SavedApproval};to:string[];subject:string;text:string;lines:string[];evidence:{revision:unknown;summary_sha256:string;yes:unknown;seen?:string};expires:string}
+interface Row {id:string;fresh?:{customer:NonNullable<Awaited<ReturnType<typeof freshReview>>>;saved:SavedApproval;asked:string|null};to:string[];subject:string;text:string;lines:string[];evidence:{revision:unknown;summary_sha256:string;yes:unknown;seen?:string};expires:string}
 
 /** The mails this person can answer here: his yes is to these words alone, and nothing has happened since that he has to read first. */
 async function waitingMails(env:Env,rt:Runtime,request:Request,person:Person,proven:boolean){
@@ -33,7 +33,7 @@ async function waitingMails(env:Env,rt:Runtime,request:Request,person:Person,pro
  const rows:Row[]=[],single:string[]=[]
  for(const item of waiting){
   const outside=item.tool===ANSWER_TOOL
-  const record=outside?await freshTicket(env,item.id):await env.DB.prepare("SELECT saved FROM agent_door_approvals WHERE id=? AND state='pending' AND json_extract(saved,'$.tombstone') IS NULL").bind(item.id).first<{saved:string}>()
+  const record=outside?await freshTicket(env,item.id):await env.DB.prepare("SELECT saved FROM agent_door_approvals WHERE id=? AND state='pending' AND json_extract(saved,'$.tombstone') IS NULL").bind(item.id).first<{saved:string;asked_at?:string|null}>()
   const saved=record&&JSON.parse(record.saved) as SavedApproval
   if(!saved)continue
   const eligible=outside?await ownerCanAnswer(rt,person,saved):(await matchingRefs(rt,person,saved.principal.person.id,saved.approvers)).length>0
@@ -44,7 +44,7 @@ async function waitingMails(env:Env,rt:Runtime,request:Request,person:Person,pro
   if(rows.length===most)return {rows,single,more:true}
   const customer=outside?await freshReview(env,rt,saved):null
   if(outside&&!customer){single.push(item.id);continue}
-  rows.push({id:item.id,...(customer?{fresh:{customer,saved}}:{}),to:words.to,subject:words.subject??'',text:words.text,lines:words.lines??[],expires:item.expires_at,
+  rows.push({id:item.id,...(customer?{fresh:{customer,saved,asked:record?.asked_at??null}}:{}),to:words.to,subject:words.subject??'',text:words.text,lines:words.lines??[],expires:item.expires_at,
    evidence:{revision:item.revision,summary_sha256:item.summary_sha256,yes:item.yes,...(ticket?{seen:`${ticket.ticket.revision}.${ticket.ticket.last_message_id??''}`}:{})}})
  }
  return {rows,single,more:false}
@@ -53,8 +53,8 @@ async function waitingMails(env:Env,rt:Runtime,request:Request,person:Person,pro
 const freshSql=`json_extract(saved,'$.tool')=? AND json_extract(saved,'$.principal.agent.id') GLOB 'own:*'
  AND json_extract(saved,'$.standing') IS NULL AND json_extract(saved,'$.returned') IS NULL
  AND EXISTS(SELECT 1 FROM outside_tickets t JOIN outside_desks d ON t.project_id=d.project_id WHERE t.id=json_extract(saved,'$.args.id'))`
-export const freshTicket=(env:Env,id:string)=>env.DB.prepare(`SELECT saved FROM agent_door_approvals WHERE id=? AND state='pending'
- AND json_extract(saved,'$.tombstone') IS NULL AND ${freshSql}`).bind(id,ANSWER_TOOL).first<{saved:string}>()
+export const freshTicket=(env:Env,id:string)=>env.DB.prepare(`SELECT saved,(SELECT at FROM agent_door_audit WHERE id=json_extract(saved,'$.decision_id')) asked_at FROM agent_door_approvals WHERE id=? AND state='pending'
+ AND json_extract(saved,'$.tombstone') IS NULL AND ${freshSql}`).bind(id,ANSWER_TOOL).first<{saved:string;asked_at:string|null}>()
 
 export async function mailsWait(env:Env,person:Person,proven:boolean){
  const count=await env.DB.prepare(`SELECT count(*) FILTER(WHERE json_extract(saved,'$.tool') IN (?,?)) local,
@@ -85,7 +85,7 @@ export async function togetherPage(env:Env,rt:Runtime,request:Request,person:Per
  // What is the same for all of them stands once, so that what differs is seen.
  const same=rows.length>1&&!rows.some(row=>row.fresh)?rows[0]!.lines.filter(line=>rows.every(row=>row.lines.includes(line))):[],open=proven&&!pause
  const list=rows.map(row=>{
-  if(row.fresh)return freshCard(row.id,row.fresh.saved,row.fresh.customer,open)
+  if(row.fresh)return freshCard(row.id,row.fresh.saved,row.fresh.customer,open,row.fresh.asked)
   const own=row.lines.filter(line=>!same.includes(line)),id=escape(row.id)
   return `<li><label class="choice"><input type="checkbox" value="${id}" data-mail="${escape(JSON.stringify(row.evidence))}"${open?'':' disabled'}><span><strong>${escape(row.to.join(', '))}</strong><br>${escape(row.subject)}</span></label>
    ${own.length?`<ul class="items">${own.map(item).join('')}</ul>`:''}<details open><summary aria-label="${escape('The whole email to '+about(row))}">The whole email</summary><div class="words">${mailText(row.text)}</div></details>
@@ -96,7 +96,7 @@ export async function togetherPage(env:Env,rt:Runtime,request:Request,person:Per
  return page(`<p>${intro}</p>
   ${same.length?`<section aria-labelledby="same-title"><h2 id="same-title">The same for all ${rows.length}</h2><ul class="items">${same.map(item).join('')}</ul></section>`:''}
   <form data-together><section aria-label="Mails"><ul class="stack">${list}</ul></section>
-  ${open?`<section aria-label="Your answer"><p>${fresh?'Select all covers unedited replies on active tickets here. Choose revised replies and finished tickets individually. Unticked replies keep waiting.':'Your yes sends the ticked mails exactly as they stand above, each to the address beside its tick, and no other mail.'}</p>
+  ${open?`<section aria-label="Your answer"><p>${fresh?'Select all covers today’s unedited replies on active tickets (UTC). Choose earlier replies, past dates, revisions and finished tickets individually. Unticked replies keep waiting.':'Your yes sends the ticked mails exactly as they stand above, each to the address beside its tick, and no other mail.'}</p>
   <div class="actions">
    ${fresh?'<button type="button" class="secondary" data-every-fresh hidden></button>':''}
    <button type="button" class="secondary" data-every hidden>Tick all ${rows.length}</button>

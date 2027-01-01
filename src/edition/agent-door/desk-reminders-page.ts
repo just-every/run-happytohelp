@@ -1,4 +1,5 @@
 import type {Env} from '../../platform/env'
+import {clearReminder,currentReminder,inTime,reminderEnd} from '../../modules/outside-desk/reminder-retention'
 import {activeSql,deskRow,vendorName,type DeskRow} from '../../modules/outside-desk/store'
 import {boundedText} from '../../vendor/agent-base/modules/agent-door/body'
 import {error,json} from '../../vendor/agent-base/modules/agent-door/errors'
@@ -6,7 +7,7 @@ import {askForProof,escape,shell,time,zone} from '../../vendor/agent-base/module
 import {personProven} from '../../vendor/agent-base/modules/agent-door/person-proof'
 import {registry} from '../../vendor/agent-base/modules/agent-door/registry'
 import type {AgentDoorOptions,Person,Runtime} from '../../vendor/agent-base/modules/agent-door/types'
-import {attention,dueOrder,dueRows,retainedReplies,type FollowThrough} from './desk-promises'
+import {attention,dueOrder,dueRows,replyLinks,retainedReplies,visibleReply,type FollowThrough} from './desk-promises'
 import {TOGETHER_PATH} from './files-add'
 import {ANSWER_TOOL} from './outside-desk-names'
 import {pauseNotice,pauseOf} from './paused-answer'
@@ -22,8 +23,9 @@ function entry(row:FollowThrough,desk:DeskRow,open:boolean){
   <div class="heading"><h3>#${escape(row.number)}${row.customer_name?' · '+escape(row.customer_name):''}</h3>
    <span class="meta">${confirmed?'Recorded':'Attempted'} ${time(row.answered_at)}</span></div>
   ${check?`<p class="notice">${escape(check)}</p>`:''}
-  ${row.what?`<p data-commitment><strong>${escape(row.what)}</strong>${row.by?' · due '+escape(row.by):''}</p>`:''}
-  <details><summary>${confirmed?'Read the public reply':'Check the proposed words'}</summary><div class="words">${escape(row.content)}</div></details>
+  ${row.what?`<p data-commitment><strong>${escape(row.what)}</strong><span${row.by?'':' hidden'}><br>Due <span data-day>${escape(row.by??'')}</span></span></p>`:''}
+  ${row.what?`<p class="meta" data-until>Reminder expires ${time(row.expires_at)} at the latest.</p>`:''}
+  ${row.content?`<details><summary>${confirmed?'Read the public reply':'Check the proposed words'}</summary><div class="words">${escape(row.content)}</div></details>`:`<p>The reply text is no longer saved here. Check the public reply on #${escape(row.number)} in ${vendorName[desk.vendor]}.</p>`}
   ${row.what&&open?`<details data-correct><summary>Correct or remove this reminder</summary>
    <form data-change-reminder="${escape(row.id)}" data-version="${row.version}" autocomplete="off">
     <label>Work still owed<textarea name="what" rows="3" minlength="3" required>${escape(row.what)}</textarea></label>
@@ -48,13 +50,26 @@ for (const form of document.querySelectorAll('[data-change-reminder]')) {
     try {
       const response = await fetch(location.href, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({id: form.dataset.changeReminder, version: Number(form.dataset.version), owed})});
-      if (!response.ok || !(await response.json()).saved) throw new Error();
+      const result = await response.json();
+      if (!response.ok || !result.saved) {
+        message.textContent = 'Could not save this change. Reload to check the reminder. A correction must still be within the retention period.';
+        message.focus();
+        return;
+      }
+      const until = entry.querySelector('[data-until]');
       const line = entry.querySelector('[data-commitment]');
       if (remove) {
         line.remove();
+        until.remove();
         entry.querySelector('[data-correct]').remove();
       } else {
-        line.textContent = owed.what + (owed.by ? ' · due ' + owed.by : '');
+        const end = new Date(result.expires_at), clock = until.querySelector('time');
+        const year = end.getFullYear() === new Date().getFullYear() ? {weekday:'short'} : {year:'numeric'};
+        clock.dateTime = end.toISOString();
+        clock.textContent = end.toLocaleString(undefined, {...year, day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
+        line.querySelector('strong').textContent = owed.what;
+        line.querySelector('[data-day]').textContent = owed.by || '';
+        line.querySelector('span').hidden = !owed.by;
         form.dataset.version = Number(form.dataset.version) + 1;
         entry.querySelector('[data-correct]').open = false;
       }
@@ -84,7 +99,9 @@ export async function showReminders(env:Env,rt:Runtime,request:Request,person:Pe
   ${pause?pauseNotice(pause):''}
   <section aria-label="Replies">${rows.length?`<ul class="stack">${rows.map(row=>entry(row,desk,!pause)).join('')}</ul>`:'<p>No more saved reminders or reply checks here.</p>'}
   <div class="actions">${after?`<a href="${reminderPage}">Start again</a>`:''}${next?`<a href="${escape(next)}">Next replies</a>`:''}</div></section>
-  <p>Check earlier replies and answers typed directly in the desk too. Keep longer commitments in your own records. These reminders go with the ticket after seven quiet days, seven days without a successful look, erasure or disconnection.</p>
+  <p>Check earlier replies and answers typed directly in the desk too. Keep longer commitments in your own records.</p>
+  <p>Each reminder lasts through seven days after its due date (UTC), at most 90 days from the reply. With no date it lasts 30 days. Corrections never restart the clock. Seven days without a successful look, disconnection or erasure can end it sooner.</p>
+  <p>After seven quiet days the reply text goes. The reminder can stay with its number, reply details and an email fingerprint for erasure. Without a matching fingerprint it goes with the ticket. Original approvals can still show the old terms until normal cleanup.</p>
   <a href="${TOGETHER_PATH}">Review waiting replies</a>${zone}`,200,true,script)
 }
 
@@ -95,12 +112,16 @@ export async function changeReminder(env:Env,options:AgentDoorOptions,request:Re
  let body:{id?:unknown;version?:unknown;owed?:unknown}
  try{body=JSON.parse(await boundedText(request,4096))}catch{return error('invalid_arguments')}
  if(typeof body?.id!=='string'||!Number.isSafeInteger(body.version)||!validReminder(body.owed))return error('invalid_arguments')
- const result=await env.DB.prepare(`UPDATE outside_writes SET rests_on=json_set(rests_on,'$.owed',json(?),'$.owed_version',?+1)
-  WHERE id=? AND kind='answer' AND state='done' AND remote_id IS NOT NULL AND content IS NOT NULL
-  AND json_extract(rests_on,'$.owed.what') IS NOT NULL AND coalesce(json_extract(rests_on,'$.owed_version'),0)=?
-  AND EXISTS(SELECT 1 FROM outside_tickets t JOIN h2h_business_project p ON p.project_id=t.project_id
-   JOIN memberships m ON m.project_id=t.project_id AND m.role='owner' AND m.user_id=?
-   WHERE t.id=outside_writes.ticket_id AND t.project_id=outside_writes.project_id AND t.state<>'erased')
-  AND ${activeSql('outside_writes.project_id')}`).bind(JSON.stringify(body.owed),body.version,body.id,body.version,person.id).run()
- return result.meta.changes===1?json({saved:true}):error('revision_conflict',409)
+ const result=await env.DB.prepare(`UPDATE outside_writes AS w SET rests_on=CASE WHEN ?1 IS NULL
+  THEN ${clearReminder} ELSE json_set(w.rests_on,'$.owed',json(?1),'$.owed_version',?2+1) END
+  WHERE w.id=?3 AND coalesce(json_extract(w.rests_on,'$.owed_version'),0)=?2
+   AND (?1 IS NULL OR ${inTime("json_extract(?1,'$.by')")})
+   AND w.id IN (SELECT w.id FROM outside_writes w ${replyLinks}
+    JOIN h2h_business_project p ON p.project_id=w.project_id
+    JOIN memberships m ON m.project_id=p.project_id AND m.role='owner' AND m.user_id=?4
+    WHERE w.id=?3 AND o.tool=?5 AND ${visibleReply} AND ${currentReminder})
+   AND ${activeSql('w.project_id')}
+  RETURNING ${reminderEnd("json_extract(rests_on,'$.owed.by')","created_at")} expires_at`)
+  .bind(body.owed?JSON.stringify(body.owed):null,body.version,body.id,person.id,ANSWER_TOOL).first<{expires_at:number}>()
+ return result?json({saved:true,expires_at:body.owed?result.expires_at:null}):error('revision_conflict',409)
 }

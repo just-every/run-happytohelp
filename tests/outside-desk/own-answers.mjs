@@ -24,6 +24,15 @@ export async function reviseOwnAnswer({app,played,owner,document,make,call,sync}
  assert.equal(first._meta['com.runeditrun/error'].code,'approval_required')
  const read=async id=>(await owner(path(id))).data.approval
  const old=await read(first._meta['com.runeditrun/approval'].id)
+ const list=async()=>call(key,'outside_desk.list')
+ const ticketRead=async who=>call(who,'outside_desk.read',{number:String(number)})
+ const proposed=await list(),other=await make('ask')
+ for(const row of [proposed.owner_answers[0],(await ticketRead(key)).waiting_answers[0]]){
+  assert.deepEqual([row.approval_id,row.your_words,row.why_you_asked,row.then,row.owed],[old.id,content,args.ask_owner,args.then,owed])
+ }
+ assert.equal(proposed.waiting.find(t=>t.id===id).has_draft,false)
+ assert.deepEqual(proposed.owed,[])
+ assert.deepEqual((await ticketRead(other)).waiting_answers,[])
  const page=(await owner('/agents/together')).data
  for(const text of [question,customer_email,content])assert.ok(page.includes(text))
  const proof=({id,summary_sha256,revision,yes})=>({id,summary_sha256,revision,yes})
@@ -33,18 +42,26 @@ export async function reviseOwnAnswer({app,played,owner,document,make,call,sync}
  const next=await read(saved.data.id)
  assert.notEqual(next.id,old.id)
  assert.deepEqual([next.state,next.approvals,next.summary.items.at(-1)],['pending',[],reply])
+ const [replacement]=(await ticketRead(key)).waiting_answers
+ assert.equal(replacement.owner_revised,true)
+ assert.equal(replacement.your_words,undefined)
+ assert.equal((await call(key,'outside_desk.withdraw',{id,approval_id:next.id,idempotency_key:randomUUID()})).refused,'not_found')
  const approve=async(row,body=proof(row))=>owner(path(row.id)+'/approve',body)
  assert.equal((await approve(old)).data.approval.state,'rejected')
  assert.equal((await request())._meta['com.runeditrun/error'].code,'approval_rejected')
  assert.equal((await approve(next,proof(old))).status,409)
  assert.equal(played.ticket(number).comments.length,1)
- const list=async()=>call(key,'outside_desk.list')
  assert.deepEqual((await list()).owed,[])
  for(let i=0;i<2;i++)assert.equal((await approve(next)).data.approval.state,'executed')
  assert.equal(played.ticket(number).status,'pending')
  const [reminder]=(await list()).owed
  assert.equal(reminder.what,owed.what)
  assert.deepEqual((await call(key,'outside_desk.read',{number:String(number)})).still_owed,[reminder])
+ // The reply can leave the local desk before the owner checks the promise.
+ await app.sql('UPDATE outside_tickets SET quiet_at=? WHERE id=?',Date.now()-8*86400000,id)
+ await sync()
+ assert.deepEqual((await list()).owed.map(row=>row.what),[owed.what])
+ assert.deepEqual((await call(other,'outside_desk.list')).owed,[])
  const remove={id:reminder.reply_id,version:0,owed:null}
  assert.equal((await owner('/agents/together?reminders=1',remove)).data.saved,true)
  assert.equal((await owner('/agents/together?reminders=1',remove)).status,409)

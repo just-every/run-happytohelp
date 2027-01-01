@@ -2205,8 +2205,9 @@ thing: a backup of a whole installation on one computer, for a developer.
 A company can keep its Zendesk or Freshdesk and have you answer the open tickets there. The
 owner connects it as [Keep your help desk](keep-your-desk.md) says. Those tickets are not in
 `happytohelp.conversations.list`, and their ids work only in the tools below. You get in through the owner's
-Business, or with a [key the owner made](#let-your-own-agent-in-with-a-key): that opens every step below except
-sending an answer. A [connected application](connected-applications.md) gets none of these tickets, and neither
+Business, or with a [key the owner made](#let-your-own-agent-in-with-a-key). Only **Look, work and ask**
+includes customer replies with a personal key. Approval and sending rules still apply.
+A [connected application](connected-applications.md) gets none of these tickets, and neither
 does an agent whose person may see only some tickets.
 
 When you work for a Business and ask the owner on his Today to connect the desk, or to connect it again, send your `need` as
@@ -2225,6 +2226,35 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    pairs a draft with a different, clearly later public reply. `changed` shares at least half the
    words and `own_words` shares less. A shared account can hide who wrote `person_sent`.
    Different words alone do not prove that anyone saw the draft or corrected it. `connected` is false when there is no desk.
+
+   **Before proposing an answer**, inspect `owner_answers` even with no saved waits
+   or drafts. Start with the ordinary list. Pending requests come first, newest first
+   within each group. Continue with `answer_offset` from `next_answer_offset` until
+   null (30 per list page). Read the same ticket by number or ID for `waiting_answers`
+   with full proposals, two per page. Follow its own `next_answer_offset`. Start again
+   after changes. Save the desk, account, ticket and approval ID together.
+
+   With read and answer access, your own pending requests show `asked_at`, `your_words`,
+   `why_you_asked` (null if no reason), `then` and proposed `owed`, including `by`.
+   A shortened list entry has `cut: true`. Check the ticket before relying on it.
+   Redaction still applies. An `owner_revised` request belongs to the owner. Leave it
+   with them. Another key or Business consent cannot inspect your proposal here.
+   A Business with the original access and idempotency key can still use
+   `native_approval.read`. An explicit hold can return the request reference there
+   without the words. Use the desk reads to find the terms.
+
+   **Check earlier asks against today's records**, even those still marked `waiting`.
+   Look for money already returned or “tonight” after the evening passed. An order note
+   outside the desk cannot invalidate the approval. Keep a conditional return if the
+   terms still hold. When unsure or unable to read the whole reply, tell the owner
+   which request to check. Do not invent a payment or a new deadline.
+
+   For your obsolete reply call `happytohelp.outside_desk.withdraw` with its ticket
+   `id`, exact `approval_id` and a new `idempotency_key`. Verify `withdrawn` before
+   replacing it. If the owner acted first or the result is unclear, stop and check
+   outcomes and public messages. Otherwise reread, use fresh evidence and another
+   new `idempotency_key`, and set `ask_owner` again for a replacement. A new call does not inherit
+   a hold and can send immediately under Allow. Never send to clear a queue.
 
    **For a draft handoff**, `waiting[].saved_message_id` identifies the public message behind
    `last_words`. Even after **Look now**, `has_draft=false` covers only HappyToHelp drafts saved for
@@ -2248,9 +2278,8 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    `next_owed_offset` as `owed_offset` on the same call until null. Start over after
    changes. Each page covers up to 50 replies. A later answer or a solved ticket
    cannot clear an earlier reminder. Reminders include `what`, `by`, the ticket number,
-   customer name when known, `answered_at` and `reply_id`. These are private to the
-   owner and the same authorized agent with read and answer access. Only retained
-   public replies recorded by the desk count. An unknown attempt can appear under
+   customer name when known, `answered_at`, latest `expires_at` (both Unix milliseconds) and `reply_id`. These are private to the
+   owner and the same authorized agent with read and answer access. Only confirmed public replies count. An unknown attempt can appear under
    `reply_checks` without a confirmed reminder. Never assume the work was done.
 
    When asked to look back, also call `list` with `{"follow_up":"promises"}` using
@@ -2263,6 +2292,10 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    Check return, payment and sender records with permission. A promise to refund $36
    after a return does not authorize payment or prove the parcel arrived. The owner
    can correct or remove a reminder under **Agents → Check promises and reply outcomes**.
+   A dated reminder lasts through seven days after its date (UTC), capped at 90 days
+   from the reply. With no date it lasts 30 days. Editing the date does not restart
+   the clock. Seven quiet days remove saved message text. Check the desk itself.
+   Seven days without a successful look, disconnection or erasure end reminders too.
    Keep longer commitments separately. [See retention and search limits](keep-your-desk.md#a-morning-in-your-help-desk).
 
    **For a human handoff without numbers**, call `list` with `{"follow_up":"recent"}` even if no one
@@ -2403,8 +2436,8 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    observed before closure. `waiting` means the result is pending. Older rules still apply until
    removed. Have a person check them on **Your help desk**.
 
-**When you use the owner's own key with Freshdesk or Zendesk.** When first offering eligible drafts for approval,
-say “You can review the drafts together on one page and choose which replies, if any, to send.”
+**When you use the owner's own key with Freshdesk or Zendesk.** When offering eligible replies for approval,
+explain that the owner can review the proposed replies together and choose which to send.
 Offer any sheet edits separately. Use `happytohelp.outside_desk.answer` with `ask_owner` to hold
 each reply for review. A private note made with `draft` does not appear on that page.
 
@@ -2431,10 +2464,10 @@ rule for small sums lets such an answer go. `draft`, `learn` and
 **After his answer.** `owner_answers` says `yes_sent`, `yes_not_sent`,
 `yes_unknown`, `no`, `no_answer`, `withdrawn`, `overtaken` or `waiting`, each with `next`. `overtaken` means that his yes would send
 nothing, because the customer wrote again, a teammate answered, left a private note or finished the ticket, the ticket can no longer be
-seen there, or a rule changed: take the answer back with `happytohelp.outside_desk.withdraw` and its `approval_id`. That
+seen there, or a rule changed. Leave `owner_revised` requests to the owner. Take back your own outdated
+proposal with `happytohelp.outside_desk.withdraw` and its ticket `id` and `approval_id`. That
 uses the grant for `answer`. A new public reply can also make a request stale. Check the ticket again.
-[After the hour in `runs_out_at`](#after-the-hour-in-runs_out_at) `next` asks you to write it again. Beside a `no`, `owner_note` holds his reason, when he gave one. The list holds your last 30 requests on
-tickets that are still kept here, so look through these reasons before you write to anybody, and keep to one that plainly fits.
+[After the hour in `runs_out_at`](#after-the-hour-in-runs_out_at) `next` asks you to write it again. Beside a `no`, `owner_note` holds his reason, when he gave one. Follow all pages for retained tickets and look through these reasons before you write to anybody, and keep to one that plainly fits.
 They are for you: never quote or mention one to a customer. What should always count, ask him to write as a rule on **Your help desk**.
 
 **The final check.** The ticket and the rules are read again before a note or answer is
@@ -2442,8 +2475,8 @@ written, and once more after the owner's yes. If the status changed, somebody le
 added or removed, you get `revision_conflict` and nothing is written. That includes a rule you keep with
 `learn`. Read the ticket again and decide afresh: a note such as “wait, I call them” can mean that you
 write nothing. `rests_on` stays what your words really use. HappyToHelp compares what was there to
-read. It does not check whether your words follow it. For the newest five answers that wait on a ticket that changed since,
-the list reads the ticket in the desk. If the desk does not answer, or there are more, a private note shows only once the owner says yes.
+read. It does not check whether your words follow it. For up to five pending answers per page on tickets that may have changed,
+the list reads the ticket in the desk. Read the ticket itself to check for a recent private note. A waiting request can still be out of date.
 
 Zendesk refuses a write when the ticket changed after that last reading, so a note that arrives in
 between stops it. Zendesk counts whole seconds: two changes in the same second can look like one.

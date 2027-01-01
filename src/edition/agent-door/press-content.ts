@@ -6,6 +6,7 @@ import type {EffectGuard} from '../../vendor/agent-base/modules/agent-door/effec
 import type {ToolDefinition} from '../../vendor/agent-base/modules/agent-door/types'
 import {endChoices} from '../../vendor/agent-base/modules/agent-door/standing-end'
 import {digest} from '../../vendor/agent-base/modules/agent-door/execution'
+import {recheck} from './reply-plan'
 import {wordsOf} from './owner-today'
 import {reviewedTicket,type TicketState} from './owner-answers'
 import {ANSWER_TOOL} from './outside-desk-names'
@@ -84,9 +85,12 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
    const snapshot=`SELECT json_array(d.vendor,d.account,d.connected_at,d.author_id,d.author_name,
     t.number,t.opened_at,t.subject,t.customer_hash,t.last_public_id,t.state) AS target ${predicate}`
    const params=[project,String(args.id)]
-   const target=await env.DB.prepare(snapshot).bind(...params).first<string>('target')
-   if(!target)return null
-   return {...display(send,preview,lines),guard:{sql:'('+snapshot+')=?',values:[...params,target]}}
+   const ticket=await env.DB.prepare(`SELECT target,(SELECT at FROM agent_door_audit WHERE id=?) asked FROM (${snapshot})`)
+    .bind(saved.decision_id,...params).first<{target:string;asked:string|null}>()
+   if(!ticket)return null
+   const {target,asked}=ticket,notice=recheck(asked,(args.owed as {by:string|null}|null)?.by??null,now)
+   const dates=[...asked?['Proposed '+asked]:[],...notice?[notice]:[]]
+   return {...display(send,preview,[...dates,...lines]),guard:{sql:'('+snapshot+')=?',values:[...params,target]}}
   }
   if(to.some(recipient=>recipient.includes('@')&&!recipient.includes(': ')))lines.push('HappyToHelp also shows this email as your customer sees it.')
   if(saved.tool!==REPLY_TOOL)return display(send,preview,lines)

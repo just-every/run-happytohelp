@@ -7,7 +7,9 @@ if (form && form.querySelector('[data-send]')) {
   const every = form.querySelector('[data-every]'), fresh = form.querySelector('[data-every-fresh]');
   const open = () => boxes().filter(box => !box.disabled), ticked = () => open().filter(box => box.checked);
   const local = () => open().filter(box => !box.closest('[data-fresh]'));
-  const originals = () => open().filter(box => box.hasAttribute('data-fresh-original'));
+  const today = () => new Date().toISOString().slice(0, 10);
+  let reviewedOn = today();
+  const originals = () => open().filter(box => box.dataset.freshOriginal === today());
   const allChecked = group => group.every(box => box.checked);
   const summary = form.querySelector('[data-selected]'), outcomes = new Map();
   const selected = () => {
@@ -28,7 +30,11 @@ if (form && form.querySelector('[data-send]')) {
       row.setAttribute('data-approval-summary', '');
       const heading = card.querySelector('h2');
       line(heading ? heading.textContent + ' · ' + card.querySelector('[data-to]').textContent : box.parentElement.innerText, 'row-title');
+      const date = card.querySelector('[data-proposed]');
+      if (date) line(date.textContent, 'meta');
       line(card.querySelector(heading ? '[data-reply]' : '.words').textContent, 'words');
+      const check = card.querySelector('[data-recheck]');
+      if (check) line(check.querySelector('strong').textContent, 'notice');
       for (const choice of card.querySelectorAll('[data-plan] > *')) line(choice.textContent, 'state');
       outcomes.set(box, line('', 'row-title'));
       list.append(row);
@@ -115,8 +121,7 @@ if (form && form.querySelector('[data-send]')) {
         const template = document.createElement('template');
         template.innerHTML = result.card;
         const next = template.content.firstElementChild;
-        const expiry = next.querySelector('time');
-        if (zone && expiry) expiry.textContent = new Date(expiry.dateTime).toLocaleString(undefined, {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+        if (zone) for (const stamp of next.querySelectorAll('time')) stamp.textContent = new Date(stamp.dateTime).toLocaleString(undefined, {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
         card.replaceWith(next);
         const note = next.querySelector('[role=status]');
         note.textContent = 'Revision saved. Nothing sent.';
@@ -148,8 +153,20 @@ if (form && form.querySelector('[data-send]')) {
     event.preventDefault();
     if (busy || send.disabled) return;
     const chosen = ticked(), left = open().length - chosen.length;
+    const deskReplies = chosen.filter(box => box.closest('[data-fresh]'));
+    if (deskReplies.length && reviewedOn !== today()) {
+      reviewedOn = today();
+      for (const box of deskReplies) box.checked = false;
+      count();
+      status.textContent = 'The UTC date changed. Nothing sent. Check the dates and terms again, then choose each help desk reply individually.';
+      status.focus();
+      return;
+    }
     lock(true);
-    if (summary) summary.querySelector('h2').textContent = 'Your selected replies';
+    if (summary) {
+      summary.querySelector('h2').textContent = 'Your selected replies';
+      for (const note of summary.querySelectorAll('.notice')) note.remove();
+    }
     for (const box of boxes()) box.disabled = true;
     let approved = 0, unknown = 0;
     for (const [at, box] of chosen.entries()) {

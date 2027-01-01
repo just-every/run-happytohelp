@@ -55,7 +55,7 @@ export function answerTool(env:Env):ToolDefinition{
   authority[nativeAgentAuthority].operationId=ctx.operationId
   bind?.(authority)
   await requireReplyRule(env,args,authority)
-  const done=await writeOnce(env,ctx,authority,desk,now,row.author_id,{ticket,kind:'answer',base:String(args.last_message_id),content,body:content,restsOn:JSON.stringify({...grounds,then:args.then??'unchanged',owed:args.owed??null,author:row.author_id,before:now.thread.ticket.status_code}),known:[]},
+  const done=await writeOnce(env,ctx,authority,desk,now,row.author_id,{ticket,kind:'answer',base:String(args.last_message_id),content,body:content,restsOn:JSON.stringify({...grounds,then:args.then??'unchanged',owed:args.owed??null,...args.owed&&ctx.consent?{owed_access:[ctx.clientId,ctx.consent]}:{},author:row.author_id,before:now.thread.ticket.status_code}),known:[]},
    [...moneySaid(env,ctx,args,{projectId:actor.projectId,tool:ANSWER_TOOL,target:{type:'outside_ticket',id:ticket.id}},{sql:'EXISTS(SELECT 1 FROM outside_writes WHERE id=?)',params:[ctx.operationId]}),...markKind(env,actor.projectId,args,ctx,{write:ctx.operationId})])
   const answer=written(done,ticket,row.vendor)
   return {result:{answer,operation:ctx.operationId},resources:[{uri:`happytohelp://projects/${actor.projectId}/operations/${ctx.operationId}`,name:'Native operation'}]}

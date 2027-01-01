@@ -2,6 +2,11 @@ import type {Env} from '../../platform/env'
 import {INSTALLER_TOKEN} from '../../vendor/agent-base/modules/agent-door/installer-grants'
 import {registry} from '../../vendor/agent-base/modules/agent-door/registry'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/types'
+import {ANSWER_TOOL} from './outside-desk-names'
+import {TOGETHER_PAGE,freshTicket} from './together'
+import {ownAnswer} from './freshdesk-review'
+import type {SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
+import {toolResult} from '../../vendor/agent-base/modules/agent-door/wire'
 import {markAsked} from './answer-kinds'
 import {explainArguments} from './refusals'
 import {PLAN_TOOL,planStillRunning} from './plan-repeat'
@@ -9,7 +14,7 @@ import {heldWords,todayRequest} from './reply-permission'
 import {DRAFT_TOOL,sourcesForAgent,sourceWords,type Caller} from './draft-sources'
 
 type Fields=Record<string,unknown>
-interface Rpc {id?:unknown;method?:string;params?:{name?:unknown;arguments?:unknown;requestState?:unknown}}
+interface Rpc {id?:unknown;method?:string;params?:{_meta?:Fields;name?:unknown;arguments?:unknown;requestState?:unknown}}
 interface Result {resultType?:string;instructions?:string;isError?:boolean;content?:{type:string;text?:string}[];structuredContent?:unknown
  inputRequests?:{approval?:{params?:{message?:string}}};_meta?:Fields}
 
@@ -22,8 +27,8 @@ const reasons:Readonly<Record<string,Fields>>={
  approval_superseded_by_standing:{reason:'This call was not run. The owner\'s yes to another call of this kind covers it now. Read the ticket again and make this call with a new idempotency_key. It then runs without asking.'},
 }
 
-/** The door's answer with the words an agent needs to go on. The shared door decides and records; this adds only words
- * to an answer it has already given. An installer grant keeps the exact approval envelope its caller validates. */
+/** The door's answer with the words an agent needs to go on. The shared door decides and records; this presents the result
+ * and lets Claude Code queue a held Freshdesk answer. An installer grant keeps the exact approval envelope its caller validates. */
 export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Request,response:Response,caller?:Caller){
  const token=request.headers.get('Authorization')?.match(/^Bearer[ \t]+([^\s]+)$/i)?.[1]
  if(response.status!==200||response.headers.get('Content-Type')?.split(';')[0]!=='application/json')return response
@@ -44,25 +49,38 @@ export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Reque
   result.instructions+=' '+start
   return Response.json(body,response)
  }
- const error=result._meta?.[errorKey] as Fields&{code?:string;approval?:{id:string}}|undefined
+ let error=result._meta?.[errorKey] as Fields&{code?:string;approval?:{id:string}}|undefined
  const approval=(result._meta?.[approvalKey]??error?.approval) as {id:string}|undefined
  if(approval){
   if(token&&INSTALLER_TOKEN.test(token))return response
   if(typeof (rpc.params?.arguments as Fields|undefined)?.kind==='string')await markAsked(env,approval.id)
-  const request=await todayRequest(env,options,approval.id),words=await heldWords(env,options.origin,approval.id,!!request)
+  const today=await todayRequest(env,options,approval.id),words=await heldWords(env,options.origin,approval.id,!!today)
   if(!words)return response
+  // Claude Code holds the rest of the answers behind a URL dialog. For a single-use
+  // Freshdesk answer on the owner's own key, return the usual pending result directly.
+  const client=rpc.params?._meta?.['io.modelcontextprotocol/clientInfo'] as Fields|undefined
+  if(!today&&rpc.params?.name===ANSWER_TOOL&&client?.name==='claude-code'&&result.resultType==='input_required'){
+   const held=await freshTicket(env,approval.id)
+   const saved:SavedApproval|null=held&&JSON.parse(held.saved)
+   if(saved&&ownAnswer(saved)){
+    Object.assign(result,toolResult(saved.result,'2026-07-28',undefined,saved.result.requestState))
+    delete result.inputRequests
+    error=result._meta![errorKey] as Fields
+    words.tell_owner=`Leave the other drafts for review too, then give the owner this link once: ${options.origin}${TOGETHER_PAGE} . This request: ${saved.result.approval!.url} .`
+   }
+  }
   const sources=await sourcesForAgent(env,caller?.(),String(rpc.params?.name),rpc.params?.arguments as Fields)
   const text=[...Object.values(words),...sources?[sourceWords(sources)]:[]].filter(Boolean).join(' ')
   result._meta![wordsKey]=sources?{...words,sources}:words
   if(result.inputRequests?.approval?.params)result.inputRequests.approval.params.message=text
   // The current protocol carries no error; older ones carry the hold as one.
-  if(request&&error)error.business_request=request
-  else if(request)result._meta![requestKey]=request
+  if(today&&error)error.business_request=today
+  else if(today)result._meta![requestKey]=today
   // Not every client shows its agent the metadata, so the text carries what is to be passed on as well.
-  const carried=request?{business_request:request}:{}
+  const carried=today?{business_request:today}:{}
   // The link comes first: when its owner declines the question, Claude Code passes on only the first 200 characters.
   const {tell_owner,...rest}=words
-  result.content=error?merged(result.content,{tell_owner,...rest,...(sources?{sources}:{}),...carried}):[{type:'text',text},...(request?[{type:'text',text:JSON.stringify(carried)}]:[])]
+  result.content=error?merged(result.content,{tell_owner,...rest,...(sources?{sources}:{}),...carried}):[{type:'text',text},...(today?[{type:'text',text:JSON.stringify(carried)}]:[])]
   return Response.json(body,response)
  }
  if(!error&&rpc.params?.name===DRAFT_TOOL&&result.structuredContent){

@@ -27,6 +27,7 @@ import {kindOfStanding} from './kind-policy'
 import {noteOpened,withOpened,withRunsOut} from './opened-requests'
 import {withTimePassed} from './runs-out-page'
 import {TOGETHER_PAGE} from './together'
+import {reviseAnswer} from './freshdesk-review'
 import {withOwnLines} from './request-lines'
 import {replyToShown} from './external-tools'
 import {draftExecutionReceipt}from './draft-execution-receipt'
@@ -107,6 +108,7 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  if(approvalId)options.people=approvalPeople(env,options.people,request,approvalId)
  options.companyPolicy=holdForOwner(options)
  options=await underAccess(env,options)
+ if(path===TOGETHER_PAGE&&request.method==='POST'&&!owner)return reviseAnswer(env,options,request)
  if(path===PRESS_PATH)return nativePress(env,options,request,'press')
  if(path===NATIVE_APPROVAL_READ_PATH&&request.headers.get(PRESS_HEADER)==='v1')return nativePress(env,options,request,'read')
  const shownId=approvalId??(request.method==='GET'?/^\/agents\/(?:api\/)?approvals\/([^/]+)$/.exec(path)?.[1]:undefined)

@@ -12,6 +12,7 @@ import {notifyColleague} from './notify-colleague.mjs'
 import {deskWatchReturnJourney} from './desk-watch-return.mjs'
 import {deskWatchStatusJourney} from './desk-watch-status.mjs'
 import {playedFreshdesk} from './played-freshdesk.mjs'
+import {reviseOwnAnswer} from './own-answers.mjs'
 
 /** The assistant can compose in its own chat from one numbered read. Even a request to save a question must stay off the desk. */
 async function firstRead({app,played,number,call,look}){
@@ -129,6 +130,7 @@ export async function ownKeyKeptDeskJourney(){
   assert.equal((await call(look,'outside_desk.list')).refused,'insufficient_scope');assert.equal(await time(),undefined);assert.deepEqual(Object.keys(await namedDesk(call,look)),['desk','meaning'],'a desk it may not read has no count');assert.match((await owner('/agents/keys')).data,/data-own-key-older/)
   await owner('/agents/api/pause',{paused:true});assert.equal((await call(work,'outside_desk.list')).refused,'agents_paused');await owner('/agents/api/pause',{paused:false})
   await owner(`/agents/api/agents/${encodeURIComponent(work.agent)}/revoke`,{});assert.equal((await call(work,'outside_desk.list')).refused,401)
+  await reviseOwnAnswer({app,played,owner,document,make,call,sync})
   assert.deepEqual(played.unexpected,[])
  }finally{for(const end of ends)await end();await app.close()}
 }

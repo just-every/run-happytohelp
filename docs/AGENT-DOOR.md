@@ -650,6 +650,11 @@ new, is listed to open on its own page.
 
 For thirty bills, make thirty calls, each with its own file, and give the owner that one address.
 
+[Freshdesk replies](keep-your-desk.md#review-freshdesk-replies-together) from the owner's
+own key can appear here too, even when only one waits. **Tick all** applies only to
+local mail. The owner chooses each Freshdesk reply separately. After an edit the original
+is rejected. The replacement needs its own approval. Check each result before acting again.
+
 ### What became of an approved mail
 
 **Approved** on the page of a request says that the owner's yes was carried out. It does not say that the mail left. Under
@@ -2307,8 +2312,18 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    observed before closure. `waiting` means the result is pending. Older rules still apply until
    removed. Have a person check them on **Your help desk**.
 
-**What asks the owner.** `answer` reaches a customer. Its surface is
-`happytohelp.outside_desk.answer.customer`, a kind of its own: the owner's yes to it lasts 90 days,
+**When you use the owner's own key with Freshdesk.** For an eligible one-use
+`happytohelp.outside_desk.answer`, Claude Code can get `approval_required` straight
+away with the individual link and a [shared review link](keep-your-desk.md#review-freshdesk-replies-together).
+The reply is waiting. Finish preparing the others the owner asked for, then give the owner
+the shared link once. Other clients keep the [usual approval exchange](#who-lets-an-answer-go).
+Check each request separately by its approval ID. An edit leaves the first request
+rejected and creates a separate request for the correction. Never repeat a rejected
+promise under a fresh key. If the save or a send was interrupted, check **Agents**
+and the live ticket with the owner first.
+
+**For an agent signed in by the Business**, `answer` reaches a customer. Its surface is
+`happytohelp.outside_desk.answer.customer`, a kind of its own. The owner's standing approval can last 90 days,
 or 30 or 365 if he chooses so, and does not cover replies here, nor the other way round. Money goes
 by [Money needs the owner's own yes](#money-needs-the-owners-own-yes), with `money` and `ask_owner` as
 for a reply: your answer in `money` decides, a sum in no published article asks him, and

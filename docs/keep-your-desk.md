@@ -81,7 +81,8 @@ team. Never infer delivery from the ticket or automatically resend an old reply.
 - For each wait it reads the ticket and looks up how you answered the same question before.
 - With work permission it can leave a private note. You or a teammate send it, change
   it or throw it away, in your own desk.
-- With a Run Edit Run Business, and if you say yes, it sends the answer to the customer itself.
+- With **Look, work and ask** or a Run Edit Run Business, it can send customer replies
+  under your policy. You can [review Freshdesk replies together](#review-freshdesk-replies-together).
 - When somebody changes a note before sending it, your agent can keep a rule from that.
 - You see counts of all this, and how long customers waited before and since.
 
@@ -257,6 +258,38 @@ follow up and when, even if the list empties. Have a person check the ticket unt
 may receive the entire note by email.
 Teammates can see it and Freshdesk rules can notify them even when local mail is off. A person still
 sends the customer reply.
+
+### Review Freshdesk replies together
+
+When a customer asks for a replacement, read what your agent promised. If nobody has
+checked stock, you might change “We'll send a replacement” to “We'll send a replacement
+if it's in stock.” Assign someone to check stock and follow up.
+
+1. Use the review link from your agent or open **Agents → Waiting for approval** and choose **Review**.
+   This page is for the owner reviewing individual Freshdesk replies held for one use
+   from their own **Look, work and ask** key. Keep **Ask first** if you want to read each reply.
+   The page changes no policy. A rule that already allows automatic replies can still send them.
+2. Check the ticket number, name, address, public messages since the last company reply
+   and **Public reply**. Read **Private** for warnings and sources. Check the full ticket
+   in Freshdesk if anything is missing. Only the public reply goes to the customer.
+3. **Decline** ends that request. **Edit** clears its tick. **Cancel** drops the edit.
+   **Save for review** rejects the original and asks again with the new words. It sends
+   nothing. Read the revised reply and tick it separately, even if you chose the original.
+4. Tick each Freshdesk reply you want to send. **Tick all** selects only local mail.
+   Leave undecided replies unticked. Choose **Send selected replies** and keep the page
+   open. Each choice applies once to that request. It grants no permission for later tickets.
+
+**Coming back after a break?** Check **Agents** and the ticket before doing anything twice.
+The old link stays rejected after a successful edit. The correction waits for its own yes.
+If saving stops between rejecting the original and creating the new request, only the
+rejection may remain. Keep a private copy of your edits, check for a new request and
+ask for a fresh draft only if needed.
+
+**Check each result.** HappyToHelp submits one approval at a time. Some can finish while
+others fail or still wait. A changed ticket, an expired request or a missing permission
+can prevent approval. Some requests need their own page. Check the public reply in
+Freshdesk and the delivery record before relying on it. Never resend an uncertain reply.
+A change at Freshdesk can still arrive between the last check and the write.
 
 ### Check for follow-up
 

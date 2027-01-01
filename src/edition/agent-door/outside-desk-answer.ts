@@ -2,9 +2,10 @@ import type {Env} from '../../platform/env'
 import {nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
 import {spokenOnTicket} from '../../modules/conversations/money/ticket'
 import type {OutsideDesk} from '../../modules/outside-desk/contract'
-import {vendorName} from '../../modules/outside-desk/store'
+import {runningSql,vendorName} from '../../modules/outside-desk/store'
 import {plainText} from '../../modules/outside-desk/words'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
+import {isOwnKeyAgent} from '../../vendor/agent-base/modules/agent-door/own-keys'
 import {askOwnerInput,askOwnerItems,markToAsk,requireOwnerYes} from './ask-owner'
 import {askForKindInput,kindInput,kindItems,nameKind} from './answer-kind-names'
 import {markKind} from './answer-kinds'
@@ -41,6 +42,9 @@ export function answerTool(env:Env):ToolDefinition{
   requireMoneySaid(args,ctx)
   // Who asked was looked up for the classes a moment ago. The commit itself asserts it once more.
   const now=snapshot(args),{actor,row,ticket,desk,grounds,content}=now,authority=await sendAuthority(env,actor,ctx,ANSWER_TOOL,'conversations.reply')
+  // A personal key has no Business consent. Check Stop in the write itself, even
+  // when the owner opened the approval before the stop arrived.
+  if(row.vendor==='freshdesk'&&isOwnKeyAgent(ctx.agent.id))authority[nativeAgentAuthority].sql+=' AND '+runningSql
   // The admission's stable identity lets the door recover a lost response from the native receipt.
   authority[nativeAgentAuthority].operationId=ctx.operationId
   bind?.(authority)

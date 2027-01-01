@@ -33,7 +33,7 @@ async function candidates(desk:OutsideDesk,vendor:Vendor,scope:FollowUp,offset:n
 
 /** Only the current active connection, before and after asking the provider. Never
  * open a suppressed number or return a new observation after its erasure. */
-async function excluded(env:Env,row:DeskRow,numbers:string[],generation:number){
+export async function excluded(env:Env,row:DeskRow,numbers:string[],generation:number){
  const same=sameDesk(row)
  const found=await env.DB.prepare(`SELECT (SELECT json_group_array(t.number) FROM outside_tickets t
   WHERE t.project_id=d.project_id AND t.state='erased' AND t.number IN (SELECT value FROM json_each(?))) suppressed

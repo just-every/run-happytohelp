@@ -1,4 +1,5 @@
 import {DeskError,isDenied,openPages,peopleOf,readable,searchSize,searchUntil,statusPage,type DeskMessage,type DeskReviewer,type DeskTicket,type OutsideDesk} from './contract'
+import {freshdeskHistory} from './freshdesk-history'
 import {deskApi,time} from './desk-fetch'
 import {freshdeskReviewers,separateFromCustomer} from './freshdesk-reviewers'
 import {earlierAnswers,type Other} from './earlier'
@@ -34,7 +35,7 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
  }
  /** Freshdesk's own number for who asked. Never a name or an address, and two tickets without one have nobody in common. */
  const requester=(row:any):number|null=>Number.isSafeInteger(row?.requester_id)&&row.requester_id>0?row.requester_id:null
- async function messages(number:string,row:any,openOnly=false){
+ async function conversations(number:string,openOnly=false){
   // Oldest first in pages of thirty. The newest page is the one that counts, so a thread that has more than ten is left to people.
   const all:any[]=[]
   let more=true
@@ -45,6 +46,10 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
    all.push(...next);more=next.length===30
   }
   if(more)throw new DeskError('desk_too_long')
+  return all
+ }
+ async function messages(number:string,row:any,openOnly=false){
+  const all=await conversations(number,openOnly)
   const name=row.requester?.name??null
   return {cut:false,separateFromCustomer:(person:DeskReviewer)=>String(row.id)===number&&separateFromCustomer(row,all,person),messages:[
    {id:'0',from:'customer' as const,author:name,author_id:row.requester_id?String(row.requester_id):null,public:true,text:String(row.description_text??''),at:time(row.created_at)},
@@ -58,6 +63,7 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
 
  return {
   conditional:false,
+  customerHistory:freshdeskHistory({origin,read,conversations,spent:api.spent,left:api.left}),
   many,
   dear:11,
   spent:api.spent,

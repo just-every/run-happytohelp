@@ -37,6 +37,7 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   if(!waits)writes(entry,agents[index%2],topic.answer,{status:index%2?numbers.closed:numbers.resolved},at+(20+index*37%600)*minute)
  }
  const whole=({record,text})=>({...record,description:text,description_text:text})
+ const requester=({requester_id})=>{const {id,name,email}=people.get(requester_id);return {id,name,email,mobile:null,phone:null}}
  const agent=id=>{const {name,email}=people.get(id);return {id,available:true,occasional:false,ticket_scope:1,type:'support_agent',contact:{name,email,active:true}}}
 
  async function route(request,url){
@@ -68,8 +69,8 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
     return json(writes(entry,user_id,body,{shown:!hidden}),201)
    }
    if(single[2]){takes('page','per_page');return page(entry.items,100)}
-   takes('include');const {id,name,email}=people.get(entry.record.requester_id)
-   return json({...whole(entry),...(params.get('include')==='requester'?{requester:{id,name,email,mobile:null,phone:null}}:{})})
+   takes('include')
+   return json({...whole(entry),...(params.get('include')==='requester'?{requester:requester(entry.record)}:{})})
   }
   assert.equal(method,'GET')
   if(path==='search/tickets'){
@@ -78,9 +79,12 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
    const until=now()-lagMs,rows=seen().map(entry=>({...entry,seen:entry.indexed.findLast(({at})=>at<=until)})).filter(({seen})=>seen?.status===Number(status[1])).map(({record,text,seen})=>({text,record:{...record,status:seen.status,updated_at:seen.updated_at}})).reverse();return json({total:rows.length,results:rows.slice(from,from+30).map(whole)})
   }
   if(path==='tickets'){
-   takes('updated_since','order_by','order_type','per_page','page','include','requester_id');const by=params.get('order_by')??'created_at',way=params.get('order_type')==='asc'?1:-1,since=Date.parse(params.get('updated_since'))
+   takes('updated_since','order_by','order_type','per_page','page','include','requester_id','email');const by=params.get('order_by')??'created_at',way=params.get('order_type')==='asc'?1:-1,since=Date.parse(params.get('updated_since'))
    assert.ok(['created_at','updated_at'].includes(by));assert.ok(Number.isFinite(since),'updated_since is a time')
-   return page(seen().filter(({record})=>Date.parse(record.updated_at)>=since&&(!params.has('requester_id')||String(record.requester_id)===params.get('requester_id'))).sort((a,b)=>way*(a.record[by].localeCompare(b.record[by])||a.record.id-b.record.id)).map(({record,stats,text})=>({...record,...((params.get('include')??'').includes('stats')?{stats}:{}),...((params.get('include')??'').includes('description')?{description:text,description_text:text}:{})})),100)
+   return page(seen().filter(({record})=>Date.parse(record.updated_at)>=since&&
+    (!params.has('email')||requester(record).email===params.get('email'))&&(!params.has('requester_id')||String(record.requester_id)===params.get('requester_id'))).sort((a,b)=>way*(a.record[by].localeCompare(b.record[by])||a.record.id-b.record.id)).map(({record,stats,text})=>({...record,
+     ...((params.get('include')??'').includes('requester')?{requester:requester(record)}:{}),
+     ...((params.get('include')??'').includes('stats')?{stats}:{}),...((params.get('include')??'').includes('description')?{description:text,description_text:text}:{})})),100)
   }
   if(path==='agents/me'){takes();return json(agent(me))}
   if(path==='agents'){
@@ -107,6 +111,7 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   secrets:()=>[key,adminKey].flatMap(own=>[own,btoa(own+':X')]),
   /** The ticket goes to a group that the plain agent is not in, or comes back from it. */
   moves(id,away=true){const entry=get(id);if(away)elsewhere.add(entry.record.id);else elsewhere.delete(entry.record.id);entry.record.updated_at=iso(now());indexes(entry,now())},
+  renameCustomer(id,name){people.get(get(id).record.requester_id).name=name},
   customerOpens:(subject,text,customer=0)=>opens(contacts[customer],subject,text).record.id,
   customerWrites(id,text){const entry=get(id);writes(entry,entry.record.requester_id,text,{status:numbers.open})},
   /** The same, and `updated_at` stays as it was. Freshdesk's reference does not say whether that can be. */

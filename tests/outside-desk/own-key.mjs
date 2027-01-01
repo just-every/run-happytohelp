@@ -12,6 +12,7 @@ import {notifyColleague} from './notify-colleague.mjs'
 import {deskWatchReturnJourney} from './desk-watch-return.mjs'
 import {deskWatchStatusJourney} from './desk-watch-status.mjs'
 import {playedFreshdesk} from './played-freshdesk.mjs'
+import {answeredCustomer} from './answered-customer.mjs'
 import {reviseOwnAnswer} from './own-answers.mjs'
 
 /** The assistant can compose in its own chat from one numbered read. Even a request to save a question must stay off the desk. */
@@ -76,6 +77,7 @@ export async function ownKeyKeptDeskJourney(){
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{}}}}});return data.result?.structuredContent??{refused:data.error?.data?.code??data.result?._meta?.['com.runeditrun/error']?.code??status}}
   const desk=await namedDesk(call,look);assert.deepEqual([desk.desk,desk.saved_waits],['Freshdesk',(await call(look,'outside_desk.list')).waiting_total]);assert.match(desk.meaning,/happytohelp\.outside_desk\.list/)
   await firstRead({app,played,number:sample,call,look})
+  await answeredCustomer({app,played,call,look,make})
   await handoff({app,played,owner,desks,call,look,setTime:at=>{providerTime=at}})
   const work=await make('work')
   await draftOrder({app,played,owner,desks,call,work,setTime:at=>{providerTime=at}})

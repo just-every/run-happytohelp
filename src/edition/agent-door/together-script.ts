@@ -3,18 +3,28 @@
 export const togetherScript=`
 const form = document.querySelector('[data-together]');
 if (form && form.querySelector('[data-send]')) {
-  const boxes = () => [...form.querySelectorAll('[data-mail]')], send = form.querySelector('[data-send]'), every = form.querySelector('[data-every]');
+  const boxes = () => [...form.querySelectorAll('[data-mail]')], send = form.querySelector('[data-send]');
+  const every = form.querySelector('[data-every]'), fresh = form.querySelector('[data-every-fresh]');
   const open = () => boxes().filter(box => !box.disabled), ticked = () => open().filter(box => box.checked);
   const local = () => open().filter(box => !box.closest('[data-fresh]'));
+  const originals = () => open().filter(box => box.hasAttribute('data-fresh-original'));
+  const allChecked = group => group.every(box => box.checked);
   let busy = false;
   const count = () => {
     const many = ticked().length, here = local();
-    send.textContent = form.querySelector('[data-fresh]') ? (many ? 'Send ' + many + (many === 1 ? ' selected reply' : ' selected replies') : 'Send selected replies')
+    send.textContent = fresh ? (many ? 'Send ' + many + (many === 1 ? ' selected reply' : ' selected replies') : 'Send selected replies')
       : many === 1 ? 'Send the 1 ticked mail' : 'Send the ' + many + ' ticked mails';
     send.disabled = busy || !many || !!form.querySelector('[data-editor]:not([hidden])');
-    every.textContent = (here.every(box => box.checked) ? 'Untick all' : 'Tick all ' + here.length) + (form.querySelector('[data-fresh]') ? ' local mails' : '');
+    every.textContent = fresh && here.length === 1 ? (here[0].checked ? 'Untick' : 'Tick') + ' 1 local mail'
+      : (allChecked(here) ? 'Untick all' : 'Tick all ' + here.length) + (fresh ? ' local mails' : '');
     every.hidden = !here.length;
     every.disabled = busy;
+    if (fresh) {
+      const group = originals(), n = group.length;
+      fresh.textContent = (allChecked(group) ? 'Deselect ' : 'Select ') + (n === 1 ? '1 unedited Freshdesk reply' : 'all ' + n + ' unedited Freshdesk replies');
+      fresh.hidden = !n;
+      fresh.disabled = busy;
+    }
   };
   const lock = value => {
     busy = value;
@@ -31,11 +41,13 @@ if (form && form.querySelector('[data-send]')) {
     count();
   });
   form.addEventListener('change', count);
-  every.addEventListener('click', () => {
-    const here = local(), to = !here.every(box => box.checked);
-    for (const box of here) box.checked = to;
+  const toggle = group => {
+    const to = !allChecked(group);
+    for (const box of group) box.checked = to;
     count();
-  });
+  };
+  every.addEventListener('click', () => toggle(local()));
+  fresh?.addEventListener('click', () => toggle(originals()));
   form.addEventListener('click', async event => {
     const button = event.target.closest('button'), card = button?.closest('[data-fresh]');
     if (!card || busy) return;
@@ -110,7 +122,10 @@ if (form && form.querySelector('[data-send]')) {
         const {ok, result: answer} = await post(path(box) + '/approve' + (seen === undefined ? '' : '?seen=' + encodeURIComponent(seen)), body);
         done = ok && answer.approval?.state === 'executed';
         lost = answer.approval?.state === 'refused' && answer.approval.code === 'execution_failed';
-        why = done ? '' : messages[answer.code || answer.approval?.code] || (answer.approval?.state === 'refused' ? 'Something about this mail or its customer changed. Ask for a new draft.' : '');
+        const code = answer.code || answer.approval?.code;
+        if (box.closest('[data-fresh]') && ['revision_conflict', 'approval_effect_changed'].includes(code)) {
+          why = 'This approval no longer matches. Check the ticket in Freshdesk and review the current request before trying again.';
+        } else why = messages[code] || (answer.approval?.state === 'refused' ? 'Something about this mail or its customer changed. Ask for a new draft.' : '');
       } catch { lost = true; }
       if (done) {
         approved++;
@@ -121,7 +136,9 @@ if (form && form.querySelector('[data-send]')) {
       else if (lost) { unknown++; said.textContent = 'Nobody can say from here whether it was sent. Open its request before you do anything else.'; }
       else said.textContent = why || 'Open this request to check its status before doing anything else.';
     }
-    status.textContent = 'You approved ' + (approved === chosen.length ? (approved === 1 ? 'the ticked mail.' : 'all ' + approved + ' ticked mails.') : approved + ' of ' + chosen.length + '. The others say why not.') + (unknown ? ' Look at those first where nobody can say whether it was sent.' : '');
+    status.textContent = fresh
+      ? 'Approved ' + approved + ' of ' + chosen.length + ' selected. Check each result.' + (unknown ? ' Check uncertain sends first.' : '')
+      : 'You approved ' + (approved === chosen.length ? (approved === 1 ? 'the ticked mail.' : 'all ' + approved + ' ticked mails.') : approved + ' of ' + chosen.length + '. The others say why not.') + (unknown ? ' Look at those first where nobody can say whether it was sent.' : '');
     status.focus();
     form.querySelector('[data-after]').hidden = false;
     form.querySelector('[data-after]').firstElementChild.textContent = left ? 'You left ' + left + ' unticked. They still wait.' : '';

@@ -79,6 +79,7 @@ team. Never infer delivery from the ticket or automatically resend an old reply.
 - Your agent sees up to 100 known waits, longest first, and how much of the desk was checked.
 - You can [check for follow-up](#check-for-follow-up) even if you have no ticket numbers and the list is empty.
 - For each wait it reads the ticket and looks up how you answered the same question before.
+- With your own key you can [find what you told a Freshdesk customer](#find-a-customers-earlier-replies) by name or email.
 - With work permission it can leave a private note. You or a teammate send it, change
   it or throw it away, in your own desk.
 - With **Look, work and ask** or a Run Edit Run Business, it can send customer replies
@@ -259,6 +260,20 @@ may receive the entire note by email.
 Teammates can see it and Freshdesk rules can notify them even when local mail is off. A person still
 sends the customer reply.
 
+### Find a customer's earlier replies
+
+You can ask your own agent about a finished ticket even if you have lost the number.
+For example, ask “Has Sam Reed written to us in Freshdesk? What did we tell them?
+Show me the tickets and the dates. Don't send anything.” A current **Look only** key
+with access to the desk is enough.
+
+Give the full name or email address. If two requesters share a name, your agent needs
+the address. Confirm who the customer is before relying on the answer. Other people
+can share a mailbox. [The lookup](AGENT-DOOR.md#find-earlier-freshdesk-replies)
+shows public replies without staff notes. It covers only visible tickets updated in
+the last 90 days. A busy desk can exceed the search limit. Check Freshdesk for older
+or missing replies. A posted reply cannot tell you whether the customer received it.
+
 ### Review Freshdesk replies together
 
 When a customer asks for a replacement, read what your agent promised. If nobody has
@@ -275,9 +290,11 @@ if it's in stock.” Assign someone to check stock and follow up.
 3. **Decline** ends that request. **Edit** clears its tick. **Cancel** drops the edit.
    **Save for review** rejects the original and asks again with the new words. It sends
    nothing. Read the revised reply and tick it separately, even if you chose the original.
-4. Tick each Freshdesk reply you want to send. **Tick all** selects only local mail.
-   Leave undecided replies unticked. Choose **Send selected replies** and keep the page
-   open. Each choice applies once to that request. It grants no permission for later tickets.
+4. Tick replies individually or choose **Select all** for the unedited Freshdesk
+   replies on this page. Untick exceptions. **Tick all** for local mail is separate.
+   Neither choice adds a later request or selects a revision. Nothing is sent yet.
+5. Check the selected replies and the count on **Send**. Press it to confirm those
+   replies once and keep the page open. Unticked replies wait. No future reply is approved.
 
 **Coming back after a break?** Check **Agents** and the ticket before doing anything twice.
 The old link stays rejected after a successful edit. The correction waits for its own yes.
@@ -389,7 +406,7 @@ chosen staff address with eligible notes.
 
 | To | What | When |
 | --- | --- | --- |
-| Freshdesk | Your Freshdesk key, which ticket is asked for, and your agent's notes | Every minute, and when your agent works |
+| Freshdesk | Your Freshdesk key, which ticket is asked for, an email address if you search by address, and your agent's notes | Every minute, and when your agent works |
 | Each [job card service you choose](#let-your-agent-check-a-job-card) | A request for its tool list, then the desk ticket number on a lookup. Your model can see the returned card, including one from a local file | Only with your permission. Discovery at setup and before work, lookup on request |
 | Whoever runs your agent's model, such as Anthropic or OpenAI | What your agent reads: tickets, customers' names and email addresses, earlier answers to other customers and your team's private notes | Whenever your agent works, also when the timer starts it |
 | Where the programs come from, such as runeditrun.com, GitHub, npm and Cloudflare | Requests for downloads, for the newest version and for details of your internet connection. Nothing from your desk | When you install, start or update |
@@ -1099,7 +1116,7 @@ It has eight tools:
 | Tool | What it does |
 | --- | --- |
 | `happytohelp.outside_desk.list` | Lists up to 100 known waits, longest first, with the search coverage, your rules, later replies that differed from drafts, what became of answers that waited for your yes, and the record of each kind of answer. With `follow_up` it returns a separate [public view](#check-for-follow-up) |
-| `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules, also one you name by its number |
+| `happytohelp.outside_desk.read` | Reads a ticket by ID or number with private notes and rules. With your own key, a separate search by customer finds public replies in Freshdesk |
 | `happytohelp.outside_desk.earlier` | Finds up to eight tickets by words on which your team answered, finished or not, the best match first, also the last ones of the same customer, with every answer your team gave on each and, apart from them, your team's private notes there. It says how far it looked, and which other tickets were answered lately |
 | `happytohelp.outside_desk.draft` | Leaves one private note on the ticket: a reply that you can send, with a question to your team above it when something is missing |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
@@ -1238,6 +1255,10 @@ There is room for 100 rules.
 
 With a **Look, work and ask** key, approval covers just the words you see. Only
 [a rule you save for sending outside](AGENT-DOOR.md#let-your-own-agent-in-with-a-key) can let ordinary replies go without asking.
+Without a Business, you cannot approve one kind of answer for the future. Under
+**Agents → Agent policy**, **Allow** for **Sending outside the company** can also
+allow other external messages. Keep **Ask first** to review each one. Answers your
+agent marks with `ask_owner` still wait for you.
 
 For an agent signed in by your Business, the first answer waits for you. You see the customer, the ticket,
 the exact words, the name they go out in and what they rest on. The words go out only after your
@@ -1249,7 +1270,7 @@ back on the **Agents** page at any time, and it ends when the desk is disconnect
 replies to tickets that HappyToHelp keeps itself, and a yes to those does not cover your other desk. If
 your company's policy asks each time, limits messages to customers or blocks them, the policy decides.
 
-**Or a yes to one kind of answer.** Your agent can say of an answer what kind it is, in its own words,
+**With a Business you can also approve one kind of answer.** Your agent can say of an answer what kind it is, in its own words,
 such as “How to reset a password”. When you sent several of a kind as it wrote them, it can ask once
 whether it may send that kind itself. The page then shows what HappyToHelp counted, not what your
 agent claims. For private drafts, those counts compare wording with a clearly later reply. Matching

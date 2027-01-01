@@ -86,11 +86,16 @@ export async function togetherPage(env:Env,rt:Runtime,request:Request,person:Per
    ${own.length?`<ul class="items">${own.map(item).join('')}</ul>`:''}<details open><summary aria-label="${escape('The whole email to '+about(row))}">The whole email</summary><div class="words">${mailText(row.text)}</div></details>
    <p class="meta"><a href="/agents/approvals/${encodeURIComponent(row.id)}" aria-label="${escape('Open the request for '+about(row))}">Open this request</a> · expires ${time(row.expires)}</p><p id="said-${id}" role="status"></p></li>`
  }).join('')
- const intro=fresh?'Choose each reply separately. Your approval sends only the selected words, once.':
+ const intro=fresh?'Check each recipient and public reply. Your approval sends only the selected words, once.':
   'Each mail stands here as it leaves.'+(open?' Tick those you want to send, and press once. The others keep waiting.':'')
  return page(`<p>${intro}</p>
   ${same.length?`<section aria-labelledby="same-title"><h2 id="same-title">The same for all ${rows.length}</h2><ul class="items">${same.map(item).join('')}</ul></section>`:''}
   <form data-together><section aria-label="Mails"><ul class="stack">${list}</ul></section>
-  ${open?`<section aria-label="Your answer"><p>${fresh?'Unticked replies keep waiting.':'Your yes sends the ticked mails exactly as they stand above, each to the address beside its tick, and no other mail.'}</p><div class="actions"><button type="button" class="secondary" data-every hidden>Tick all ${rows.length}</button><button type="submit" data-send disabled>Send the ticked mails</button></div>
+  ${open?`<section aria-label="Your answer"><p>${fresh?'Select all applies only to unedited Freshdesk replies on this page. Choose revised replies individually. Unticked replies keep waiting.':'Your yes sends the ticked mails exactly as they stand above, each to the address beside its tick, and no other mail.'}</p>
+  <div class="actions">
+   ${fresh?'<button type="button" class="secondary" data-every-fresh hidden></button>':''}
+   <button type="button" class="secondary" data-every hidden>Tick all ${rows.length}</button>
+   <button type="submit" data-send disabled>Send the ticked mails</button>
+  </div>
   <div data-after hidden><p></p><a href="${TOGETHER_PAGE}">See what still waits</a></div>${more?`<p class="meta">These are the first ${most}. The next ones show once these are answered.</p>`:''}</section>`:''}</form>${proven?'':await askForProof(rt)}${alone}`)
 }

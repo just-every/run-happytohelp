@@ -1,4 +1,5 @@
 import type {Env} from '../../platform/env'
+import {customerHistory,customerInput,historyOutput} from './outside-desk-history'
 import {followUp,validReview} from '../../modules/outside-desk/follow-up'
 import {readState,threadView} from '../../modules/outside-desk/public-thread'
 import {checkInput,checkOutput,checkWaits} from './outside-desk-check'
@@ -102,20 +103,21 @@ async function openThere(env:Env,ctx:ToolContext,id:string){
  const {row,ticket}=await openTicket(env,ctx,id)
  return {row,ticket,now:await threadThere(env,await connectedDesk(env,row),ticket)}
 }
-const readTool=(env:Env)=>reads(env,READ,'Read one ticket in the other desk',`Read now by number or id, with the current rules. Use ${LIST} with follow_up only for a separately requested handoff without numbers. Keep the desk, account and number. Reopen by number after a gap. Compare public messages and times with sender records. Stop on answered, paused, unknown or finished. Check request_resolution even after a human reply. A public acknowledgment can leave a promise due and Pending does not prove contact. Have a person check the deadline and fulfilment. Before drafting, read this number again, including the latest public replies and private notes. Stop if gone, answered or already drafted elsewhere. Never switch tickets. ${untrusted} A message with public false is a private note. When a teammate leaves a decision to the owner, do not decide by a general rule. Only if waiting and allowed, use ${DRAFT} for a question and one safe reply.`,{},
+const readTool=(env:Env)=>reads(env,READ,'Read a ticket or find a Freshdesk customer’s past replies',`For a customer’s history in Freshdesk, use customer alone with their full name or email, even for finished tickets. For work on a ticket, read now by number or id, with the current rules. Use ${LIST} with follow_up only for a separately requested handoff without numbers. Keep the desk, account and number. Reopen by number after a gap. Compare public messages and times with sender records. Stop on answered, paused, unknown or finished. Check request_resolution even after a human reply. A public acknowledgment can leave a promise due and Pending does not prove contact. Have a person check the deadline and fulfilment. Before drafting, read this number again, including the latest public replies and private notes. Stop if gone, answered or already drafted elsewhere. Never switch tickets. ${untrusted} A message with public false is a private note. When a teammate leaves a decision to the owner, do not decide by a general rule. Only if waiting and allowed, use ${DRAFT} for a question and one safe reply.`,{},
  {ticket:object({id:targetId,desk:text,account:text,number:text,url:text,subject:text,checked_at:{type:'integer'},state:{enum:['waiting','answered','paused','finished','unknown'],description:'Answered records public order only. A reply may concern an earlier question. Paused is Pending or Hold even without a reply. Stop unless waiting and authorized.'},
   customer_name:maybe,customer_email:{...maybe,description:'Null without the happytohelp.people.read scope.'},last_message_id:{...maybe,description:'The last public message. A current id and revision alone do not mean a customer is waiting.'},revision:{...text,description:'Pass it on too. It covers other messages and rules, not desk status. It is not a ticket identifier.'},if_it_cannot_wait:cannotWaitSchema as any,
   ...threadFields}),questions:{type:'array',items:object({id:targetId,question:text,asked_at:{type:'integer'},state:{enum:['stands','answered']}}),description:'What you asked the team on this ticket. For a question with a Q reference, a private answer starts with that reference and a colon. Check the latest messages for corrections. A subsequent public answer can settle open questions. Preserve every other standing question.'},
   rules:{...rulesSchema,description:'The rules as they are now. '+rulesSchema.description}},
- async({id,number},ctx)=>{
-  if((id===undefined)===(number===undefined))throw invalidArgument('id','either id or number, one of the two',{number:'2199'})
+ async({id,number,customer},ctx)=>{
+  if([id,number,customer].filter(value=>value!==undefined).length!==1)throw invalidArgument('id','one of id, number or customer',{number:'2199'})
+  if(customer!==undefined)return {history:await customerHistory(env,ctx,customer)}
   const {row,ticket,now:{thread,revision,rules,own}}=number===undefined?await openThere(env,ctx,id):await openNumber(env,ctx,plainNumber(number))
   const people=seesPeople(ctx),view=threadView(row.vendor,thread,people)
   const state=readState(row.vendor,thread)
   return {ticket:{id:ticket.id,desk:vendorName[row.vendor],account:row.account,number:ticket.number,url:ticket.url,subject:thread.ticket.subject,checked_at:Date.now(),state,
    customer_name:thread.customer.name,customer_email:people?thread.customer.email:null,last_message_id:lastPublic(thread)?.id??null,revision,if_it_cannot_wait:cannotWait(vendorName[row.vendor],ticket.number,'ticket '+ticket.number),
    ...view},questions:own.flatMap(note=>{const asked=note.state==='done'&&note.content!==null&&askedIn(note);return asked?[{id:note.id,question:asked.text,asked_at:asked.at,state:questionNow(thread,note,own)}]:[]}).filter(({state})=>state==='stands'||state==='answered').slice(-10),rules:rules.map(shownRule)}
- },{id:outsideId,number:numberInput})
+ },{id:outsideId,number:numberInput,customer:customerInput},{},{history:historyOutput})
 /** The tickets of one search share the room there is, and so do the answers on one ticket: a long one gives way before a short one, and
  * none is left out. */
 const answerRoom={each:4000,ticket:12000,all:36000},askedRoom={each:2000,ticket:6000,all:18000},questionRoom={each:2000,all:12000},lastRoom={each:4000,all:16000}

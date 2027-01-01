@@ -59,13 +59,16 @@ export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Reque
   // Claude Code holds the rest of the answers behind a URL dialog. For a single-use
   // Freshdesk answer on the owner's own key, return the usual pending result directly.
   const client=rpc.params?._meta?.['io.modelcontextprotocol/clientInfo'] as Fields|undefined
-  if(!today&&rpc.params?.name===ANSWER_TOOL&&client?.name==='claude-code'&&result.resultType==='input_required'){
+  if(!today&&rpc.params?.name===ANSWER_TOOL){
    const held=await freshTicket(env,approval.id)
    const saved:SavedApproval|null=held&&JSON.parse(held.saved)
    if(saved&&ownAnswer(saved)){
-    Object.assign(result,toolResult(saved.result,'2026-07-28',undefined,saved.result.requestState))
-    delete result.inputRequests
-    error=result._meta![errorKey] as Fields
+    if(client?.name==='claude-code'&&result.resultType==='input_required'){
+     Object.assign(result,toolResult(saved.result,'2026-07-28',undefined,saved.result.requestState))
+     delete result.inputRequests
+     error=result._meta![errorKey] as Fields
+    }
+    // Every agent hears of the one page, so that the owner gets one link and not one per customer.
     words.tell_owner=`Leave the other drafts for review too, then give the owner this link once: ${options.origin}${TOGETHER_PAGE} . This request: ${saved.result.approval!.url} .`
    }
   }

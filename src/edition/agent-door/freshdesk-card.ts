@@ -26,6 +26,7 @@ export function freshCard(id:string,saved:SavedApproval,customer:Customer,open:b
  const {to,subject,text,lines}=wordsOf(saved),{revision,summary_sha256}=saved
  const who=escape(customer.name??to![0]!),ticket=escape(customer.number)
  const evidence=escape(JSON.stringify({revision,summary_sha256,yes:'once'}))
+ const selection=!open?' disabled':saved.args.owner_revision?'':' data-fresh-original'
  const title=escape(subject!),address=escape(to![0]!),link='/agents/approvals/'+encodeURIComponent(id)
  return `<li data-fresh="${ticket}" data-approval-summary>
   <div class="heading"><h2>${title}</h2><span class="meta">Freshdesk · expires ${time(saved.expires_at)}</span></div>
@@ -36,7 +37,7 @@ export function freshCard(id:string,saved:SavedApproval,customer:Customer,open:b
   <div class="field" data-editor hidden><label>Edit public reply<textarea rows="5" maxlength="20000"></textarea></label>
    <p>Saving replaces the original. Review your changes before sending.</p>
    <div class="actions"><button type="button" data-save>Save for review</button><button type="button" class="secondary" data-cancel>Cancel</button></div></div>
-  <div data-choices><div class="heading"><label class="choice"><input type="checkbox" autocomplete="off" value="${escape(id)}" data-mail="${evidence}"${open?'':' disabled'}><span>Send to ${who}</span></label>
+  <div data-choices><div class="heading"><label class="choice"><input type="checkbox" autocomplete="off" value="${escape(id)}" data-mail="${evidence}"${selection}><span>Send to ${who}</span></label>
    ${open?`<div class="actions"><button type="button" data-edit class="secondary">Edit</button><button type="button" data-decline class="secondary">Decline</button></div>`:''}</div></div>
   <p role="status" tabindex="-1" id="said-${escape(id)}"></p><a href="${link}" aria-label="Open request for ${title}">Open this request</a></li>`
 }

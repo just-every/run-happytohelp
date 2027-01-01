@@ -41,6 +41,12 @@ const oneKind=(name:string)=>({covers:`The owner chooses: a yes to this one answ
 const oneAddress=(address:string)=>({covers:`The owner chooses: a yes to this one mail, or a yes that sends it and also covers your later mails that go to ${address} alone, replies and new ones: they are sent without asking, until the end date he chooses or until he takes the yes back.`,
  does_not_cover:'A mail that anybody else gets or reads too, mails to any other address, each one that decides about money, names a sum he has not published, or is marked ask_owner. Files follow the choice in replies.files. If he sends only this one or says no, do not ask for the address again unless he asks for it.'})
 const offerKind=' He can also say yes to one kind of answer alone: when he sent several of a kind as you wrote them, offer it once with ask_for_kind on the next one. kinds shows the record. When he wants it for one address alone, such as a supplier, set ask_for_address on the next mail to it.'
+const localReplies='Without a Business, the owner cannot give a lasting yes to one kind of answer. In Agents under Agent policy, the owner can choose Allow for “Sending outside the company”. For a saved policy, the owner can use Edit policy document to set the external rule to autonomous. This lets ordinary answers go out without asking and can allow other external messages too. Answers marked ask_owner still wait for the owner.'
+
+function kindNotAsked(env:Env,origin:string,saved:SavedApproval){
+ if(!installationTrust(env,origin)&&!asksOnly(env))return localReplies
+ return 'He is not asked for a yes to the kind with this answer: '+(asksOwner(saved.tool,saved.args)?'this answer needs a yes of its own. Ask with the next ordinary answer of the kind.':'the company’s policy limits or reviews these answers, asks somebody besides the owner, or was reviewed as a whole.')
+}
 /** `rules`: the policy's own rules that ask. None ask where only the first reply waits. */
 const allowReplies=(rules:string[],url:string)=>`The owner can allow ordinary replies from now on in Business policy (${url}): ${rules.length?'change the rule '+rules.join(', '):'add a rule for the class external'} so that messages to known customers run without asking. No rule can name replies alone: this can also free conversations you start, help articles and workflow notices. A reply that decides about money, or is marked with ask_owner, always waits.`
 
@@ -61,7 +67,7 @@ export async function heldWords(env:Env,origin:string,approvalId:string,today=fa
  if(!saved?.tool||'tombstone' in saved)return null
  const kind=saved.standing?.surface,first=isAddress(kind)?oneAddress(String((saved.summary as {recipients?:string[]}).recipients?.[0]??'')):isKind(kind)?oneKind(String(saved.args?.kind)):kind===undefined?undefined:standingWords[kind]
  // It asked for a yes to a kind, and this request cannot give one.
- const notKind=saved.args?.ask_for_kind===true&&!isKind(kind)?{kind_not_asked:'He is not asked for a yes to the kind with this answer: '+(asksOwner(saved.tool,saved.args)?'this answer needs a yes of its own. Ask with the next ordinary answer of the kind.':'the company’s policy limits or reviews these answers, asks somebody besides the owner, or was reviewed as a whole.')}:{}
+ const notKind=saved.args?.ask_for_kind===true&&!isKind(kind)?{kind_not_asked:kindNotAsked(env,origin,saved)}:{}
  const notAddress=saved.args?.ask_for_address===true&&!isAddress(kind)?{address_not_asked:'He is not asked for a yes to the address with this mail: '+(asksOwner(saved.tool,saved.args)?'this mail needs a yes of its own. Ask with the next ordinary mail to it.':'the company’s policy limits or reviews these mails, asks somebody besides the owner, or was reviewed as a whole.')}:{}
  const own=saved.principal.source==='local'&&isOwnKeyAgent(saved.principal.agent.id)
  const tell_owner=own&&!today?`Ask the owner to review this request under Agents at ${saved.result.approval!.url} .`:tellOwner(saved.result.approval!.url,today)
@@ -105,7 +111,8 @@ export async function replyPermission(env:Env,ctx:Pick<ToolContext,'origin'|'age
   const limit=limits?.document&&decidePolicy(rt,{document:limits.document,revision:limits.revision,usageToday:()=>0,call}).result
   if(decision.result==='blocked'||limit==='blocked')return {state:'blocked',explanation:'The current policy blocks replies to customers.'}
   const named=document?.rules.some(rule=>rule.class==='external'&&rule.id===decision.classes[0].rule)
-  if(trust||!named||decision.result==='approval'||limit==='approval')return {state:'each_reply_asks',explanation:`Each reply waits for approval under Agents at ${ctx.origin}/agents. Once approved, it is sent automatically.`,does_not_cover:'One approval covers just that reply.'}
+  if(trust||!named||decision.result==='approval'||limit==='approval')return {state:'each_reply_asks',explanation:`Each reply waits for approval under Agents at ${ctx.origin}/agents. Once approved, it is sent automatically.`,does_not_cover:'One approval covers just that reply.',
+   ...(!trust&&!limits?{how_to_allow_replies:localReplies}:{})}
  }
  const rules=decision.classes.flatMap(item=>item.rule?[item.rule]:[])
  const stands=trust&&state.business&&(effects

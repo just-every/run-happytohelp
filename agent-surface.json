@@ -3603,7 +3603,7 @@
           },
           "ask_for_kind": {
             "type": "boolean",
-            "description": "true asks the owner, with this answer, for a lasting yes to its kind: later answers of this kind then go out without asking, until the end date he chooses or until he takes it back. Everything else still asks. Offer it once, when he has sent several of a kind unchanged. Do not offer it again after he said no or sent only that one: yes_to_kind says so beside each kind you have used. He sees the record HappyToHelp keeps of the kind. It works where his policy asks him each time too. Under a yes that already covers this answer it changes nothing."
+            "description": "Only with a Business. Set true to ask the owner, with this answer, for a lasting yes to its kind: later answers of this kind then go out without asking, until the end date he chooses or until he takes it back. Everything else still asks. Offer it once, when he has sent several of a kind unchanged. Do not offer it again after he said no or sent only that one: yes_to_kind says so beside each kind you have used. He sees the record HappyToHelp keeps of the kind. It works where his policy asks him each time too. Under a yes that already covers this answer it changes nothing."
           },
           "ask_for_address": {
             "type": "boolean",
@@ -6176,7 +6176,7 @@
               },
               "kinds": {
                 "type": "array",
-                "description": "The kinds of answer you have named here, the one used last first, with what HappyToHelp counted: sent_as_written by the owner or his team, changed before it was sent, thrown_away or declined, and sent_without_asking under a yes or the company’s policy. yes_to_kind is what the owner said to a lasting yes for the kind: stands, with until as its last day; not_asked; waiting; no; only_that_one, which is a no to later ones; taken_back; ended; or no_answer. When a kind that is not_asked was sent as written several times and hardly ever changed, offer it once with ask_for_kind on the next answer of that kind. After no, only_that_one or taken_back do not offer it again, unless he asks for it.",
+                "description": "The kinds of answer you have named here, the one used last first, with what HappyToHelp counted: sent_as_written by the owner or his team, changed before it was sent, thrown_away or declined, and sent_without_asking under a yes or the company’s policy. yes_to_kind is what the owner said to a lasting yes for the kind: stands, with until as its last day; not_asked; waiting; no; only_that_one, which is a no to later ones; taken_back; ended; or no_answer. Only a Business supports a lasting yes to one kind. With a Business, when a kind that is not_asked was sent as written several times and hardly ever changed, offer it once with ask_for_kind on the next answer of that kind. After no, only_that_one or taken_back do not offer it again, unless he asks for it.",
                 "items": {
                   "type": "object",
                   "properties": {
@@ -7536,7 +7536,7 @@
           },
           "ask_for_kind": {
             "type": "boolean",
-            "description": "true asks the owner, with this answer, for a lasting yes to its kind: later answers of this kind then go out without asking, until the end date he chooses or until he takes it back. Everything else still asks. Offer it once, when he has sent several of a kind unchanged. Do not offer it again after he said no or sent only that one: yes_to_kind says so beside each kind you have used. He sees the record HappyToHelp keeps of the kind. It works where his policy asks him each time too. Under a yes that already covers this answer it changes nothing."
+            "description": "Only with a Business. Set true to ask the owner, with this answer, for a lasting yes to its kind: later answers of this kind then go out without asking, until the end date he chooses or until he takes it back. Everything else still asks. Offer it once, when he has sent several of a kind unchanged. Do not offer it again after he said no or sent only that one: yes_to_kind says so beside each kind you have used. He sees the record HappyToHelp keeps of the kind. It works where his policy asks him each time too. Under a yes that already covers this answer it changes nothing."
           }
         },
         "required": [
@@ -8638,7 +8638,7 @@
               },
               "kinds": {
                 "type": "array",
-                "description": "Answer kinds, most recent first. For drafts, sent_as_written, changed and thrown_away compare wording with a clearly later reply. A match cannot establish who used a draft or grant permission. A declined request also counts as thrown_away. sent_without_asking counts answers sent under policy or standing approval. yes_to_kind is what the owner said to a lasting yes for the kind: stands, with until as its last day; not_asked; waiting; no; only_that_one, which is a no to later ones; taken_back; ended; or no_answer. When a kind that is not_asked was sent as written several times and hardly ever changed, offer it once with ask_for_kind on the next answer of that kind. After no, only_that_one or taken_back do not offer it again, unless he asks for it.",
+                "description": "Answer kinds, most recent first. For drafts, sent_as_written, changed and thrown_away compare wording with a clearly later reply. A match cannot establish who used a draft or grant permission. A declined request also counts as thrown_away. sent_without_asking counts answers sent under policy or standing approval. yes_to_kind is what the owner said to a lasting yes for the kind: stands, with until as its last day; not_asked; waiting; no; only_that_one, which is a no to later ones; taken_back; ended; or no_answer. Only a Business supports a lasting yes to one kind. With a Business, when a kind that is not_asked was sent as written several times and hardly ever changed, offer it once with ask_for_kind on the next answer of that kind. After no, only_that_one or taken_back do not offer it again, unless he asks for it.",
                 "items": {
                   "type": "object",
                   "properties": {
@@ -9083,6 +9083,12 @@
             "maxLength": 21,
             "pattern": "^#?0*[1-9][0-9]*$",
             "description": "The number people see in the other desk, such as 2199. Instead of id, for a ticket that is open or pending there."
+          },
+          "customer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320,
+            "description": "Freshdesk only, with the owner’s own key. Exact full name or email address instead of a ticket number. Read history.coverage. Ask for the email if the name is ambiguous or the search incomplete."
           }
         },
         "required": [],
@@ -9090,358 +9096,467 @@
       },
       "outputSchema": {
         "type": "object",
-        "properties": {
-          "ticket": {
+        "oneOf": [
+          {
             "type": "object",
             "properties": {
-              "id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              "desk": {
-                "type": "string"
-              },
-              "account": {
-                "type": "string"
-              },
-              "number": {
-                "type": "string"
-              },
-              "url": {
-                "type": "string"
-              },
-              "subject": {
-                "type": "string"
-              },
-              "checked_at": {
-                "type": "integer"
-              },
-              "checked_at_iso": {
-                "type": "string",
-                "format": "date-time",
-                "description": "checked_at as an ISO time in UTC. Absent when checked_at is null."
-              },
-              "state": {
-                "enum": [
-                  "waiting",
-                  "answered",
-                  "paused",
-                  "finished",
-                  "unknown"
-                ],
-                "description": "Answered records public order only. A reply may concern an earlier question. Paused is Pending or Hold even without a reply. Stop unless waiting and authorized."
-              },
-              "customer_name": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "customer_email": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "Null without the happytohelp.people.read scope."
-              },
-              "last_message_id": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "The last public message. A current id and revision alone do not mean a customer is waiting."
-              },
-              "revision": {
-                "type": "string",
-                "description": "Pass it on too. It covers other messages and rules, not desk status. It is not a ticket identifier."
-              },
-              "if_it_cannot_wait": {
+              "ticket": {
                 "type": "object",
-                "description": "Optional guidance for a Business, never an urgency signal or permission. A decision takes a Yes. A cannot_wait alert cannot. Choose at most one. A future runs_out_at can trigger mail even with no_mail.",
                 "properties": {
-                  "first": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "desk": {
                     "type": "string"
                   },
-                  "decision": {
-                    "type": "object",
-                    "description": "Only if a new decision is needed and allowed. Complete this part alone for session.report. Keep the same class and request_id for the same matter.",
-                    "properties": {
-                      "kind": {
-                        "const": "decision"
-                      },
-                      "request_id": {
-                        "type": "string"
-                      },
-                      "where": {
-                        "type": "string"
-                      },
-                      "no_mail": {
-                        "const": true
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "request_id",
-                      "where",
-                      "no_mail"
-                    ],
-                    "additionalProperties": false
-                  },
-                  "how": {
+                  "account": {
                     "type": "string"
                   },
-                  "mail": {
+                  "number": {
                     "type": "string"
                   },
-                  "alert_only": {
+                  "url": {
                     "type": "string"
                   },
-                  "after_reply": {
+                  "subject": {
                     "type": "string"
-                  }
-                },
-                "required": [
-                  "first",
-                  "decision",
-                  "how",
-                  "mail",
-                  "alert_only",
-                  "after_reply"
-                ],
-                "additionalProperties": false
-              },
-              "provider_status": {
-                "type": "string",
-                "description": "Current desk status. Pending or Hold can be silent. Who changed it, when and why are unknown."
-              },
-              "status_code": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "updated_at": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "description": "Last ticket update of any kind."
-              },
-              "updated_at_iso": {
-                "type": "string",
-                "format": "date-time",
-                "description": "updated_at as an ISO time in UTC. Absent when updated_at is null."
-              },
-              "public_reply": {
-                "enum": [
-                  "seen",
-                  "none_seen",
-                  "unknown"
-                ],
-                "description": "Company message in public after the latest customer message shown. It may be a receipt or address an older question. Check every request. Delivery and fulfilment are unknown. Unknown when the turn or order is unclear."
-              },
-              "request_resolution": {
-                "type": "object",
-                "description": "A public reply may be a receipt or concern an earlier request. Compare each customer message with later replies and verify any promised action separately. This read cannot establish resolution or authorize a reply.",
-                "properties": {
+                  },
+                  "checked_at": {
+                    "type": "integer"
+                  },
+                  "checked_at_iso": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "checked_at as an ISO time in UTC. Absent when checked_at is null."
+                  },
                   "state": {
                     "enum": [
-                      "unverified"
+                      "waiting",
+                      "answered",
+                      "paused",
+                      "finished",
+                      "unknown"
+                    ],
+                    "description": "Answered records public order only. A reply may concern an earlier question. Paused is Pending or Hold even without a reply. Stop unless waiting and authorized."
+                  },
+                  "customer_name": {
+                    "type": [
+                      "string",
+                      "null"
                     ]
                   },
-                  "customer_message_id": {
+                  "customer_email": {
                     "type": [
                       "string",
                       "null"
                     ],
-                    "description": "Latest public customer message to check on this ticket. Null if unavailable or unclear. Match its id in messages. On the native list, see excerpt with conversations.read access."
+                    "description": "Null without the happytohelp.people.read scope."
+                  },
+                  "last_message_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The last public message. A current id and revision alone do not mean a customer is waiting."
+                  },
+                  "revision": {
+                    "type": "string",
+                    "description": "Pass it on too. It covers other messages and rules, not desk status. It is not a ticket identifier."
+                  },
+                  "if_it_cannot_wait": {
+                    "type": "object",
+                    "description": "Optional guidance for a Business, never an urgency signal or permission. A decision takes a Yes. A cannot_wait alert cannot. Choose at most one. A future runs_out_at can trigger mail even with no_mail.",
+                    "properties": {
+                      "first": {
+                        "type": "string"
+                      },
+                      "decision": {
+                        "type": "object",
+                        "description": "Only if a new decision is needed and allowed. Complete this part alone for session.report. Keep the same class and request_id for the same matter.",
+                        "properties": {
+                          "kind": {
+                            "const": "decision"
+                          },
+                          "request_id": {
+                            "type": "string"
+                          },
+                          "where": {
+                            "type": "string"
+                          },
+                          "no_mail": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "request_id",
+                          "where",
+                          "no_mail"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "how": {
+                        "type": "string"
+                      },
+                      "mail": {
+                        "type": "string"
+                      },
+                      "alert_only": {
+                        "type": "string"
+                      },
+                      "after_reply": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "first",
+                      "decision",
+                      "how",
+                      "mail",
+                      "alert_only",
+                      "after_reply"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "provider_status": {
+                    "type": "string",
+                    "description": "Current desk status. Pending or Hold can be silent. Who changed it, when and why are unknown."
+                  },
+                  "status_code": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "updated_at": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "Last ticket update of any kind."
+                  },
+                  "updated_at_iso": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "updated_at as an ISO time in UTC. Absent when updated_at is null."
+                  },
+                  "public_reply": {
+                    "enum": [
+                      "seen",
+                      "none_seen",
+                      "unknown"
+                    ],
+                    "description": "Company message in public after the latest customer message shown. It may be a receipt or address an older question. Check every request. Delivery and fulfilment are unknown. Unknown when the turn or order is unclear."
+                  },
+                  "request_resolution": {
+                    "type": "object",
+                    "description": "A public reply may be a receipt or concern an earlier request. Compare each customer message with later replies and verify any promised action separately. This read cannot establish resolution or authorize a reply.",
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "unverified"
+                        ]
+                      },
+                      "customer_message_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Latest public customer message to check on this ticket. Null if unavailable or unclear. Match its id in messages. On the native list, see excerpt with conversations.read access."
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "customer_message_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "unanswered_since": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "First unanswered public message when visible, even during a hold. This does not measure an agreed service clock."
+                  },
+                  "unanswered_since_iso": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "unanswered_since as an ISO time in UTC. Absent when unanswered_since is null."
+                  },
+                  "older_messages": {
+                    "type": "boolean"
+                  },
+                  "messages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Use with desk, account, ticket number and time. Freshdesk uses 0 for every opening."
+                        },
+                        "from": {
+                          "enum": [
+                            "customer",
+                            "company",
+                            "unknown"
+                          ]
+                        },
+                        "author": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "author_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "Desk account if known and visible. A script and a person may share it."
+                        },
+                        "public": {
+                          "type": "boolean"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "text_cut": {
+                          "type": "boolean"
+                        },
+                        "at": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "at_iso": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "at as an ISO time in UTC. Absent when at is null."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "from",
+                        "author",
+                        "author_id",
+                        "public",
+                        "text",
+                        "text_cut",
+                        "at"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
+                  "id",
+                  "desk",
+                  "account",
+                  "number",
+                  "url",
+                  "subject",
+                  "checked_at",
                   "state",
-                  "customer_message_id"
+                  "customer_name",
+                  "customer_email",
+                  "last_message_id",
+                  "revision",
+                  "if_it_cannot_wait",
+                  "provider_status",
+                  "status_code",
+                  "updated_at",
+                  "public_reply",
+                  "request_resolution",
+                  "unanswered_since",
+                  "older_messages",
+                  "messages"
                 ],
                 "additionalProperties": false
               },
-              "unanswered_since": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "description": "First unanswered public message when visible, even during a hold. This does not measure an agreed service clock."
-              },
-              "unanswered_since_iso": {
-                "type": "string",
-                "format": "date-time",
-                "description": "unanswered_since as an ISO time in UTC. Absent when unanswered_since is null."
-              },
-              "older_messages": {
-                "type": "boolean"
-              },
-              "messages": {
+              "questions": {
                 "type": "array",
                 "items": {
                   "type": "object",
                   "properties": {
                     "id": {
                       "type": "string",
-                      "description": "Use with desk, account, ticket number and time. Freshdesk uses 0 for every opening."
+                      "minLength": 1,
+                      "maxLength": 200
                     },
-                    "from": {
-                      "enum": [
-                        "customer",
-                        "company",
-                        "unknown"
-                      ]
-                    },
-                    "author": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "author_id": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "description": "Desk account if known and visible. A script and a person may share it."
-                    },
-                    "public": {
-                      "type": "boolean"
-                    },
-                    "text": {
+                    "question": {
                       "type": "string"
                     },
-                    "text_cut": {
-                      "type": "boolean"
+                    "asked_at": {
+                      "type": "integer"
                     },
-                    "at": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "at_iso": {
+                    "asked_at_iso": {
                       "type": "string",
                       "format": "date-time",
-                      "description": "at as an ISO time in UTC. Absent when at is null."
+                      "description": "asked_at as an ISO time in UTC. Absent when asked_at is null."
+                    },
+                    "state": {
+                      "enum": [
+                        "stands",
+                        "answered"
+                      ]
                     }
                   },
                   "required": [
                     "id",
-                    "from",
-                    "author",
-                    "author_id",
-                    "public",
-                    "text",
-                    "text_cut",
-                    "at"
+                    "question",
+                    "asked_at",
+                    "state"
                   ],
                   "additionalProperties": false
-                }
+                },
+                "description": "What you asked the team on this ticket. For a question with a Q reference, a private answer starts with that reference and a colon. Check the latest messages for corrections. A subsequent public answer can settle open questions. Preserve every other standing question."
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "rule": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "enum": [
+                        "owner",
+                        "correction"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "rule",
+                    "from"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The rules as they are now. Follow these in every draft and answer. In rests_on name only those that a sentence of yours repeats or applies, with the words it uses. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here."
               }
             },
             "required": [
-              "id",
-              "desk",
-              "account",
-              "number",
-              "url",
-              "subject",
-              "checked_at",
-              "state",
-              "customer_name",
-              "customer_email",
-              "last_message_id",
-              "revision",
-              "if_it_cannot_wait",
-              "provider_status",
-              "status_code",
-              "updated_at",
-              "public_reply",
-              "request_resolution",
-              "unanswered_since",
-              "older_messages",
-              "messages"
+              "ticket",
+              "questions",
+              "rules"
             ],
             "additionalProperties": false
           },
-          "questions": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
+          {
+            "type": "object",
+            "properties": {
+              "history": {
+                "type": "object",
+                "properties": {
+                  "match": {
+                    "enum": [
+                      "one",
+                      "ambiguous",
+                      "none_seen",
+                      "need_email"
+                    ]
+                  },
+                  "since": {
+                    "type": "integer"
+                  },
+                  "since_iso": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "since as an ISO time in UTC. Absent when since is null."
+                  },
+                  "limited": {
+                    "type": "boolean"
+                  },
+                  "coverage": {
+                    "type": "string"
+                  },
+                  "tickets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "subject": {
+                          "type": "string"
+                        },
+                        "more_replies": {
+                          "type": "boolean"
+                        },
+                        "replies": {
+                          "type": "array",
+                          "description": "Public company replies only, oldest first. Check cut before quoting.",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "at_iso": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "at as an ISO time in UTC. Absent when at is null."
+                              },
+                              "text": {
+                                "type": "string"
+                              },
+                              "cut": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "text",
+                              "cut"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "url",
+                        "subject",
+                        "more_replies",
+                        "replies"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
                 },
-                "question": {
-                  "type": "string"
-                },
-                "asked_at": {
-                  "type": "integer"
-                },
-                "asked_at_iso": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "asked_at as an ISO time in UTC. Absent when asked_at is null."
-                },
-                "state": {
-                  "enum": [
-                    "stands",
-                    "answered"
-                  ]
-                }
-              },
-              "required": [
-                "id",
-                "question",
-                "asked_at",
-                "state"
-              ],
-              "additionalProperties": false
+                "required": [
+                  "match",
+                  "since",
+                  "limited",
+                  "coverage",
+                  "tickets"
+                ],
+                "additionalProperties": false
+              }
             },
-            "description": "What you asked the team on this ticket. For a question with a Q reference, a private answer starts with that reference and a colon. Check the latest messages for corrections. A subsequent public answer can settle open questions. Preserve every other standing question."
-          },
-          "rules": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
-                },
-                "rule": {
-                  "type": "string"
-                },
-                "from": {
-                  "enum": [
-                    "owner",
-                    "correction"
-                  ]
-                }
-              },
-              "required": [
-                "id",
-                "rule",
-                "from"
-              ],
-              "additionalProperties": false
-            },
-            "description": "The rules as they are now. Follow these in every draft and answer. In rests_on name only those that a sentence of yours repeats or applies, with the words it uses. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here."
+            "required": [
+              "history"
+            ],
+            "additionalProperties": false
           }
-        },
-        "required": [
-          "ticket",
-          "questions",
-          "rules"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     {

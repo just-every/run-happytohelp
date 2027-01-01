@@ -137,6 +137,8 @@ export interface OutsideDesk {
  /** Public answers of the company on other tickets, finished or not, looked up there and then, by the words and where the desk can
   * tell also the last ones of the customer of `current`, and what colleagues noted there. earlier.ts chooses how many. */
  earlier(search:DeskSearch):Promise<DeskFound>
+ /** An exact requester lookup on a kept Freshdesk. */
+ customerHistory?:import('./freshdesk-history').CustomerHistory
  write(number:string,write:DeskWrite):Promise<DeskWritten>
  /** Takes away a private note of the connected account, for good. Null where the desk has nothing of the kind. Asked again, it is `gone`. */
  readonly remove:((id:string)=>Promise<'gone'|'refused'|'lost'>)|null

@@ -12,7 +12,8 @@ overrides:
   semver@>=6.0.0 <6.3.2: 6.3.2
   sharp>semver: 7.8.6
   seroval@>=1.0.0 <1.6.11: 1.6.11
-  ws@>=8.0.0 <8.23.0: 8.23.0
+  ws@>=8.0.0 <8.23.4: 8.23.4
+  js-yaml@>=4.0.0 <4.3.3: 4.3.3
   domutils@>=3.0.0 <4.1.0: 4.1.2
 
 patchedDependencies:
@@ -104,7 +105,7 @@ importers:
         version: 14.2.4
       openai:
         specifier: 6.46.0
-        version: 6.46.0(ws@8.23.0)(zod@4.6.6)
+        version: 6.46.0(ws@8.23.4)(zod@4.6.6)
       postal-mime:
         specifier: 4.0.8
         version: 4.0.8
@@ -160,8 +161,8 @@ importers:
         specifier: ^7.2.0
         version: 7.2.4
       ua-parser-js:
-        specifier: 1.0.41
-        version: 1.0.41
+        specifier: 1.0.42
+        version: 1.0.42
       uqr:
         specifier: 0.1.2
         version: 0.1.2
@@ -175,8 +176,8 @@ importers:
         specifier: 14.0.1
         version: 14.0.1
       ws:
-        specifier: 8.23.0
-        version: 8.23.0
+        specifier: 8.23.4
+        version: 8.23.4
       zod:
         specifier: 4.6.6
         version: 4.6.6
@@ -1804,8 +1805,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@4.3.2:
-    resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   jsesc@3.1.0:
@@ -2192,7 +2193,7 @@ packages:
       '@aws-sdk/credential-provider-node': '>=3.972.0 <4'
       '@smithy/hash-node': '>=4.3.0 <5'
       '@smithy/signature-v4': '>=5.4.0 <6'
-      ws: 8.23.0
+      ws: 8.23.4
       zod: 4.6.6
     peerDependenciesMeta:
       '@aws-sdk/credential-provider-node':
@@ -2594,8 +2595,8 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  ua-parser-js@1.0.41:
-    resolution: {integrity: sha512-LbBDqdIC5s8iROCUjMbW1f5dJQTEFB1+KO9ogbvlb3nm9n4YHa5p4KTvFPWvh2Hs8gZMBuiB1/8+pdfe/tDPug==}
+  ua-parser-js@1.0.42:
+    resolution: {integrity: sha512-aJEnHmvqbgJ9BB5LNNApWxdALWqKVLqCJI5hYeDTO63gGhcHbS9dPcn77WoaFE6vkXTX/5P21yuM/G39p3r4Pg==}
     hasBin: true
 
   ufo@1.6.4:
@@ -2865,8 +2866,8 @@ packages:
       '@cloudflare/workers-types':
         optional: true
 
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -3038,7 +3039,7 @@ snapshots:
       vite: 8.2.6(@types/node@26.5.1)(esbuild@0.28.1)(jiti@2.7.0)(sass@1.104.1)
       workerd: 1.20260907.1
       wrangler: 4.129.1(@cloudflare/workers-types@5.20260908.1)(@types/node@26.5.1)
-      ws: 8.23.0
+      ws: 8.23.4
     transitivePeerDependencies:
       - '@types/node'
       - bufferutil
@@ -3266,7 +3267,7 @@ snapshots:
       google-auth-library: 10.9.1
       p-retry: 4.6.2
       protobufjs: 7.6.6
-      ws: 8.23.0
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -4387,7 +4388,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@4.3.2:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
@@ -4977,7 +4978,7 @@ snapshots:
       sharp: 0.35.5(@types/node@26.5.1)
       undici: 7.30.1
       workerd: 1.20260907.1
-      ws: 8.23.0
+      ws: 8.23.4
       youch: 4.1.0-beta.10
     transitivePeerDependencies:
       - '@types/node'
@@ -5025,9 +5026,9 @@ snapshots:
       codsen-utils: 1.10.2
       util-nonempty: 5.2.3
 
-  openai@6.46.0(ws@8.23.0)(zod@4.6.6):
+  openai@6.46.0(ws@8.23.4)(zod@4.6.6):
     optionalDependencies:
-      ws: 8.23.0
+      ws: 8.23.4
       zod: 4.6.6
 
   p-retry@4.6.2:
@@ -5539,7 +5540,7 @@ snapshots:
 
   typescript@5.9.3: {}
 
-  ua-parser-js@1.0.41: {}
+  ua-parser-js@1.0.42: {}
 
   ufo@1.6.4: {}
 
@@ -5797,14 +5798,14 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  ws@8.23.0: {}
+  ws@8.23.4: {}
 
   xmlbuilder2@4.0.3:
     dependencies:
       '@oozcitak/dom': 2.0.2
       '@oozcitak/infra': 2.0.2
       '@oozcitak/util': 10.0.0
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
 
   xtend@4.0.2: {}
 

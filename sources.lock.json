@@ -1953,11 +1953,11 @@
       "executable": false
     },
     "live-proofs/toolchain/package-lock.json": {
-      "sha256": "ccebce9e4ec6eae00b6528526b44596c675dd12dbcea6ed47f0c1244a63c5603",
+      "sha256": "b2d1796d105d7ba80df5b8bbe885e3588383ef38353b4148eb6675ffdbf1ee09",
       "executable": false
     },
     "live-proofs/toolchain/package.json": {
-      "sha256": "266ce19eaacb8df1543932780917df2c4198852cc9f026818af6fba96b73df2b",
+      "sha256": "f0704e7a6e26f2ab5fab3ebb8e2d44faf82f3fbe5f56cd2ad36d4e1bd603c2dd",
       "executable": false
     },
     "live-proofs/validate-source.mjs": {
@@ -3145,7 +3145,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "ea746bf13e10af09c9ec258c5f7f5ec479336f6165cf0318870c403a3fc0fb2c",
+      "sha256": "5fc83553e73e28c081b115ad8753f4b2920402731eaf73e7ac2e7b47582c7d76",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3153,7 +3153,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "57ea67c5e67d4257b30a714861f134f0f65cabb386a1cc4547b291abb1016b88",
+      "sha256": "00ecf3cba6e4966167777a06bd60253dae7d1f38a5d6ee41b4ab9bffaf5217c5",
       "executable": false
     },
     "project-setup.json": {

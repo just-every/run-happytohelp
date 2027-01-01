@@ -37,6 +37,8 @@ export interface DeskMessage {
 }
 /** The newest messages, oldest first. `cut`: there are older ones. */
 export interface DeskThread {ticket:DeskTicket;customer:{name:string|null;email:string|null};messages:DeskMessage[];cut:boolean
+ /** Positive evidence of a direct public request, used only for the owner's money reply choice. */
+ directRequester?:string
  /** Ticket participants can disqualify a staff reviewer, never nominate one. */
  separateFromCustomer?:(person:DeskReviewer)=>boolean}
 /** `question` is the customer's first message and `answer` the company's last. `all_answers` holds every public one of the company in

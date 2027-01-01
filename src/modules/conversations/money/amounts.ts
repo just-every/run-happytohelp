@@ -1,4 +1,4 @@
-export interface Amount {value:number;currency:string}
+export interface Amount {value:number;currency:string;written?:string}
 
 /** Written on text that `plain` has already folded. The code is the one a company's policy uses. */
 const currencies:Readonly<Record<string,string>>={
@@ -22,8 +22,8 @@ function value(text:string){
 /** Every sum of money the text names in digits. */
 export function amounts(text:string):Amount[]{
  const found:Amount[]=[]
- for(const match of text.matchAll(before))found.push({value:value(match[code.length+1]!),currency:code[match.slice(1,code.length+1).findIndex(Boolean)]!})
- for(const match of text.matchAll(after))found.push({value:value(match[1]!),currency:code[match.slice(2,code.length+2).findIndex(Boolean)]!})
+ for(const match of text.matchAll(before))found.push({written:match[0],value:value(match[code.length+1]!),currency:code[match.slice(1,code.length+1).findIndex(Boolean)]!})
+ for(const match of text.matchAll(after))found.push({written:match[0],value:value(match[1]!),currency:code[match.slice(2,code.length+2).findIndex(Boolean)]!})
  return found.filter((one,index)=>found.findIndex(other=>same(other,one))===index)
 }
 /** The text without the sums it names in digits. */
@@ -31,4 +31,9 @@ export const withoutAmounts=(text:string)=>text.replace(before,' ').replace(afte
 /** A currency without digits: "thirty euros". How much it is cannot be told. */
 export const namesCurrency=(text:string)=>named.test(text)
 export const same=(a:Amount,b:Amount)=>a.value===b.value&&a.currency===b.currency
-export const said=({value,currency}:Amount)=>`${value} ${{cents:'cents',crowns:'kr'}[currency]??currency}`
+/** The accounting code is for existing limit comparisons only. A bare dollar sign does not name a country. */
+export function said(one:Amount,source:string){
+ const token=one.written!
+ const at=source.toLowerCase().indexOf(token)
+ return at<0?token:source.slice(at,at+token.length)
+}

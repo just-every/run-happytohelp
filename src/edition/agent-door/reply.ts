@@ -12,6 +12,7 @@ import {applyMessageEffects} from '../../message-effects'
 import {hashToken} from '../../platform/auth'
 import {committedReplyMailStatus,requesterCopySchema} from './reply-mail-status'
 import type {ExternalAction} from './external-tools'
+import {requireReplyRule} from './reply-money'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {askOwnerInput,askOwnerItems,markToAsk,requireOwnerYes} from './ask-owner'
 import {moneyInput,requireMoneySaid} from './money-hold'
@@ -152,6 +153,8 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
    if(marked)await requireAsked(env,actor.projectId,conversation.id,[...new Set(asked)])
    const {items:mail,digest:mailDigest}=await shownMail(env,draftOf(actor,conversation,args,recipients,typed.results,followUp),ctx.approvers,readers.length>0)
    const only=await onlyAddress(env,actor.projectId,recipients,readers)
+   if((args.money_rule as {choice?:string}|undefined)?.choice&&(recipientIds.some(id=>id!==conversation.contact_id)||recipients.length&&!only))
+    throw new ToolRefusal('approval_required',undefined,{reason:'This reply may reach someone besides the customer who wrote. Nothing was sent. Set ask_owner with a new idempotency_key.'})
    return {
     only,
     state:{conversation,planned:written(args),marked,recipientDigest,recipientIds,readers,addresses:mailed!.results[0]!.addresses,followUp,told,sendAt,mailDigest,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
@@ -173,6 +176,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
   },
   async execute(actor,args,authority,{conversation,marked,recipientDigest,recipientIds,readers,addresses,followUp,told,subjectDigest,mailDigest,sendAt}){
    const {sql,params,ctx,operationId}=authority[nativeAgentAuthority]
+   await requireReplyRule(env,args,authority)
    requireOwnerYes(REPLY_TOOL,args,ctx)
    requireMoneySaid(args,ctx)
    const at=shown??written(args)

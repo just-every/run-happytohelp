@@ -64,7 +64,7 @@ async function accept(env:Env,owner:BusinessOwner,next:Candidate,session:string)
  // Handed back before any new Business came: the link is as it was.
  const back=before.id===next.id,waiting=back?undefined:`${MARK}${crypto.randomUUID()}`,business=waiting??before.business
  const accepted:Accepted={id:next.id,email:next.email.toLowerCase(),at:now,...(waiting?{waiting}:{}),from:before}
- await saveSettings(env,owner.project,{accepted_owner:accepted},(_old,_value,guard)=>{
+ await saveSettings(env,owner.project,{accepted_owner:accepted,reply_money:null},(_old,_value,guard)=>{
   const run=(sql:string,...values:unknown[])=>db.prepare(`${sql} ${/ WHERE /.test(sql)?'AND':'WHERE'} ${guard.sql}`).bind(...values,...guard.params)
   return [
    // The page was read a moment ago. The owner, the link, the accepted person and this session must still be the same.

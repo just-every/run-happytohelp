@@ -3574,7 +3574,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 300,
-            "description": "Only for a reply that needs the owner's own yes: it gives or promises something, or goes outside what the company has already promised. Say why in one short sentence. The owner reads it, the customer does not. The call then always waits, also when replies are allowed. A reply with money set to decides waits without this too, and your reason helps the owner to decide. Leave it out for every other reply. This is also how you ask the owner: write the reply that would give it, set this, and he says yes or no. A private note does not ask him. The answer to the held call carries business_request: pass its arguments, unchanged, to native_approval.reference at the Business, then the need it returns to session.report, and the request shows on the owner's Today. Without a business_request, or if the Business refuses it, give him the approval link. The request keeps waiting when the customer writes again, and his answer stands under ticket.asked_owner in happytohelp.conversations.read. A no, or a yes whose words were not sent, is also named under owner_answers when you list happytohelp.conversations.list with needs_reply."
+            "description": "Use when the owner needs to answer, including anything the owner’s rules and records do not settle. Say why in one short sentence. The owner reads it, the customer does not. The call then always waits, also when replies are allowed. Do not rely on money set to decides to request approval. The owner may have allowed such replies. This is also how you ask the owner: write the reply that would give it, set this, and he says yes or no. A private note does not ask him. The answer to the held call carries business_request: pass its arguments, unchanged, to native_approval.reference at the Business, then the need it returns to session.report, and the request shows on the owner's Today. Without a business_request, or if the Business refuses it, give him the approval link. The request keeps waiting when the customer writes again, and his answer stands under ticket.asked_owner in happytohelp.conversations.read. A no, or a yes whose words were not sent, is also named under owner_answers when you list happytohelp.conversations.list with needs_reply."
           },
           "runs_out_at": {
             "type": "string",
@@ -3590,7 +3590,7 @@
               "none",
               "decides"
             ],
-            "description": "What these words do about money. Your answer decides whether the owner is asked. Needed whenever they go out without the owner reading them first, so set it on every call. decides: these words give, promise, refuse or change money, also when they only say \"Yes, that is done\" to somebody who asked for money. The owner is then asked. none: they do none of that, also when they explain where the refund button is, repeat a price from a published help article or say that a payment arrived. A sum that no published help article names asks the owner whatever you say. When HappyToHelp doubts a none, it sends nothing and quotes the sentence, once: look again and repeat the call with your answer."
+            "description": "What these words do about money. Your answer decides whether the owner is asked. Needed whenever they go out without the owner reading them first, so set it on every call. decides: these words give, promise, refuse or change money, also when they only say \"Yes, that is done\" to somebody who asked for money. Set ask_owner if the owner’s rules and records do not settle it. none: they do none of that, also when they explain where the refund button is, repeat a price from a published help article or say that a payment arrived. New sums and decisions normally ask. Check replies.mentions_of_money in happytohelp.integrations.read for the owner’s exceptions. When HappyToHelp doubts a none, it sends nothing and quotes the sentence, once: look again and repeat the call with your answer."
           },
           "kind": {
             "type": "string",
@@ -3607,7 +3607,7 @@
           },
           "ask_for_address": {
             "type": "boolean",
-            "description": "true asks the owner, with this mail, for a lasting yes to the one address it goes to: later mails to that address alone, replies and new ones, then go out without asking, until the end date he chooses or until he takes it back. Use it when he says that mails to somebody he names may go by themselves, such as a supplier. Do not offer it again after a no. A mail with any other reader or recipient still asks, and so does one about money or with a sum he has not published. For files see replies.files. happytohelp.integrations.read lists these addresses under replies. Under a yes that already covers this mail it changes nothing."
+            "description": "true asks the owner, with this mail, for a lasting yes to the one address it goes to: later mails to that address alone, replies and new ones, then go out without asking, until the end date he chooses or until he takes it back. Use it when he says that mails to somebody he names may go by themselves, such as a supplier. Do not offer it again after a no. A mail with any other reader or recipient still asks, and so do decisions and new sums outside the owner’s separate money rules. For files see replies.files. happytohelp.integrations.read lists these addresses under replies. Under a yes that already covers this mail it changes nothing."
           },
           "follow_up": {
             "type": "boolean",
@@ -4004,7 +4004,7 @@
               "none",
               "decides"
             ],
-            "description": "What these words do about money. Your answer decides whether the owner is asked. Needed whenever they go out without the owner reading them first, so set it on every call. decides: these words give, promise, refuse or change money, also when they only say \"Yes, that is done\" to somebody who asked for money. The owner is then asked. none: they do none of that, also when they explain where the refund button is, repeat a price from a published help article or say that a payment arrived. A sum that no published help article names asks the owner whatever you say. When HappyToHelp doubts a none, it sends nothing and quotes the sentence, once: look again and repeat the call with your answer."
+            "description": "What these words do about money. Your answer decides whether the owner is asked. Needed whenever they go out without the owner reading them first, so set it on every call. decides: these words give, promise, refuse or change money, also when they only say \"Yes, that is done\" to somebody who asked for money. Set ask_owner if the owner’s rules and records do not settle it. none: they do none of that, also when they explain where the refund button is, repeat a price from a published help article or say that a payment arrived. New sums and decisions normally ask. Check replies.mentions_of_money in happytohelp.integrations.read for the owner’s exceptions. When HappyToHelp doubts a none, it sends nothing and quotes the sentence, once: look again and repeat the call with your answer."
           },
           "ask_owner": {
             "type": "string",
@@ -4014,7 +4014,7 @@
           },
           "ask_for_address": {
             "type": "boolean",
-            "description": "true asks the owner, with this mail, for a lasting yes to the one address it goes to: later mails to that address alone, replies and new ones, then go out without asking, until the end date he chooses or until he takes it back. Use it when he says that mails to somebody he names may go by themselves, such as a supplier. Do not offer it again after a no. A mail with any other reader or recipient still asks, and so does one about money or with a sum he has not published. For files see replies.files. happytohelp.integrations.read lists these addresses under replies. Under a yes that already covers this mail it changes nothing."
+            "description": "true asks the owner, with this mail, for a lasting yes to the one address it goes to: later mails to that address alone, replies and new ones, then go out without asking, until the end date he chooses or until he takes it back. Use it when he says that mails to somebody he names may go by themselves, such as a supplier. Do not offer it again after a no. A mail with any other reader or recipient still asks, and so do decisions and new sums outside the owner’s separate money rules. For files see replies.files. happytohelp.integrations.read lists these addresses under replies. Under a yes that already covers this mail it changes nothing."
           },
           "tells": {
             "type": "array",
@@ -6165,7 +6165,7 @@
           },
           "replies": {
             "type": "object",
-            "description": "Whether an ordinary reply to a customer needs a yes now, from the policy in force: state is allowed, first_reply_asks, each_reply_asks, allowed_with_review, blocked or not_set. explanation and does_not_cover say what one yes covers and what it does not. how_to_allow_replies says what the owner can change. mentions_of_money says whether every mention of money is held, and how the owner changes that.",
+            "description": "Whether an ordinary reply to a customer needs a yes now, from the policy in force: state is allowed, first_reply_asks, each_reply_asks, allowed_with_review, blocked or not_set. explanation and does_not_cover say what one yes covers and what it does not. how_to_allow_replies says what the owner can change. mentions_of_money explains the separate choice for decisions and sums, stricter rules and how the owner changes them.",
             "properties": {
               "files": {
                 "enum": [
@@ -7447,7 +7447,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "revision from the same happytohelp.outside_desk.read. It also covers the private notes there and the owner’s rules. If the final check sees a change, read the ticket again."
+            "description": "revision from the same happytohelp.outside_desk.read. It also covers private notes, who can receive this reply and the owner’s rules. If the final check sees a change, read the ticket again."
           },
           "content": {
             "type": "string",
@@ -7507,7 +7507,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 300,
-            "description": "Only for a reply that needs the owner's own yes: it gives or promises something, or goes outside what the company has already promised. Say why in one short sentence. The owner reads it, the customer does not. The call then always waits, also when replies are allowed. A reply with money set to decides waits without this too, and your reason helps the owner to decide. Leave it out for every other reply. This is also how you ask the owner: write the reply that would give it, set this, and he says yes or no. A private note does not ask him. The answer to the held call carries business_request: pass its arguments, unchanged, to native_approval.reference at the Business, then the need it returns to session.report, and the request shows on the owner's Today. Without a business_request, or if the Business refuses it, give him the approval link. The request keeps waiting when the customer writes again, and his answer stands under ticket.asked_owner in happytohelp.conversations.read. A no, or a yes whose words were not sent, is also named under owner_answers when you list happytohelp.conversations.list with needs_reply."
+            "description": "Use when the owner needs to answer, including anything the owner’s rules and records do not settle. Say why in one short sentence. The owner reads it, the customer does not. The call then always waits, also when replies are allowed. Do not rely on money set to decides to request approval. The owner may have allowed such replies. This is also how you ask the owner: write the reply that would give it, set this, and he says yes or no. A private note does not ask him. The answer to the held call carries business_request: pass its arguments, unchanged, to native_approval.reference at the Business, then the need it returns to session.report, and the request shows on the owner's Today. Without a business_request, or if the Business refuses it, give him the approval link. The request keeps waiting when the customer writes again, and his answer stands under ticket.asked_owner in happytohelp.conversations.read. A no, or a yes whose words were not sent, is also named under owner_answers when you list happytohelp.conversations.list with needs_reply."
           },
           "runs_out_at": {
             "type": "string",
@@ -7523,7 +7523,7 @@
               "none",
               "decides"
             ],
-            "description": "What these words do about money. Your answer decides whether the owner is asked. Needed whenever they go out without the owner reading them first, so set it on every call. decides: these words give, promise, refuse or change money, also when they only say \"Yes, that is done\" to somebody who asked for money. The owner is then asked. none: they do none of that, also when they explain where the refund button is, repeat a price from a published help article or say that a payment arrived. A sum that no published help article names asks the owner whatever you say. When HappyToHelp doubts a none, it sends nothing and quotes the sentence, once: look again and repeat the call with your answer."
+            "description": "What these words do about money. Your answer decides whether the owner is asked. Needed whenever they go out without the owner reading them first, so set it on every call. decides: these words give, promise, refuse or change money, also when they only say \"Yes, that is done\" to somebody who asked for money. Set ask_owner if the owner’s rules and records do not settle it. none: they do none of that, also when they explain where the refund button is, repeat a price from a published help article or say that a payment arrived. New sums and decisions normally ask. Check replies.mentions_of_money in happytohelp.integrations.read for the owner’s exceptions. When HappyToHelp doubts a none, it sends nothing and quotes the sentence, once: look again and repeat the call with your answer."
           },
           "kind": {
             "type": "string",
@@ -7627,7 +7627,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "revision from the same happytohelp.outside_desk.read. It also covers the private notes there and the owner’s rules. If the final check sees a change, read the ticket again."
+            "description": "revision from the same happytohelp.outside_desk.read. It also covers private notes, who can receive this reply and the owner’s rules. If the final check sees a change, read the ticket again."
           },
           "content": {
             "type": "string",

@@ -47,6 +47,7 @@ import {followStop} from './ai-stop'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {ASKS_PATH} from '../../vendor/agent-base/modules/business-access/asks'
 import {NATIVE_APPROVAL_READ_PATH,POLICY_CHANGE_HEADER} from '../../vendor/agent-base/modules/agent-door/native-approval-wire'
+import {chooseReplyMoney,MONEY_CHOICE,PRICE_CHOICE,RULE_CHOICE} from './reply-money-setting'
 import {chooseFiles,FILE_POLICY,fileRule,rememberFileRule} from './file-policy'
 import {fileDoor,isFilePath} from './files-door'
 import {isAgentPath,ownerSponsorPath,PRESS_PATH} from './path'
@@ -208,6 +209,7 @@ async function answered(request:Request,env:Env,path:string,origin:string):Promi
   return response
  }
  if(path===INSTALLER_GRANT_PATH)return await handleInstallerIssue(env,happyDoorOptions(env,origin,true),request)
+ if([MONEY_CHOICE,PRICE_CHOICE,RULE_CHOICE].includes(path))return chooseReplyMoney(env,happyDoorOptions(env,origin),request,path)
  if(path===FILE_POLICY)return chooseFiles(env,happyDoorOptions(env,origin),request)
  if(path===BUSINESS_OWNER_API)return businessOwnerDoor.fetch(request,env)
  if((path===BUSINESS_OWNER_PAGE||path===TOGETHER_PAGE)&&request.method==='GET'){

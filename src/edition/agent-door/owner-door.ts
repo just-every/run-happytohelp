@@ -15,6 +15,7 @@ import {signinMailMode} from '../../modules/identity/magic-link'
 import {signedInAt} from '../../modules/identity/session'
 import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up'
 import {withDraftSources} from './draft-sources'
+import {replyMoneyPage} from './reply-money-page'
 import {fileChoice} from './file-policy'
 import {withMailView} from './mail-page'
 import {hostedApprovals} from './hosted-approvals'
@@ -60,11 +61,11 @@ async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
 }
 
 /** The state of the agents on Base's page, with what it means for the built-in assistant, and one page for several mails that wait. */
-async function withAssistantLine(page:Response,mails:Awaited<ReturnType<typeof mailsWait>>,files:string){
+async function withAssistantLine(page:Response,mails:Awaited<ReturnType<typeof mailsWait>>,files:string,money:string){
  const total=mails.local+mails.fresh
  const label=mails.fresh?`Review ${total===1?'1 reply':total+' replies'}`:`Read and answer ${total} mails on one page`
  const html=(await page.text()).replace(/<p data-agents-state>Agents are (paused|on)\.<\/p>(?:<p>Paused in Business\.<\/p>)?/,(state,now)=>state+assistantLine(now==='paused'))
-  .replace('<h2 id="policy-title">Agent policy</h2>',title=>title+files)
+  .replace(/(<section aria-labelledby="policy-title">[\s\S]*?)(<details data-policy-editor>|<\/section>)/,(_,policy,end)=>policy+money+(money&&files?`<div class="field">${files}</div>`:files)+end)
   .replace('<h2 id="approvals-title">Waiting for approval</h2>',title=>total>1||mails.fresh?`${title}<p><a class="button" href="${TOGETHER_PAGE}" data-together-link>${label}</a></p>`:title)
  return new Response(html,page)
 }
@@ -78,7 +79,7 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
  if(person&&path===TOGETHER_PAGE)return togetherPage(env,rt,request,person)
  if(person){
   const page=await withMailView(env,shown,await withDraftSources(env,person,shown,await agentPage(rt,request,person)))
-  const said=path==='/agents'?await withAssistantLine(page,await mailsWait(env,person),await fileChoice(env,proven&&person.role==='owner')):page
+  const said=path==='/agents'?await withAssistantLine(page,await mailsWait(env,person),await fileChoice(env,proven&&person.role==='owner'),await replyMoneyPage(env,rt,proven&&person.role==='owner'?person.id:null)):page
   return proven||!await businessToOpenFrom(env,rt.options)?said:rememberOpenReturn(request,said)
  }
  const owner=await unprovenOwner(env,request)

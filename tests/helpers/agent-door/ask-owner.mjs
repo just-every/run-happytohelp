@@ -169,7 +169,7 @@ export async function askOwnerJourney(t){
 
  // Under the lasting yes an unpublished sum still waits for its own yes, whatever the manager says and whether it marks it or not. Both send once.
  const cat=await write('cat'),plain=await args(cat,'We refund 34 pounds today.'),stopped=await call(reply,plain)
- assert.match(stopped.words.covers,/^HappyToHelp holds this reply for the owner because it names 34 GBP, which is not in your published help articles/)
+ assert.match(stopped.words.covers,/^HappyToHelp holds this reply for the owner because it names 34 pounds, which is not in your published help articles/)
  assert.equal((await call(reply,plain)).approval,stopped.approval)
  assert.equal((await call(reply,{...plain,idempotency_key:randomUUID()})).error.code,'already_asked')
  assert.ok((await shows(stopped.request,'pending')).lines[0].startsWith('HappyToHelp holds this reply'))
@@ -422,9 +422,9 @@ export async function askOwnerJourney(t){
  await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},
   body:{from:'ian@example.test',to:inbound,messageId:`<${randomUUID()}@example.test>`,subject:'Re: Order',text:'My order shows £48.50. What is in it?',conversationId:ian}})
  const listed=await args(ian,'Your order of £48.50 holds two books.')
- assert.match((await call(reply,listed)).error.reason,/names 48\.5 GBP/)
+ assert.match((await call(reply,listed)).error.reason,/names £48\.50/)
  assert.ok((await call(reply,{...listed,idempotency_key:randomUUID()})).content?.message.id)
- assert.match((await call(reply,await args(ian,'We refund the £48.50.'))).words.covers,/names 48\.5 GBP/)
+ assert.match((await call(reply,await args(ian,'We refund the £48.50.'))).words.covers,/names £48\.50/)
  // A rule with a limit frees no article about money, for a price is no single sum. His rule for the public does, and frees no reply.
  const prices=rule=>{const policy=autonomousPolicy();policy.rules.push({id:'article-prices',class:'money',do:'autonomous',counterparty:'public',...rule});return f.advanceRevision(policy)}
  await prices({max:{amount:1000,currency:'EUR'}})

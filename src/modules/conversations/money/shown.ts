@@ -11,7 +11,7 @@ import {changesPrice,givesIn,languagesOf,tellsOfPayment} from './words'
 /** What the words of a manager show about money. The manager judges what they do; this only says where to look, and which sum is new.
  * `sum`: why a sum counts as new, or null. `mentions`: they speak of money in any way these lists know. `doubt`: the
  * reading without the sentences that only explain how something works, which is what a manager is asked about again. */
-export interface ShownMoney {reading:MoneyReading;sum:string|null;mentions:boolean;doubt:MoneyReading}
+export interface ShownMoney {ticket:TicketWords;reading:MoneyReading;sum:string|null;mentions:boolean;doubt:MoneyReading}
 
 /** A sum the company has said nowhere yet. One that a payment shows, or that the customer wrote, is only repeated, unless its sentence
  * gives or changes something. */
@@ -21,7 +21,7 @@ export function newSum(words:string,customer:readonly string[],published:readonl
   const gives=!!givesIn(part)||!!changesPrice(part,languages)
   if(!gives&&tellsOfPayment(part))continue
   const here=amounts(part),fresh=here.find(one=>![...published,...(gives?[]:known)].some(other=>same(other,one)))
-  if(fresh)return `it names ${said(fresh)}, which is not in your published help articles`
+  if(fresh)return `it names ${said(fresh,words)}, which is not in your published help articles`
   if(!here.length&&spelledSum(part))return 'it names a sum in words, which cannot be found in your published help articles'
  }
  return null
@@ -42,6 +42,6 @@ export async function shownMoney(env:Env,projectId:string,conversationId:string|
  // repeated sum, because it can be given in words no list knows.
  const known=[...payments,...(ticket.asks?[]:ticket.customer.flatMap(wrote=>amounts(plain(wrote))))]
  const reading=readMoney(words,ticket,published)
- return {reading,sum:newSum(words,ticket.customer,published,known),mentions:reading.gives||mentionsMoney(words),
+ return {ticket,reading,sum:newSum(words,ticket.customer,published,known),mentions:reading.gives||mentionsMoney(words),
   doubt:reading.gives?readMoney(words,{...ticket,asks:ticket.asksUs??ticket.asks},published,explains):reading}
 }

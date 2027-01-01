@@ -28,7 +28,7 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
  const indexes=(entry,at)=>entry.indexed.push({at,status:entry.record.status,updated_at:entry.record.updated_at})
  function opens(requester,subject,text,at=now()){
   const id=tickets.size+1
-  tickets.set(id,{indexed:[],items:[],stats:{first_responded_at:null},text,record:{id,subject,status:numbers.open,priority:1,source:1,requester_id:requester,responder_id:null,spam:false,created_at:iso(at),updated_at:iso(at),tags:[],custom_fields:{}}})
+  tickets.set(id,{indexed:[],items:[],stats:{first_responded_at:null},text,record:{id,subject,status:numbers.open,priority:1,source:1,cc_emails:[],reply_cc_emails:[],requester_id:requester,responder_id:null,spam:false,created_at:iso(at),updated_at:iso(at),tags:[],custom_fields:{}}})
   indexes(tickets.get(id),at);return tickets.get(id)
  }
  for(let index=0,start=now();index<closed+open;index++){

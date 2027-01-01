@@ -70,7 +70,11 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
    const thread=skip?{messages:[],cut:true}:await comments(number,found.ticket.requester_id)
    if(!thread)return null
    const customer=(found.users??[]).find((user:any)=>user.id===found.ticket.requester_id)
-   return {ticket:current,customer:{name:customer?.name??null,email:customer?.email??null},...thread}
+   const last=thread.messages.findLast(message=>message.public),row=found.ticket
+   const direct=Number.isSafeInteger(row.requester_id)&&customer?.role==='end-user'&&customer.email&&last?.author_id===String(row.requester_id)&&last.text.trim()&&
+    Array.isArray(row.collaborator_ids)&&!row.collaborator_ids.length&&Array.isArray(row.email_cc_ids)&&!row.email_cc_ids.length&&
+    (!row.follower_ids||Array.isArray(row.follower_ids)&&!row.follower_ids.length)
+   return {ticket:current,...(direct?{directRequester:String(row.requester_id)}:{}),customer:{name:customer?.name??null,email:customer?.email??null},...thread}
   },
   async earlier({words,current,never,corrected}){
    // The search looks through whole tickets but learns of a change some minutes late, so the ones that changed last are compared here too.

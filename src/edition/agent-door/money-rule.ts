@@ -8,8 +8,10 @@ import {scopeMatches} from '../../vendor/agent-base/modules/agent-door/policy/de
 import {scopeFields,type Rule} from '../../vendor/agent-base/modules/agent-door/policy/document'
 import {policyState,setupUrl} from '../../vendor/agent-base/modules/agent-door/policy-store'
 import {runtime} from './reply-permission'
+import {replySetting} from './reply-money-setting'
+import {stricter} from './reply-money'
 
-export interface MoneyRule {id:string;revision:number}
+export interface MoneyRule {id:string;revision:number;choice?:string}
 const month=30*24*3600000
 
 /** What the manager gave this customer in the last 30 days without asking, so that a sum split over replies is still one sum. */
@@ -66,10 +68,19 @@ export async function ruleForMentions(env:Env,ctx:Pick<ToolContext,'origin'|'age
 }
 export const mentionWhy=(rule:string)=>`the company's policy rule ${rule} holds every mention of money`
 /** What a mention of money does today, and how the owner changes that. */
-export async function mentionWords(env:Env,ctx:Pick<ToolContext,'origin'|'agent'>){
- const [rule,at]=await Promise.all([ruleForMentions(env,ctx,'known'),moneyRuleAt(env,ctx.origin)])
- if(rule)return `The company's policy rule ${rule} holds each reply and message that mentions money for the owner's own yes, whatever you say in money. A sum, a currency and a word such as refund or discount all count.${at?` The owner changes that in Business policy (${at}).`:''}`
- return 'A mention of money holds nothing by itself. Your answer in money decides, and a sum that no published help article names asks the owner.'
+export async function mentionWords(env:Env,ctx:ToolContext){
+ const [rule,at,current]=await Promise.all([ruleForMentions(env,ctx,'known'),moneyRuleAt(env,ctx.origin),replySetting(env,runtime(env,ctx.origin).rt)])
+ const place=ctx.origin+'/agents#reply-money'
+ const explain=' Say decides for every promise, refusal or change about money, even when allowed. Set ask_owner with a reason whenever the owner’s rules and records do not settle the answer. That always waits.'
+ if(rule)return `The company's policy rule ${rule} holds each reply and message that mentions money for the owner's own yes, whatever you say in money. A sum, a currency and a word such as refund or discount all count.${at?` The owner changes that in Business policy (${at}).`:''}`+explain
+ if(current){
+  const limit=stricter(current,ctx)
+  if(limit)return `Rule ${limit.id} limits replies about money. The new reply permission cannot override it.`+explain
+  if(current.choice.allow)return `Replies about money is set to Allow at ${place}. Where sending is allowed, the customer may read your reply before any person here. This includes new sums, promises and refusals in direct replies here, in Freshdesk and in Zendesk. First contacts, extra readers, files and scheduled replies are excluded. No payment is made.`+explain
+  const {prices,rules}=current.choice
+  if(prices.length||rules.length)return `Replies about money is set to Ask first. The owner allows exact price quotes as complete direct replies with money none. ${ctx.scopes.includes(REPLY_TOOL)||ctx.scopes.includes('happytohelp.outside_desk.answer')?'Public lines: '+JSON.stringify(prices)+'. ':''}${rules.length&&ctx.scopes.includes('happytohelp.outside_desk.read')?'On a kept ticket you can also quote a current rule from this list, citing the entire rule in rests_on.rules: '+JSON.stringify(rules)+'. ':''}A promise or refusal still asks. The owner changes prices at ${place}.`+explain
+ }
+ return 'A mention of money holds nothing by itself. Replies about money defaults to Ask first. Decisions and new sums normally ask. The owner can change this separately from sending at '+place+'.'+explain
   +(at?` An owner who wants to read every mention of money first can add this rule in Business policy (${at}): ${JSON.stringify(mentionRule)}. It then holds each reply, message and article of yours that names a sum, a currency or something like a refund. With "counterparty":"known" it holds replies and messages only.`:'')
 }
 /** Where the owner adds such a rule, or null under a policy that was reviewed as a whole and takes none. */

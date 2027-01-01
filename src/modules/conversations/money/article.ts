@@ -67,7 +67,7 @@ export function readArticle(parts:readonly string[],published:readonly Amount[]=
  for(const [index,sentence] of sentences.entries()){
   const words=folded(sentence),sums=amounts(words),fresh=sums.find(one=>!published.some(price=>same(price,one)))
   const shown=readable(sentence)
-  if(fresh)return {states:true,sum:true,sentence:shown,why:`it names ${said(fresh)}, which is not in your published help articles`}
+  if(fresh)return {states:true,sum:true,sentence:shown,why:`it names ${said(fresh,shown)}, which is not in your published help articles`}
   if(!sums.length&&spelledSum(words))return {states:true,sum:true,sentence:shown,why:'it names a sum in words, which cannot be found in your published help articles'}
   if(stated.states)continue
   const unread=!languagesOf(words).length||/[^\p{Script=Latin}\P{L}]/u.test(words)

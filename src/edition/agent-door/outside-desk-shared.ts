@@ -19,7 +19,7 @@ export const clauses=['CONVERSATION-001','ACCESS-001']
 export const object=(properties:Record<string,JsonSchema>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
 export const outsideId={...targetId,description:`The ticket in the other desk, as id in a row of ${LIST}. Not the number people see there: ${READ} takes that and gives this id.`}
 export const baseInput={type:'string',minLength:1,maxLength:100,description:`last_message_id from ${READ}, read just before. The final check refuses a changed public message. A reply can still arrive while writing.`}
-export const revisionInput={type:'string',minLength:1,maxLength:100,description:`revision from the same ${READ}. It also covers the private notes there and the owner’s rules. If the final check sees a change, read the ticket again.`}
+export const revisionInput={type:'string',minLength:1,maxLength:100,description:`revision from the same ${READ}. It also covers private notes, who can receive this reply and the owner’s rules. If the final check sees a change, read the ticket again.`}
 export const wordsInput=(description:string)=>({type:'string',minLength:1,maxLength:20000,description})
 export const restsOnInput={type:'object',description:'Where these words come from. A teammate checks them by it before sending them, so one source that has nothing to do with them costs the trust in all. Name a source only when a sentence of content says what it says because of it. The customer never sees it. Leave both lists empty when there is none: that is said too.',
  properties:{answers:{type:'array',items:{type:'string',maxLength:20},maxItems:5,uniqueItems:true,description:`Ticket numbers from ${EARLIER}, asked for this ticket. Not one that you read and did not use.`},
@@ -97,11 +97,16 @@ export async function threadNow(env:Env,desk:OutsideDesk,ticket:TicketRow,{last_
  const now=await threadThere(env,desk,ticket)
  if(!stillFits(now.thread,String(base)))throw moved(now.thread.ticket.status==='finished'?'finished':'public')
  requireRules(now.rules,revision)
- if(now.revision!==revision)throw moved('private')
+ // Older requests have no requester evidence. They keep their original checks and cannot use a new money permission.
+ if(now.revision!==revision){
+  const previous=now.revision.slice(0,now.revision.lastIndexOf('.'))
+  if(previous!==revision)throw moved(String(revision).startsWith(previous+'.')?'recipient':'private')
+  delete now.thread.directRequester
+ }
  return now
 }
 const changes={finished:'The ticket was finished in the other desk in the meantime.',public:'Somebody wrote on this ticket in the other desk since you read it: the customer, or a teammate who answered.',
- private:'A private note on this ticket is new or was changed since you read it.',rules:'The owner’s rules changed since you read the ticket.',unread:'These words came without the revision of the ticket, so nobody can tell whether a private note or a rule changed since.',
+ recipient:'The requester or recipient information changed since you read the ticket.',private:'A private note on this ticket is new or was changed since you read it.',rules:'The owner’s rules changed since you read the ticket.',unread:'These words came without the revision of the ticket, so nobody can tell whether a private note or a rule changed since.',
  any:'Somebody wrote on this ticket in the other desk since you read it, in public or in a private note, or the owner’s rules changed.'}
 export const moved=(what:keyof typeof changes)=>new ToolRefusal('revision_conflict',undefined,{reason:changes[what]+' Nothing was written.',
  next:`Reopen the ticket by number with ${READ} and check the private notes and rules. Stop unless the read says waiting. If the customer still waits, decide afresh with a new idempotency_key.`})

@@ -88,7 +88,7 @@ export function playedZendesk({account='synthetic-kept-desk',clientId='synthetic
   return audit
  }
  function opens(requester,subject,text,at=now(),seeding=false){
-  const id=++ticketId,when=iso(at),entry={indexed:[],audits:[],record:{url:`${origin}/api/v2/tickets/${id}.json`,id,external_id:null,via:{channel:'email',source:{from:{},to:{},rel:null}},created_at:when,updated_at:when,type:null,subject,raw_subject:subject,description:text,priority:null,status:'new',recipient:null,requester_id:requester,submitter_id:requester,assignee_id:null,organization_id:null,group_id:null,tags:[],custom_fields:[],satisfaction_rating:null,brand_id:null}}
+  const id=++ticketId,when=iso(at),entry={indexed:[],audits:[],record:{url:`${origin}/api/v2/tickets/${id}.json`,id,external_id:null,via:{channel:'email',source:{from:{},to:{},rel:null}},created_at:when,updated_at:when,type:null,subject,raw_subject:subject,description:text,priority:null,status:'new',recipient:null,collaborator_ids:[],email_cc_ids:[],follower_ids:[],requester_id:requester,submitter_id:requester,assignee_id:null,organization_id:null,group_id:null,tags:[],custom_fields:[],satisfaction_rating:null,brand_id:null}}
   tickets.set(id,entry);happens(entry,requester,{text},at,seeding);return entry
  }
  {

@@ -26,7 +26,7 @@ export function readMoney(reply:string,ticket:TicketWords={customer:[],asks:fals
    counted:countable(part)&&parts.every(other=>other===part||!givesIn(other)&&!changesPrice(other,reading)&&!amounts(other).length)}
   const here=amounts(part),unknown=here.find(one=>!published.some(price=>same(price,one)))
   if((unknown||!here.length&&standsForMoney(part,reading))&&!tellsOfPayment(part))
-   return {gives:true,counted:false,amounts:named,sentence:written(part),why:unknown?`it names ${said(unknown)}, which is not in your published help articles`:'it names a currency'}
+   return {gives:true,counted:false,amounts:named,sentence:written(part),why:unknown?`it names ${said(unknown,written(part))}, which is not in your published help articles`:'it names a currency'}
  }
  const answer=ticket.asks&&parts.find(answersNow)
  if(answer)return {gives:true,counted:false,amounts:named,sentence:written(answer),why:'it answers a customer who asked for money'}

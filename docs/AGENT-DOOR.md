@@ -198,8 +198,8 @@ no text), and Stop. Its rules can only make yours stricter.
 
 - **Each answer waits for your yes**, on `/agents`, if you have no rule for it. A rule that lets everything run does not let answers go.
 - **You can let your agent answer by itself.** Choose **Allow** for **Sending outside the company** at `/agents`. Then nobody reads an
-  answer before it goes to your customer. An answer that decides about money, or names a sum that is in no published help
-  article, still waits for you.
+  answer before it goes to your customer. [Replies about money](#replies-about-money) have their own setting.
+  An answer marked `ask_owner` always waits.
   The simple form is there until you saved your first rules. After that, open **Edit policy document**, replace the rule of the class
   `external` with the one below, and choose **Save policy document**. To take it back, choose `"do": "approval"` again, with
   `"approver": ["role:owner"], "wait": "P1D"`.
@@ -289,7 +289,7 @@ separate act that can mail.
   revision and last message ID from the current transcript. Optional
   `media_ids` refer to up to 20 unattached uploads owned by the sponsor in that
   conversation, and `file_ids` to files you [handed over yourself](#send-a-file-with-a-mail). `money` says what the words do about money, `none` or `decides`; see
-  [Money needs the owner's own yes](#money-needs-the-owners-own-yes). The agent door supports email and widget conversations, and
+  [Replies about money](#replies-about-money). The agent door supports email and widget conversations, and
   requests another tool handed over through `POST /api/v1/conversations`. The
   reply uses the console’s thread, attachment checks and delivery path. Email
   follows the workspace’s verified and operator-approved address preferences and says
@@ -496,8 +496,8 @@ lets them go is the owner's yes already, for every kind of send, and nothing ask
 first. A limit or a review in an `external` rule decides instead of the first ask.
 For messages, a rule for all classes (`*`), or no rule, keeps the first ask, also when it has a limit or asks
 for a review. After the yes, that limit still counts and each later send still gets
-that review. An approval rule, a block, Stop, a reply marked `ask_owner` and a message about
-money that you judged `decides` or that names a new sum decide as before.
+that review. Approval rules, blocks, Stop, `ask_owner` and the separate
+[rules for money](#replies-about-money) still apply.
 
 **Plain replies without a tap for each.** The owner's one yes to the first reply already
 does this, for replies only. A rule in Business policy does it without even that yes:
@@ -729,7 +729,7 @@ and `once` for this answer only; `approval.kind` and `approval.reach` hold what 
 
 A yes to a kind counts for that kind, in that workspace and for that tool alone: replies to tickets
 here and answers in the other desk are separate, also under the same name. Every answer under it passes
-the checks an answer under the wide yes passes. One about money, or marked `ask_owner`, still asks,
+the checks an answer under the wide yes passes. One outside the owner's money rules or marked `ask_owner` still asks,
 and one written before the customer wrote again is refused. `/agents` lists each kind with how many
 answers went out under it, and takes it back at once. The wide yes stays as it is, and an answer it
 covers goes out whether you name a kind or not.
@@ -757,7 +757,7 @@ From then on a reply or a first message that this address alone gets goes out wi
 
 - a mail that anybody else gets or reads, as a copy, as a second person or as somebody of the same company in the customer portal
 - a mail to any other address, also when the same customer is now written to elsewhere
-- a mail about money, one that names a sum the company has not published, one marked `ask_owner`, and one to a new person
+- a mail outside the owner's money rules, one marked `ask_owner` and one to a new person
 
 [Files follow the choice under Agent policy](#send-a-file-with-a-mail).
 
@@ -874,25 +874,62 @@ answered ticket alone. Even a Yes to an exception cannot bypass
 `ticket_not_waiting`. Reopen by number if the customer writes again. Check
 the actual outcome separately from the receipt, owner decision and deadline.
 
-### Money needs the owner's own yes
+### Replies about money
 
-You judge each reply and each message you start, and say in `money` what its words do:
+Open **Agents → Agent policy → Replies about money** in HappyToHelp. Only the owner can save this
+choice. With a Business, the person signing in must also match the owner in the signed Business settings.
+The Business still decides whether the agent may send. A personal key on a linked installation still
+needs approval. Without a Business, check **Sending outside the company** separately.
 
-- `decides`: they give, promise, refuse or change money, also when they only say "Yes, that is
-  done" to somebody who asked for money. They wait for the owner's own yes to those words, also
-  while a lasting yes is in force and under a policy that lets customer messages go. The
-  request behaves as one you marked with `ask_owner`, as the next section says.
-- `none`: they do none of that, also when they explain where the refund button is. They go
-  wherever the company's policy lets ordinary replies go.
+- **Ask first** is the default, including on upgrade. Decisions and new sums normally wait for the
+  owner's approval of the exact words. Existing rules for small sums still apply. An old general
+  rule about money cannot turn on **Allow**.
+- **Allow** lets an agent quote a new price, promise a refund or refuse a discount in a direct reply
+  to a customer who wrote. It can reach the customer before a person here reads it. Anyone with
+  access to the ticket can read it. This applies to tickets here and in Freshdesk or Zendesk when
+  the desk identifies the sender and shows no other recipients. Check who can see tickets and what
+  notifications the desk sends.
+- Choose **Ask first** and save to turn it off. Check separate price permissions and small-sum rules
+  too. Changing the choice sends no waiting reply and cannot recall a send already in progress.
 
-A message that nobody reads before it goes out needs `money`. Without it nothing is sent and the
-call is refused with `invalid_arguments`. Help articles have [their own
-part](#help-articles-about-money).
+Neither choice moves money, grants access or permits first contacts, extra recipients, files,
+scheduled sends, help articles or workflow changes. Key scope, approval to send, stricter rules,
+limits, Pause, Stop and checks for changes still apply. A rule holding every mention takes precedence.
+A limit on money cannot become an unlimited permission through this choice.
 
-**A sum that is new asks the owner whatever you say.** That is a sum, or a sum in words such as
-"thirty dollars", that no published help article names. A sum in a sentence that says a payment
-arrived is not new. Neither is one that the customer wrote on this ticket or that a recorded
-payment of theirs shows, unless the customer waits for an answer about money or the sentence gives something.
+**To allow a price without allowing decisions**, expand **Prices your agent may quote**.
+Enter public wording such as “The cedar tray costs $36.” on its own line and save.
+Agents can read the lines and use them here and in the connected desk. Remove a line and save to
+withdraw it. For the connected desk alone, you can also select a price rule there on the same page.
+Check the wording yourself. An administrator may have added the rule. Choose **Stop quoting this
+rule** or remove the rule to end its permission.
+
+The whole reply must match the chosen wording, including the product and the price in digits.
+For a selected desk rule, cite its current `id` and the entire rule as `part` in `rests_on.rules`.
+The choice covers no promise or refusal. A customer request, an agent's note or a matching number
+on another item gives no such permission. If a rule includes internal instructions, enter only
+the public price sentence as a separate reply.
+
+#### Money needs the owner's own yes
+
+This is the default for decisions and new sums. The owner can choose exceptions under
+[Replies about money](#replies-about-money). An ordinary approval to send leaves this choice alone.
+
+**For the agent**, check `replies.mentions_of_money` in `happytohelp.integrations.read`. Declare
+`money` honestly on every reply and first message, whatever the owner has allowed.
+
+- Use `decides` if you give, promise, refuse or change money. Even “Yes, that is done” can be a
+  promise when the customer asked for a refund. Set `ask_owner` with a reason whenever the owner's
+  rules and records do not settle the answer. An explicit request always waits.
+- Use `none` for a factual quote or an explanation of where the refund button is. A new sum can
+  still need approval. Without a declaration an unreviewed message can be refused with
+  `invalid_arguments`. Help articles have [their own rules](#help-articles-about-money).
+
+**A new sum normally asks the owner.** This includes amounts in words such as “thirty dollars”
+that no published help article names. A factual statement of a payment received, a recorded payment
+or a customer's own figure can be a repetition. Check what the customer is asking for before
+answering. New requests show the amount as written. A bare `$36` does not identify a country.
+Existing limits still compare a bare dollar sign as USD. Use an explicit currency if it matters.
 
 **When HappyToHelp asks you once more.** It knows the plain words for money in English, German,
 French, Spanish, Italian, Dutch, Portuguese, Swedish, Danish, Norwegian, Polish and Finnish, and a
@@ -984,7 +1021,7 @@ writes, schedules or sends from a draft is that person's own yes.
 The owner's yes to an ordinary reply is not a yes to give something away. Set
 `ask_owner` on a `happytohelp.conversations.reply` that goes outside what the company has
 already promised, such as a longer guarantee, a date nobody confirmed or an exception to its
-terms. On a reply with `money` set to `decides` it is optional, and your reason helps the owner to decide.
+terms. A declaration of `decides` alone can let the reply go if the owner chose **Allow**.
 
 Give the reason in one short sentence of up to 300 characters, for example
 `"ask_owner":"Refunds 34 pounds. The return window ended last week."` The owner reads
@@ -1111,8 +1148,7 @@ you asked and the reply answers something they wrote, a yes still sends it, and 
 says that too. `ticket_since` holds the same words as `first` and `note`.
 
 Leave the mark out for every other reply: information, status or an answer from published
-terms. HappyToHelp itself holds only a new sum. Anything else that goes beyond what
-the company has promised is held only when you mark it, so if you are not sure, set the mark.
+terms. If you are unsure, set the mark. The owner may have allowed decisions about money.
 
 - A first request waits 30 days on this installation’s `/agents` page, which
   shows when it closes. It outlasts the agent’s bearer, so the owner can answer
@@ -2320,7 +2356,12 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    observed before closure. `waiting` means the result is pending. Older rules still apply until
    removed. Have a person check them on **Your help desk**.
 
-**When you use the owner's own key with Freshdesk.** For eligible one-use requests,
+**When you use the owner's own key with Freshdesk.** When first offering eligible drafts for approval,
+say “You can review the drafts together on one page and choose which replies, if any, to send.”
+Offer any sheet edits separately. Use `happytohelp.outside_desk.answer` with `ask_owner` to hold
+each reply for review. A private note made with `draft` does not appear on that page.
+
+For eligible one-use requests,
 `happytohelp.outside_desk.answer` gives clients including Codex the individual link
 and a [shared review link](keep-your-desk.md#review-freshdesk-replies-together).
 Finish preparing the other replies the owner asked for, then give the shared link once.
@@ -2334,8 +2375,8 @@ and the live ticket with the owner first.
 **For an agent signed in by the Business**, `answer` reaches a customer. Its surface is
 `happytohelp.outside_desk.answer.customer`, a kind of its own. The owner's standing approval can last 90 days,
 or 30 or 365 if he chooses so, and does not cover replies here, nor the other way round. Money goes
-by [Money needs the owner's own yes](#money-needs-the-owners-own-yes), with `money` and `ask_owner` as
-for a reply: your answer in `money` decides, a sum in no published article asks him, and
+by [Replies about money](#replies-about-money), with `money` and `ask_owner` as
+for a reply here. New sums normally ask and
 `money_look_again` can ask you once more. A payment recorded here does not count as shown there, and no
 rule for small sums lets such an answer go. `draft`, `learn` and
 `withdraw` are internal writes of class `standard`, under surfaces with the tool's own name.
@@ -2570,7 +2611,7 @@ with three independent flags. Only `needs` sets `owner`, an action or reason set
 and a proposed reply sets `draft`. The report and replay count one message even when both
 reasons are present. If both are absent, the reason is unknown. A hold records no handoff or approval.
 
-A reply that names a sum which is
+This estimate does not apply the owner's separate reply and price choices. A reply that names a sum which is
 in no published help article counts as waiting, and so does every mention of money where the
 company's policy holds those. A rule of the owner's that lets small sums go is not applied. What
 you would say in `money` is not recorded, so `not_compared` says how many of the replies that go

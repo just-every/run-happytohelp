@@ -880,7 +880,7 @@ read what HappyToHelp stores there, and undo this choice. For your desk it means
 - **A third key, Look, work and ask, can also answer a customer.** Each answer waits on `/agents` until you say yes to exactly
   those words.
 - **Your own rule can let answers go without asking.** Choose **Allow** for **Sending outside the company** at `/agents`
-  ([also later](AGENT-DOOR.md#who-lets-an-answer-go)). Then nobody reads an answer before the customer does. [One about money](#say-yes-to-an-answer) still waits. A rule from before you
+  ([also later](AGENT-DOOR.md#who-lets-an-answer-go)). Then nobody reads an answer before the customer does. [Replies about money](#say-yes-to-an-answer) have their own setting. A rule from before you
   turned this on does not count, and nothing your Business signs can let an answer go.
 - **To leave private notes only**, make a **Look and work** key.
 
@@ -899,8 +899,8 @@ assignee or setting, makes no ticket, and adds no webhook by itself.
 
 **Only [Look, work and ask](AGENT-DOOR.md#let-your-own-agent-in-with-a-key) can send replies with a key you make.**
 With **Ask first**, each reply waits on `/agents` for your approval. An agent signed in by your Business
-needs both the permission `happytohelp.outside_desk.answer` and your approval. The first
-answer always waits for a yes, and [one about money](#say-yes-to-an-answer) waits each time. To have it read
+needs `happytohelp.outside_desk.answer` and authority to send under its policy.
+[Replies about money](#say-yes-to-an-answer) start at **Ask first**. To have it read
 and leave private notes only, see [Only private notes](#only-private-notes).
 
 ## Connect Zendesk
@@ -1281,7 +1281,7 @@ words alone cannot show that anyone used the draft. Check the linked tickets bef
 - **Send only this one:** nothing else changes, and your agent is told not to ask for that kind again.
 - **Decline:** nothing goes out.
 
-Every other answer still asks you, and so does each one about money. Nothing goes out when the
+Every other answer still asks you, as does each one outside your money rules. Nothing goes out when the
 customer wrote again. Your agent decides which answers belong to a kind, and HappyToHelp does not
 check that. The **Agents** page shows each kind with how many answers went out under your yes, and you
 take it back there with one press. The page of your desk lists the last answers by kind.
@@ -1290,13 +1290,21 @@ You can say yes to a kind also when your company's policy asks you each time. A 
 limits or reviews messages to customers, or that asks somebody besides you, still decides, and so do
 Pause and Stop. A yes to a kind here does not cover replies to tickets that HappyToHelp keeps itself.
 
-**Money asks for a yes of its own.** Your agent has to say of each answer whether it gives,
-promises, refuses or changes money. If it does, the answer waits for you, and that yes covers this
-one answer. An answer that names a sum which is not in your published help articles waits as well,
-whatever your agent says. When the words look like money and your agent says they decide nothing
-about it, HappyToHelp asks your agent to look once more, and then its answer counts. Your policy
-can hold every mention of money instead. A rule for small sums does not apply here. See
-[Money needs the owner's own yes](AGENT-DOOR.md#money-needs-the-owners-own-yes).
+**Replies about money** starts at **Ask first** under **Agents → Agent policy** in HappyToHelp.
+Decisions and new sums normally wait. To let your agent quote a particular price, choose the exact
+wording under **Prices your agent may quote**. Read it first, since an administrator can add desk
+rules. A quote cannot promise a refund.
+
+If you choose **Allow** and your agent already has permission to send, it can also promise or refuse
+a refund in a direct reply. The customer may read it first. Anyone with ticket access can see it.
+Check your desk's notification rules. The desk must identify the customer who wrote and show no
+additional recipients. No payment is made. Stricter rules, limits, Stop and requests for your
+answer still apply. Choose **Ask first** and save to turn it off. Remove separate price permissions
+too if needed. You cannot recall a reply already on its way.
+
+Your agent must declare decisions honestly and ask you about anything your rules and records leave
+open. A rule for small sums does not cover the other desk. See
+[Replies about money](AGENT-DOOR.md#replies-about-money).
 
 ## An answer that is due today
 

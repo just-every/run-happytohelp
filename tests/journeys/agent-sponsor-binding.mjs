@@ -1,6 +1,7 @@
 import {changeNoticeJourney} from '../helpers/agent-door/change-notice.mjs'
 import {fileTransferJourney} from '../helpers/agent-door/file-transfer.mjs'
 import {fileReplayJourney} from '../helpers/agent-door/file-replay.mjs'
+import {replyMoneyJourney} from '../helpers/agent-door/reply-money.mjs'
 import {askOwnerJourney,keptAnswerJourney,oneKindJourney} from '../helpers/agent-door/ask-owner.mjs'
 import {nativePressJourney} from '../helpers/agent-door/native-press.mjs'
 import {approvedMailJourney} from '../helpers/agent-door/approved-mail.mjs'
@@ -189,6 +190,7 @@ test('a signed Business reply or publication waits for the owner\'s first yes to
   await customerSendJourney()
   await formReplyJourney()
   await askOwnerJourney(t)
+  await replyMoneyJourney(t)
   await oneKindJourney(t)
   await keptAnswerJourney(t)
   await scheduledReplyJourney(t)

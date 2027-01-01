@@ -9,6 +9,18 @@ const deliver=async(route,response)=>{
  }
 }
 
+// The empty-mailbox hint also shows while a switch is pending. Hold each real options
+// response on its own connection so releasing the old one cannot race the next read.
+export async function holdTicketChoices(page,projectId,start){
+ const path='**/api/dashboard/projects/'+projectId+'/tickets/options'
+ const intercepted=Promise.withResolvers()
+ await page.route(path,route=>intercepted.resolve(route),{times:1})
+ const [route]=await Promise.all([intercepted.promise,page.waitForRequest(path),start()])
+ const response=await fetchRoute(route)
+ assert.equal(response.status(),200)
+ return {forms:(await response.json()).forms,release:()=>deliver(route,response)}
+}
+
 export async function ticketOrderingBrands({call,token,origin}){
  const create=async(name,address)=>{
   const brand=await call('/api/management/projects',{name,allowedOrigin:origin},token)

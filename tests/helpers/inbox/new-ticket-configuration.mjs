@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import {createRuntime} from '../emitted-runtime.mjs'
 import {launchBrowser} from '../../journeys/kit/browser.mjs'
 import {fetchRoute} from '../../journeys/kit/route-fetch.mjs'
-import {newTicketBrandOrderings,ticketOrderingBrands} from './new-ticket-brand-orderings.mjs'
+import {holdTicketChoices,newTicketBrandOrderings,ticketOrderingBrands} from './new-ticket-brand-orderings.mjs'
 import {noMailboxTicket} from './no-mailbox-ticket.mjs'
 
 export async function newTicketConfigurationBrowser(){
@@ -68,19 +68,23 @@ export async function newTicketConfigurationBrowser(){
    const open=async()=>{await page.goto(`${runtime.origin}/projects/${projectId}/conversations`);await page.getByRole('button',{name:'New ticket',exact:true}).click();await page.getByRole('dialog',{name:'New ticket',exact:true}).waitFor()}
    const dialog=page.getByRole('dialog',{name:'New ticket',exact:true})
    await newTicketBrandOrderings({page,origin:runtime.origin,dialog,...orderingBrands,capture})
-   let releaseOld
-   const oldReleased=new Promise(resolve=>{releaseOld=resolve})
-   await page.route('**'+base+'/tickets/options',async route=>{const response=await fetchRoute(route);await oldReleased;try{await route.fulfill(response.fulfillment)}catch{}},{times:1})
-   await open()
+   const original=await holdTicketChoices(page,projectId,open)
+   assert.ok(original.forms.some(row=>row.id===form.id),'the delayed response contains the original custom form')
    const requester=`synthetic-happytohelp-${width}@customer.example`,subject=`Replacement parcel ${width}`,content=`Your replacement parcel ships today (${width}).`
    if(width===1440){const close=dialog.getByRole('button',{name:'Close',exact:true}),target=await close.boundingBox();assert.ok(target.width>=44&&target.height>=44);await dialog.getByLabel('Brand workspace',{exact:true}).focus();await page.keyboard.press('Shift+Tab');await page.locator('.ui-tooltip').filter({hasText:'Close'}).waitFor({state:'visible'})}
    await dialog.getByLabel('Requester email',{exact:true}).fill('draft@customer.example')
-   await dialog.getByLabel('Brand workspace',{exact:true}).selectOption(other.id)
-   await dialog.getByText('No connected mailboxes are available.',{exact:false}).waitFor()
-   assert.equal(await dialog.getByLabel('Requester email',{exact:true}).inputValue(),'')
-   releaseOld();await page.waitForTimeout(100)
-   await dialog.getByLabel('Request form',{exact:true}).waitFor()
+   const brand=dialog.getByLabel('Brand workspace',{exact:true})
+   const selected=await holdTicketChoices(page,other.id,()=>brand.selectOption(other.id))
    const otherForms=(await call(`/api/forms/${other.id}`,undefined,owner.token)).data
+   assert.deepEqual(selected.forms.map(row=>row.id).sort(),otherForms.map(row=>row.id).sort())
+   await selected.release()
+   await dialog.getByLabel('Request form',{exact:true}).waitFor()
+   await dialog.getByText('No connected mailboxes are available.',{exact:false}).waitFor()
+   assert.equal(await brand.inputValue(),other.id)
+   assert.equal(await dialog.getByLabel('Requester email',{exact:true}).inputValue(),'')
+   await original.release()
+   await page.waitForTimeout(100)
+   await dialog.getByLabel('Request form',{exact:true}).waitFor()
    assert.deepEqual((await dialog.getByLabel('Request form',{exact:true}).locator('option').evaluateAll(options=>options.map(option=>option.value))).sort(),['',...otherForms.map(form=>form.id)].sort(),'late old-brand choices cannot replace the selected workspace’s published forms')
    assert.equal(await dialog.getByLabel('Request form',{exact:true}).locator(`option[value="${form.id}"]`).count(),0,'the previous workspace’s custom form stays unavailable')
    assert.equal(await dialog.getByLabel('Send from mailbox',{exact:true}).locator('option').count(),1)

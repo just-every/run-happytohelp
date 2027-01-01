@@ -20509,11 +20509,11 @@
       "executable": false
     },
     "tests/helpers/inbox/new-ticket-brand-orderings.mjs": {
-      "sha256": "ca2867a87163fa0c1c5f688a152063aad28783f2e1f706bdf060ef2acae71b3f",
+      "sha256": "c9f2172c6c4359db609162205fc8e2005298c7ceeff46da3e6d478dd7ff93f75",
       "executable": false
     },
     "tests/helpers/inbox/new-ticket-configuration.mjs": {
-      "sha256": "a958145cb89c4df93108fa86a74ba3138b5b25ba9feeb6ab38f362d13b64480a",
+      "sha256": "609461219ac3cc0a72aa996a9710635c19ffa3ccd707f6a21b56127a8c1ed559",
       "executable": false
     },
     "tests/helpers/inbox/no-mailbox-ticket.mjs": {

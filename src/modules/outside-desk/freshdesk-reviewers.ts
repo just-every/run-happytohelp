@@ -1,9 +1,19 @@
 import {isDenied,type DeskReviewer} from './contract'
 
-// A single plain mailbox from the staff record. No display names, comments or lists.
+// A single plain mailbox from a contact record. No display names, comments or lists.
 const mailbox=(value:unknown):value is string=>typeof value==='string'&&value.length<=254&&
  /^[A-Za-z0-9_+'-]+(?:\.[A-Za-z0-9_+'-]+)*@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(value)
 const address=(value:unknown)=>typeof value==='string'?value.trim().toLowerCase():''
+/** The contact and ticket IDs must already match. An optional From field can veto a reply,
+ * never supply its address. Accept one mailbox, with or without a simple display name. */
+export function directSender(requester:unknown,from:unknown){
+ if(!mailbox(requester))return false
+ if(from===undefined)return true
+ if(typeof from!=='string'||/[\r\n]/.test(from))return false
+ const raw=from.trim(),one=raw.match(/^(?:"[^"<>@]*"\s*|[^"<>@,;:]*)<([^<>]+)>$/)?.[1]??raw
+ return mailbox(one)&&address(one)===address(requester)
+}
+
 const validId=(id:unknown):id is number=>Number.isSafeInteger(id)&&Number(id)>0
 
 /** Freshdesk's contact.active means verified. The availability list, not 'available' (accepting

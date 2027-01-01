@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "a38d85af1ac1cc97b62aa3c5b1d82c4ff83d2b94ee9e677cb9fc2a2adc40002c",
+      "sha256": "4f13a186c5d8921a2a9548a6362bd451ddd1e0ef526bb8a0380460a863dd2ed0",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -11737,11 +11737,11 @@
       "executable": false
     },
     "src/modules/outside-desk/freshdesk-reviewers.ts": {
-      "sha256": "217da757b150a30b93612fefb801a3af52be68a8ef3f4f5ea51070addd9ab392",
+      "sha256": "26d088406715f7314c7ff3f9b4c97f073fe875a2c30240ecebf762a8581c27a5",
       "executable": false
     },
     "src/modules/outside-desk/freshdesk.ts": {
-      "sha256": "fc1c3c532be761da640d37a86a06de4eb75bfece67a8b5e60ffebcc11e57b068",
+      "sha256": "9ec10a4ae356a36b9b24f360813df34fa78e717ac890da16eb8c4d0f4f481292",
       "executable": false
     },
     "src/modules/outside-desk/hook.ts": {
@@ -19397,7 +19397,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/external-actions.mjs": {
-      "sha256": "8747ab176ca1decb02aac066e2d95a75f38da3620980c042419d85d3da68e940",
+      "sha256": "27eb96ba4a54998b4490865bd20076aaee5eef1fa00f438d268f7c6c462e587a",
       "executable": false
     },
     "tests/helpers/agent-door/external-audience.mjs": {

@@ -23,7 +23,7 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
   assert.deepEqual(view.approvers,['person:'+context.person.sub])
   return {path,view}
  }
- const answer=({path,view},verb='approve')=>person(path+'/'+verb,{revision:view.revision,summary_sha256:view.summary_sha256,yes:view.yes},'h2h_session='+owner.token)
+ const answer=({path,view},verb='approve',until)=>person(path+'/'+verb,{revision:view.revision,summary_sha256:view.summary_sha256,yes:view.yes,until},'h2h_session='+owner.token)
  const mail=()=>app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body))
  const bindings={EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:sender,INBOUND_EMAIL_TOKEN:'synthetic-inbound'}
  await app.configure(bindings)
@@ -65,12 +65,17 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  const firstAsk=await ask(reply,args)
  assert.ok(firstAsk.view.summary.items.some(item=>item.includes(args.content)),'he sees the exact words')
  assert.deepEqual(firstAsk.view.summary.recipients,[first.from])
- assert.match(firstAsk.view.standing.words,/send replies to customers without asking you, until the end date/)
+ assert.equal(firstAsk.view.yes,'standing')
+ const {surface,until,until_choices}=firstAsk.view.standing
+ assert.equal(surface,reply+'.customer')
+ assert.ok(until_choices.includes(until))
+ const end=until_choices.find(date=>date!==until)
+ assert.ok(end>new Date().toISOString().slice(0,10))
  assert.equal((await call(reply,args)).outcome,'pending','a replay before his yes asks nothing new')
  await settle()
  const carrying=text=>mail().filter(item=>item.text?.includes(text))
  assert.equal(carrying(args.content).length,0,'nothing reaches the customer before his yes')
- assert.equal((await answer(firstAsk)).data.approval.state,'executed')
+ assert.equal((await answer(firstAsk,'approve',end)).data.approval.state,'executed')
  const sent=await call(reply,args)
  assert.equal(sent.outcome,'done',JSON.stringify(sent))
  assert.equal((await call(reply,args)).result.message.id,sent.result.message.id)
@@ -93,6 +98,8 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  assert.equal(transcript.attachments[0].id,attachment.data.id)
  const replies=await standing(reply+'.customer')
  assert.ok(replies,'his yes stands for replies')
+ const grant=(await ownerPage('/agents/api/standing')).data.standing.find(row=>row.id===replies)
+ assert.deepEqual([grant.until,grant.ended,grant.in_force],[end,false,true])
 
  // Later replies send under his standing yes, once each and with no new ask; the receipt names it.
  const second=await ticket('standing'),secondArgs={...second.args,content:'Your parcel is on its way.'}
@@ -100,6 +107,15 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  assert.equal(again.isError,false,JSON.stringify(again))
  assert.equal(again._meta['com.runeditrun/receipt'].standing_approval,replies)
  assert.deepEqual(carrying(secondArgs.content).map(item=>item.to),[[second.from]])
+
+ // Standing consent to send does not authorize a refund promise.
+ const refund=await ticket('refund'),offer='We will refund £36 for the cracked tray.'
+ const refundAsk=await ask(reply,{...refund.args,content:offer,money:'decides'})
+ assert.equal(refundAsk.view.yes,'once')
+ await settle()
+ assert.equal(carrying(offer).length,0)
+ assert.equal((await answer(refundAsk,'reject')).data.approval.state,'rejected')
+ assert.equal(await standing(reply+'.customer'),replies)
 
  // An article is its own kind: it still asks, and his yes publishes it and stands for articles.
  const pageAsk=await ask(publish,publication)

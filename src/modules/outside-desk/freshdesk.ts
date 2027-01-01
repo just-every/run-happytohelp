@@ -1,7 +1,7 @@
 import {DeskError,isDenied,openPages,peopleOf,readable,searchSize,searchUntil,statusPage,type DeskMessage,type DeskReviewer,type DeskTicket,type OutsideDesk} from './contract'
 import {freshdeskHistory} from './freshdesk-history'
 import {deskApi,time} from './desk-fetch'
-import {freshdeskReviewers,separateFromCustomer} from './freshdesk-reviewers'
+import {directSender,freshdeskReviewers,separateFromCustomer} from './freshdesk-reviewers'
 import {earlierAnswers,type Other} from './earlier'
 import {plainText,sameWords} from './words'
 
@@ -52,12 +52,12 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
   const all=await conversations(number,openOnly)
   const name=row.requester?.name??null
   const sender=requester(row),last=all.findLast(item=>!item.private)
-  const direct=sender!==null&&row.requester?.id===sender&&row.requester.email&&String(row.id)===number&&
+  const direct=sender!==null&&row.requester?.id===sender&&String(row.id)===number&&
+   [1,2,9].includes(row.source)&&!row.spam&&directSender(row.requester.email,last?.from_email)&&
    Array.isArray(row.cc_emails)&&Array.isArray(row.reply_cc_emails)&&
    [row,...(last?[last]:[])].every(item=>['cc_emails','reply_cc_emails','ticket_cc_emails','ticket_bcc_emails','bcc_emails','fwd_emails'].every(key=>item[key]==null||Array.isArray(item[key])&&!item[key].length))&&
    (last?last.incoming===true&&last.source===0&&last.user_id===sender&&last.ticket_id===row.id&&
-    (!last.from_email||last.from_email===row.requester.email)&&!last.automation_id&&last.body_text?.trim():
-    (row.source===1||row.source===2)&&!row.spam&&row.description_text?.trim())
+    !last.automation_id&&last.body_text?.trim():row.description_text?.trim())
   return {cut:false,...(direct?{directRequester:String(sender)}:{}),separateFromCustomer:(person:DeskReviewer)=>String(row.id)===number&&separateFromCustomer(row,all,person),messages:[
    {id:'0',from:'customer' as const,author:name,author_id:row.requester_id?String(row.requester_id):null,public:true,text:String(row.description_text??''),at:time(row.created_at)},
    ...all.map((item):DeskMessage=>({id:String(item.id),from:item.incoming?'customer':'company',author:item.incoming&&item.user_id&&item.user_id===row.requester_id?name:null,author_id:item.user_id?String(item.user_id):null,public:!item.private,text:String(item.body_text??''),at:time(item.created_at),edited:Boolean(item.last_edited_at),

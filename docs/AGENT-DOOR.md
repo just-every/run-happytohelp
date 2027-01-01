@@ -892,6 +892,9 @@ needs approval. Without a Business, check **Sending outside the company** separa
 - Choose **Ask first** and save to turn it off. Check separate price permissions and small-sum rules
   too. Changing the choice sends no waiting reply and cannot recall a send already in progress.
 
+For Freshdesk, this covers direct requests by email, in the portal or through the website contact
+form. Chat tickets, copied recipients and unclear senders still need a person to check the reply.
+
 Neither choice moves money, grants access or permits first contacts, extra recipients, files,
 scheduled sends, help articles or workflow changes. Key scope, approval to send, stricter rules,
 limits, Pause, Stop and checks for changes still apply. A rule holding every mention takes precedence.

@@ -4,7 +4,7 @@ import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const reply='happytohelp.conversations.reply',list='happytohelp.conversations.list',read='happytohelp.conversations.read'
-const integrations='happytohelp.integrations.read',operations='happytohelp.operations.read'
+const begin='happytohelp.conversations.start',integrations='happytohelp.integrations.read',operations='happytohelp.operations.read'
 const leave='happytohelp.people.do_not_write',setStatus='happytohelp.conversations.status'
 const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'
 const minute=60000,hour=60*minute
@@ -27,7 +27,7 @@ export async function firstDaysJourney(t){
  t.after(()=>app.close())
  await f.connect();await f.adopt()
  const rpc=async(method,params={},name,meter)=>{
-  const version='2026-07-28',token=await f.boundBearer([list,read,reply,integrations,operations,...(name===leave||name===setStatus?[name]:[])],context.consent)
+  const version='2026-07-28',token=await f.boundBearer([list,read,reply,begin,integrations,operations,...(name===leave||name===setStatus?[name]:[])],context.consent)
   const response=await app.call('/mcp',{token,headers:{...(meter&&{'x-test-meter-d1':'1'}),'Mcp-Method':method,...(name&&{'Mcp-Name':name}),'MCP-Protocol-Version':version,Accept:'application/json, text/event-stream'},
    body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})
   if(meter)for(const key of ['statements','rows-read'])meter[key]=Number(response.headers.get('x-test-d1-'+key))
@@ -60,7 +60,8 @@ export async function firstDaysJourney(t){
  assert.equal(start.mail_arrival.arriving,false)
  assert.ok(start.mail_arrival.next_step&&start.mail_arrival.who)
  assert.equal(start.replies.state,'first_reply_asks')
- assert.match(start.replies.how_to_allow_replies,/settings\/policy.*class external.*conversations you start.*ask_owner, always waits/)
+ assert.ok(start.replies.how_to_allow_replies.includes(context.signer.issuer+'/business/'+context.business+'/settings/policy'))
+ for(const field of ['external','ask_owner'])assert.ok(start.replies.how_to_allow_replies.includes(field))
  // Settings that look ready do not prove that the public address was ever pointed here.
  await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'})
  await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(owner.projectId,inbound).run()
@@ -183,6 +184,24 @@ export async function firstDaysJourney(t){
  const single=await answer(dan,'We ship to Perth every week.')
  assert.match(single.words.covers,/one call only/)
  assert.match(single.words.how_to_allow_replies,/own-ask/)
+
+ // The signed external rule covers ordinary replies and mail the agent starts.
+ // The same permission cannot send a request for the owner's judgement.
+ await f.advanceRevision({...policy,rules:[...autonomousPolicy().rules,{id:'customer-mail',class:'external',do:'autonomous'}]})
+ const jo=await write('jo@example.test','Collection','Can I collect tomorrow?')
+ assert.ok((await answer(jo,'You can collect from our Perth store.')).content?.message)
+ const opening=await call(begin,{people:['jo@example.test'],subject:'Directions',content:'Use the entrance on King Street.',money:'none',idempotency_key:randomUUID()})
+ assert.equal(opening.content?.started.length,1)
+ await settle()
+ assert.ok(mail().some(row=>row.to.includes('jo@example.test')&&row.text.includes('King Street')))
+ const {ticket}= (await call(read,{id:dan})).content
+ const content='We can guarantee a Saturday delivery.'
+ const marked=await call(reply,{id:dan,revision:ticket.revision,last_message_id:ticket.last_message_id,content,
+  money:'none',ask_owner:'The carrier has not confirmed the date.',idempotency_key:randomUUID()})
+ assert.ok(marked.approval)
+ assert.equal((await person('/agents/api/approvals/'+marked.approval)).data.approval.state,'pending')
+ await settle()
+ assert.ok(!mail().some(row=>row.text.includes(content)))
 }
 
 // A message is in the ticket even when its email failed. Returning managers find it beside the waiting turns.

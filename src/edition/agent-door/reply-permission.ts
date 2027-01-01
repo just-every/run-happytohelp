@@ -48,7 +48,7 @@ function kindNotAsked(env:Env,origin:string,saved:SavedApproval){
  return 'He is not asked for a yes to the kind with this answer: '+(asksOwner(saved.tool,saved.args)?'this answer needs a yes of its own. Ask with the next ordinary answer of the kind.':'the company’s policy limits or reviews these answers, asks somebody besides the owner, or was reviewed as a whole.')
 }
 /** `rules`: the policy's own rules that ask. None ask where only the first reply waits. */
-const allowReplies=(rules:string[],url:string)=>`The owner can allow ordinary replies from now on in Business policy (${url}): ${rules.length?'change the rule '+rules.join(', '):'add a rule for the class external'} so that messages to known customers run without asking. No rule can name replies alone: this can also free conversations you start, help articles and workflow notices. A reply marked ask_owner always waits. Replies about money is a separate choice in HappyToHelp.`
+const allowReplies=(rules:string[],url:string)=>`The owner can allow ordinary replies from now on in Business policy (${url}): ${rules.length?'change the rule '+rules.join(', '):'add a rule for the class external'} so that messages to known customers run without asking. That Business rule can also allow conversations you start, help articles and workflow notices. The owner controls replies about money separately in HappyToHelp under Agents. A reply marked ask_owner always waits.`
 
 /** What to pass on so that the owner's Business shows a held call on his Today, or null when he alone cannot answer it. */
 export async function todayRequest(env:Env,options:AgentDoorOptions,approvalId:string){

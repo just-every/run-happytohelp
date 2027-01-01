@@ -5193,7 +5193,7 @@
       "executable": false
     },
     "src/edition/agent-door/money-rule.ts": {
-      "sha256": "0c0bf593fa32e16d9cd1994333a89ec170b9cc907583ab88c16c0965d3eaf4d3",
+      "sha256": "08b9022f40a49788679605c75efe002d35960b456613f3209b7bbc16eae5333f",
       "executable": false
     },
     "src/edition/agent-door/named-people.ts": {
@@ -5489,7 +5489,7 @@
       "executable": false
     },
     "src/edition/agent-door/reply-permission.ts": {
-      "sha256": "fffb1d8bfc21b249a2f7747811087801ca2ff84d2c72c7bb9b4269c0633d8ae2",
+      "sha256": "6bc305d1f3d5557ea43eec1c6d96e60209904cdcf7c5acc13d19045492c538dc",
       "executable": false
     },
     "src/edition/agent-door/reply-refusals.ts": {
@@ -19433,7 +19433,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/first-days.mjs": {
-      "sha256": "c7cd446162797f05bbed9736c73001b5450a0d6051466c034e57c3f9d6ff24fa",
+      "sha256": "cab6628de214fc5dae5ac30d735327a1b261dcc838bce6fbb0116b045550e976",
       "executable": false
     },
     "tests/helpers/agent-door/follow-up.mjs": {
